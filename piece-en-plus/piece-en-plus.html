@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ma pièce en plus</title>
+<link rel="manifest" href="piece-en-plus-manifest.webmanifest">
+<meta name="theme-color" content="#15315C">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="piece-en-plus-icon-192.png">
+<link rel="apple-touch-icon" href="piece-en-plus-apple-touch-icon.png">
+<style>
+  :root{--marine:#15315C;--dore:#C9A646;--fond:#F6F4EF;--bord:#E4DECF;--encre:#1d2433;--gris:#66655e;--alerte:#9b2c1f}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--fond);color:var(--encre);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid var(--dore);outline-offset:2px}
+  h1,h2,h3,.serif{font-family:Georgia,"Noto Serif",serif}
+  header{position:sticky;top:0;z-index:10;background:var(--marine);color:#fff;border-bottom:3px solid var(--dore);display:flex;align-items:center;gap:8px;
+    padding:calc(10px + env(safe-area-inset-top,0px)) 124px 9px 14px;min-height:66px}
+  header small{display:block;color:var(--dore);font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+  header h1{margin:1px 0 0;font-size:19px;line-height:1.2}
+  #retour{flex:none;width:44px;height:44px;margin-left:-8px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center}
+  #retour[hidden]{display:none}
+  main{max-width:900px;margin:0 auto;padding:10px 12px calc(28px + env(safe-area-inset-bottom,0px))}
+  .carte{background:#fff;border:1px solid var(--bord);border-radius:12px;padding:12px;margin:0 0 10px}
+  .carte h2{margin:0 0 6px;font-size:16px;color:var(--marine)}
+  .note{font-size:12.5px;color:var(--gris);margin:6px 2px 10px}
+  .alerte{background:#fdecea;border:1px solid #efbdb6;color:var(--alerte);border-radius:10px;padding:9px 11px;margin:0 0 10px;font-size:13.5px}
+  .exemple{display:block;width:100%;text-align:left;background:#fff6db;border:1px solid var(--dore);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:13.5px}
+  .bandeau{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--marine);color:#fff;border-radius:12px;border-bottom:3px solid var(--dore);padding:10px 14px;margin:0 0 10px}
+  .bandeau small{display:block;color:var(--dore);font-size:12px}
+  .bandeau .total{font:700 24px/1 Georgia,"Noto Serif",serif;white-space:nowrap}
+  .tuiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+  .tuile{display:flex;gap:10px;align-items:center;text-align:left;background:#fff;border:1px solid var(--bord);border-radius:12px;padding:11px;min-height:66px;color:var(--marine)}
+  .tuile b{display:block;font-family:Georgia,"Noto Serif",serif;font-size:15px}
+  .tuile span span{font-size:12px;color:var(--gris)}
+  .scene{background:#EAF1F5;border:1px solid var(--bord);border-radius:12px;margin:0 0 10px;overflow:hidden}
+  .scene #vue{touch-action:pan-y;cursor:grab;user-select:none}
+  .scene svg,.dessin svg{display:block;width:100%;height:auto;max-height:70vh;margin:0 auto}
+  .commandes{display:flex;gap:6px;padding:0 8px 8px}
+  .commandes button{flex:1;min-height:38px;border:1px solid #bccbd4;background:#fff;border-radius:9px;font-size:12.5px;padding:2px}
+  .commandes button[aria-pressed="true"]{background:var(--marine);border-color:var(--marine);color:#fff;font-weight:700}
+  .lien{display:block;width:100%;text-align:right;background:none;border:0;color:var(--marine);font-weight:700;padding:10px 0 2px;min-height:40px}
+  .ligne{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #eee7d6;font-size:14px}
+  .ligne b{white-space:nowrap}
+  .champ{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+  .champ input{width:112px;min-height:44px;text-align:right;border:1.5px solid var(--marine);border-radius:8px;padding:6px 10px;font-weight:700;color:var(--marine);font-size:17px;background:#fff}
+  .champ input.faux{border-color:var(--alerte);background:#fdecea}
+  .unite{display:flex;align-items:center;gap:6px}
+  .question{margin:12px 0 6px}
+  .choix{display:flex;gap:7px}
+  .choix button{flex:1;min-height:44px;border:1.5px solid #c9c2b0;background:#fff;border-radius:9px;padding:6px 3px;font-size:13.5px}
+  .choix button[aria-pressed="true"]{background:var(--marine);border-color:var(--marine);color:#fff;font-weight:700}
+  .bouton{display:block;width:100%;min-height:50px;background:var(--marine);color:#fff;border:0;border-bottom:3px solid var(--dore);border-radius:12px;font-weight:700;font-size:16px;margin:0 0 10px;text-align:center;padding:13px}
+  .bouton.clair{background:#fff;color:var(--marine);border:1.5px solid var(--marine)}
+  .ouv{border:1px solid var(--bord);border-radius:10px;padding:10px;margin:8px 0}
+  .ouv-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .petit{min-height:38px;border:1px solid #c9c2b0;background:#fff;border-radius:8px;padding:4px 12px;font-size:13px}
+  .article{padding:9px 0;border-bottom:1px solid #eee7d6}
+  .article .haut{display:flex;justify-content:space-between;gap:10px}
+  .article .haut b{white-space:nowrap;color:var(--marine)}
+  .article .bas{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--gris);margin-top:4px}
+  .article input{width:86px;min-height:38px;text-align:right;border:1px solid #c9c2b0;border-radius:7px;padding:4px 8px;background:#fff}
+  .galerie{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+  .galerie button{padding:0;border:1px solid var(--bord);border-radius:10px;overflow:hidden;aspect-ratio:1;background:#fff}
+  .galerie img{width:100%;height:100%;object-fit:cover;display:block}
+  #voile{position:fixed;inset:0;z-index:20;background:rgba(10,18,30,.94);display:flex;flex-direction:column;padding:70px 12px calc(14px + env(safe-area-inset-bottom,0px));gap:10px}
+  #voile[hidden]{display:none}
+  #voile img{flex:1;min-height:0;object-fit:contain;width:100%}
+  #voile .bouton{margin:0}
+  .coche{display:flex;gap:11px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #eee7d6}
+  .coche input{width:24px;height:24px;flex:none;accent-color:var(--marine);margin:0}
+  .verdict{font:700 18px/1.3 Georgia,"Noto Serif",serif;color:var(--marine);margin:4px 0 8px}
+  #message{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;background:#16202a;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;max-width:90vw}
+  #message[hidden]{display:none}
+  #impression{display:none}
+  @media print{
+    @page{size:A4;margin:12mm}
+    body{background:#fff}
+    header,main,#voile,#message{display:none!important}
+    #impression{display:block;font-size:11px}
+    #impression h1{font-size:19px;color:var(--marine);margin:0 0 2px;border-bottom:3px solid var(--dore);padding-bottom:5px}
+    #impression h2{font-size:13px;color:var(--marine);margin:10px 0 4px}
+    #impression .grand svg{display:block;width:120mm;max-height:130mm;height:auto;margin:0 auto}
+    #impression .faces{display:grid;grid-template-columns:1fr 1fr;gap:6px;break-inside:avoid}
+    #impression .faces svg{width:100%;height:auto;max-height:62mm}
+    #impression .liste{break-before:page}
+    #impression table{width:100%;border-collapse:collapse}
+    #impression td,#impression th{border-bottom:1px solid #ddd;padding:2.5px 4px;text-align:right}
+    #impression td:first-child,#impression th:first-child{text-align:left}
+    #impression tr{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<header>
+  <button type="button" id="retour" aria-label="Retour à l'accueil" hidden>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div><small>Ma pièce en plus</small><h1 id="titre">Ma terrasse fermée</h1></div>
+</header>
+<main id="ecran"></main>
+<div id="voile" hidden></div>
+<div id="message" role="status" hidden></div>
+<div id="impression"></div>
+
+<script>
+(function () {
+"use strict";
+
+/* ===================== Données (restent dans le téléphone) ===================== */
+var CLE = "piece-en-plus-v1";
+var DEPART = {
+  v: 1, saisi: false, A: 4, B: 3, H: 2.5,
+  fermer: { g: true, f: true, d: true }, toit: true, murs: "bois", sol: true,
+  ouvertures: [
+    { id: 1, type: "baie", mur: "f", l: 2.4, h: 2.15, pos: 0.5, allege: 0 },
+    { id: 2, type: "fenetre", mur: "d", l: 1, h: 1, pos: 1, allege: 0.95 }
+  ],
+  prix: {}, coches: {}
+};
+function copie(o) { return JSON.parse(JSON.stringify(o)); }
+function charger() {
+  try {
+    var d = JSON.parse(localStorage.getItem(CLE));
+    if (d && d.v === 1) return Object.assign(copie(DEPART), d);
+  } catch (e) {}
+  return copie(DEPART);
+}
+var D = charger();
+function sauver() {
+  try { localStorage.setItem(CLE, JSON.stringify(D)); }
+  catch (e) { dire("Impossible d'enregistrer sur ce téléphone."); }
+}
+
+var MURS = { g: "Côté gauche", f: "Façade", d: "Côté droit" };
+var TYPES = { baie: "Baie vitrée", fenetre: "Fenêtre", porte: "Porte" };
+var MATIERES = { bois: "Ossature bois", alu: "Alu et vitres", parpaing: "Parpaing" };
+
+/* ===================== Outils ===================== */
+function $(s, r) { return (r || document).querySelector(s); }
+function m(n) { return n.toFixed(2).replace(".", ","); }
+function dec(n, c) { return n.toLocaleString("fr-FR", { maximumFractionDigits: c === undefined ? 2 : c }); }
+function eur(n) { return Math.round(n).toLocaleString("fr-FR") + " €"; }
+function haut(x) { return Math.ceil(x - 1e-9); }
+function haut1(x) { return Math.ceil(x * 10 - 1e-6) / 10; }
+function lire(t) { var s = String(t).trim().replace(",", ".").replace(/\s*m$/i, ""); return /^\d+(\.\d*)?$|^\.\d+$/.test(s) ? parseFloat(s) : NaN; }
+var minuteur;
+function dire(t) { var e = $("#message"); e.textContent = t; e.hidden = false; clearTimeout(minuteur); minuteur = setTimeout(function () { e.hidden = true; }, 3500); }
+function longueur(mur) { return mur === "f" ? D.A : D.B; }
+function surface() { return D.A * D.B; }
+
+/* ===================== Ouvertures : ajustées au mur + signalements ===================== */
+function ouvertures() {
+  return D.ouvertures.filter(function (o) { return D.fermer[o.mur]; }).map(function (o) {
+    var L = longueur(o.mur), c = Object.assign({}, o);
+    c.l = Math.min(o.l, L);
+    c.pos = Math.max(0, Math.min(o.pos, L - c.l));
+    c.allege = o.type === "fenetre" ? Math.min(o.allege, Math.max(0, D.H - 0.2)) : 0;
+    c.h = Math.min(o.h, D.H - c.allege);
+    return c;
+  });
+}
+function problemes() {
+  var p = [];
+  D.ouvertures.forEach(function (o) {
+    var nom = TYPES[o.type] + " (" + MURS[o.mur].toLowerCase() + ")";
+    if (!D.fermer[o.mur]) { p.push(nom + " : ce côté est noté « mur déjà là », l'ouverture n'est pas comptée."); return; }
+    if (o.l + o.pos > longueur(o.mur) + 0.001) p.push(nom + " : dépasse la longueur du mur (" + m(longueur(o.mur)) + " m). Réduisez la largeur ou la distance.");
+    if (o.h + (o.type === "fenetre" ? o.allege : 0) > D.H + 0.001) p.push(nom + " : plus haute que le mur (" + m(D.H) + " m).");
+  });
+  var os = ouvertures();
+  for (var i = 0; i < os.length; i++) for (var j = i + 1; j < os.length; j++) {
+    var a = os[i], b = os[j];
+    if (a.mur === b.mur && a.pos < b.pos + b.l - 0.001 && b.pos < a.pos + a.l - 0.001)
+      p.push("Deux ouvertures se chevauchent (" + MURS[a.mur].toLowerCase() + ").");
+  }
+  if (D.fermer.g === false && D.fermer.f === false && D.fermer.d === false) p.push("Aucun côté à fermer : cochez au moins un côté.");
+  return p;
+}
+
+/* ===================== Liste du matériel ===================== */
+/* Prix de départ indicatifs (€ TTC), modifiables dans l'écran Matériel. */
+function materiel() {
+  var L = [], os = ouvertures(), H = D.H, A = D.A, B = D.B;
+  function add(groupe, cle, nom, q, unite, pu) {
+    if (!(q > 0)) return;
+    var p = Object.prototype.hasOwnProperty.call(D.prix, cle) ? D.prix[cle] : pu;
+    L.push({ groupe: groupe, cle: cle, nom: nom, q: q, unite: unite, pu: p, total: q * p });
+  }
+  var murs = ["g", "f", "d"].filter(function (k) { return D.fermer[k]; }).map(function (k) {
+    var o = os.filter(function (x) { return x.mur === k; }), lg = longueur(k), brut = lg * H;
+    var vide = o.reduce(function (s, x) { return s + x.l * x.h; }, 0);
+    return { k: k, L: lg, o: o, brut: brut, net: Math.max(0, brut - vide) };
+  });
+  function somme(f) { return murs.reduce(function (s, x) { return s + f(x); }, 0); }
+  var long = somme(function (x) { return x.L; }), brut = somme(function (x) { return x.brut; }), net = somme(function (x) { return x.net; });
+  var angles = (D.fermer.g && D.fermer.f ? 1 : 0) + (D.fermer.f && D.fermer.d ? 1 : 0);
+  var G = "Murs";
+  if (murs.length && D.murs === "bois") {
+    var lm = H <= 2.5 ? 2.5 : H <= 3 ? 3 : 4;
+    add(G, "bois.montant." + lm, "Montants bois 45 × 145 (" + m(lm) + " m)", somme(function (x) { return haut(x.L / 0.6) + 1 + 2 * x.o.length; }), "pièces", lm === 2.5 ? 9 : lm === 3 ? 11 : 15);
+    add(G, "bois.assise", "Lisse basse traitée (4 m)", haut(long / 4), "pièces", 22);
+    var traverses = os.reduce(function (s, x) { return s + x.l * (x.type === "fenetre" ? 2 : 1); }, 0);
+    add(G, "bois.lisse", "Lisses hautes et traverses (4 m)", haut((2 * long + traverses) / 4), "pièces", 15);
+    add(G, "bois.osb", "Panneaux OSB 12 mm (2,50 × 1,25)", haut(net * 1.1 / 3.125), "panneaux", 22);
+    add(G, "bois.pluie", "Pare-pluie", haut(brut * 1.1), "m²", 2);
+    add(G, "bois.isolant", "Isolant 145 mm", haut(net * 1.1), "m²", 9);
+    add(G, "bois.vapeur", "Pare-vapeur", haut(net * 1.15), "m²", 1.5);
+    add(G, "bois.tasseau", "Tasseaux sous bardage", haut(somme(function (x) { return (haut(x.L / 0.6) + 1) * H; })), "m", 1);
+    add(G, "bois.bardage", "Bardage extérieur", haut(net * 1.1), "m²", 28);
+    add(G, "bois.platre", "Plaques de plâtre (2,50 × 1,20)", haut(net * 1.1 / 3), "plaques", 10);
+    add(G, "bois.divers", "Vis, équerres, bandes, joints", haut(brut), "m² de mur", 6);
+  } else if (murs.length && D.murs === "alu") {
+    var poteaux = somme(function (x) { return haut(x.L / 1.2) + 1; }) - angles;
+    add(G, "alu.poteau", "Poteaux alu (" + m(H) + " m)", poteaux, "pièces", 55);
+    add(G, "alu.rail", "Profilés alu haut et bas", haut(2 * long), "m", 25);
+    add(G, "alu.vitre", "Châssis fixes double vitrage", haut1(net), "m²", 220);
+    add(G, "alu.joint", "Joints et mastic", haut(2 * long + poteaux * H), "m", 3);
+    add(G, "alu.divers", "Fixations et finitions", haut(brut), "m² de mur", 8);
+  } else if (murs.length) {
+    add(G, "par.bloc", "Parpaings 20 × 20 × 50", haut(net * 10 * 1.05), "blocs", 1.8);
+    add(G, "par.mortier", "Mortier (sacs de 25 kg)", haut(net * 18 / 25), "sacs", 8);
+    var verticaux = 2 * murs.length - angles;
+    var chainage = haut(long + verticaux * H);
+    add(G, "par.acier", "Armatures de chaînage", chainage, "m", 5);
+    add(G, "par.beton", "Béton de chaînage (sacs de 35 kg)", haut(chainage * 1.5), "sacs", 7);
+    os.forEach(function (o) {
+      var lg = Math.round((o.l + 0.4) * 100) / 100;
+      var cle = "par.linteau." + lg.toFixed(2), deja = L.filter(function (x) { return x.cle === cle; })[0];
+      if (deja) { deja.q++; deja.total = deja.q * deja.pu; }
+      else add(G, cle, "Linteau de " + m(lg) + " m", 1, "pièces", Math.round(lg * 18));
+    });
+    add(G, "par.enduit", "Enduit extérieur (sacs de 25 kg)", haut(net * 22 / 25), "sacs", 12);
+    add(G, "par.doublage", "Doublage isolant (2,50 × 1,20)", haut(net * 1.1 / 3), "plaques", 28);
+    add(G, "par.divers", "Colle, ancrages, finitions", haut(brut), "m² de mur", 5);
+  }
+  var taux = { baie: [230, 400], fenetre: [300, 120], porte: [250, 200] };
+  os.forEach(function (o) {
+    var cle = "ouv." + o.type + "." + o.l.toFixed(2) + "x" + o.h.toFixed(2), deja = L.filter(function (x) { return x.cle === cle; })[0];
+    if (deja) { deja.q++; deja.total = deja.q * deja.pu; return; }
+    add("Ouvertures", cle, TYPES[o.type] + " " + m(o.l) + " × " + m(o.h), 1, "pièces", Math.max(taux[o.type][1], Math.round(o.l * o.h * taux[o.type][0] / 10) * 10));
+  });
+  if (!D.toit) {
+    var T = "Toit", lc = Math.round((B + 0.3) * 100) / 100;
+    add(T, "toit.porteur", "Poutre avant et lambourde au mur", haut(2 * (A + 0.1)), "m", 14);
+    add(T, "toit.chevron." + lc.toFixed(2), "Chevrons de " + m(lc) + " m", haut(A / 0.6) + 1, "pièces", Math.round(lc * 6));
+    add(T, "toit.panneau", "Panneaux de toiture isolés", haut1((A + 0.2) * lc * 1.05), "m²", 45);
+    add(T, "toit.gouttiere", "Gouttière et descente", haut(A + 0.2), "m", 18);
+    add(T, "toit.solin", "Bande d'étanchéité contre la maison", haut(A + 0.2), "m", 12);
+    add(T, "toit.plafond", "Plafond : plaques de plâtre", haut(A * B * 1.1 / 3), "plaques", 10);
+    add(T, "toit.divers", "Fixations de toiture", haut(A * B), "m²", 5);
+  }
+  if (D.sol) {
+    var passages = os.reduce(function (s, x) { return s + (x.type === "fenetre" ? 0 : x.l); }, 0);
+    add("Sol", "sol.revetement", "Revêtement de sol", haut1(A * B * 1.1), "m²", 25);
+    add("Sol", "sol.souscouche", "Sous-couche isolante", haut1(A * B * 1.1), "m²", 3);
+    add("Sol", "sol.plinthe", "Plinthes", haut(2 * (A + B) - passages), "m", 4);
+  }
+  return L;
+}
+function total(L) { return L.reduce(function (s, x) { return s + x.total; }, 0); }
+
+/* ===================== Plan 2D vu de dessus ===================== */
+var POLICE = 'font-family="Roboto,Arial,sans-serif"';
+function coteH(a, b, y, t, gras, decale) {
+  return '<path d="M' + a + ' ' + y + 'H' + b + 'M' + a + ' ' + (y - 5) + 'v10M' + b + ' ' + (y - 5) + 'v10" stroke="#8a6d1d" fill="none"/>' +
+    '<text x="' + (a + b) / 2 + '" y="' + (y + (decale ? 12 : -4)) + '" text-anchor="middle" fill="#5f4a0c" font-weight="' + (gras ? 700 : 400) + '">' + t + '</text>';
+}
+function coteV(a, b, x, t, gras, decale) {
+  return '<path d="M' + x + ' ' + a + 'V' + b + 'M' + (x - 5) + ' ' + a + 'h10M' + (x - 5) + ' ' + b + 'h10" stroke="#8a6d1d" fill="none"/>' +
+    '<text transform="translate(' + (x + (decale ? 13 : -4)) + ',' + (a + b) / 2 + ') rotate(-90)" text-anchor="middle" fill="#5f4a0c" font-weight="' + (gras ? 700 : 400) + '">' + t + '</text>';
+}
+/* chaîne de cotes le long d'un mur : bornes = début, bords des ouvertures, fin */
+function chaine(os, L) {
+  var b = [0, L];
+  os.forEach(function (o) { b.push(o.pos, o.pos + o.l); });
+  b.sort(function (x, y) { return x - y; });
+  return b.filter(function (v, i) { return !i || v - b[i - 1] > 0.004; });
+}
+var nbPlans = 0;
+function planSVG() {
+  var os = ouvertures(), A = D.A, B = D.B, hach = "hach" + (++nbPlans);
+  var s = Math.min(232 / A, 270 / B), W = A * s, P = B * s;
+  var x0 = 64 + (232 - W) / 2, y0 = 38, x1 = x0 + W, y1 = y0 + P, H = y1 + 70;
+  var e = Math.max(6, Math.min(12, 0.15 * s));
+  var g = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + H.toFixed(0) + '" ' + POLICE + ' font-size="11" role="img" aria-label="Plan vu de dessus, ' + m(A) + ' sur ' + m(B) + ' mètres">';
+  g += '<defs><pattern id="' + hach + '" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#E7E1D2"/><path d="M0 0V7" stroke="#9c927a" stroke-width="2"/></pattern></defs>';
+  g += '<rect width="360" height="' + H.toFixed(0) + '" fill="#fff"/>';
+  g += '<rect x="' + (x0 - 14) + '" y="' + (y0 - 24) + '" width="' + (W + 28) + '" height="24" fill="url(#' + hach + ')"/>';
+  g += '<rect x="' + (x0 + W / 2 - 30) + '" y="' + (y0 - 20) + '" width="60" height="16" fill="#fff"/><text x="' + (x0 + W / 2) + '" y="' + (y0 - 8) + '" text-anchor="middle" font-weight="700" fill="#15315C">MAISON</text>';
+  [["g", x0, y0, e, P], ["d", x1 - e, y0, e, P], ["f", x0, y1 - e, W, e]].forEach(function (r) {
+    g += '<rect x="' + r[1] + '" y="' + r[2] + '" width="' + r[3] + '" height="' + r[4] + '" fill="' + (D.fermer[r[0]] ? "#15315C" : "url(#" + hach + ")") + '"/>';
+  });
+  os.forEach(function (o) {
+    var x, y, w, h;
+    if (o.mur === "f") { x = x0 + o.pos * s; y = y1 - e; w = o.l * s; h = e; }
+    else { x = o.mur === "g" ? x0 : x1 - e; y = y0 + o.pos * s; w = e; h = o.l * s; }
+    g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + (o.type === "porte" ? "#fff" : "#BFDDEB") + '" stroke="#15315C" stroke-width=".6"/>';
+    if (o.type === "porte") {
+      /* battant et arc d'ouverture vers l'intérieur */
+      var r = o.l * s;
+      if (o.mur === "f") g += '<path d="M' + x + ' ' + y + 'v' + (-r) + 'A' + r + ' ' + r + ' 0 0 1 ' + (x + r) + ' ' + y + '" fill="none" stroke="#15315C" stroke-dasharray="3 2"/>';
+      else if (o.mur === "g") g += '<path d="M' + (x + e) + ' ' + y + 'h' + r + 'A' + r + ' ' + r + ' 0 0 1 ' + (x + e) + ' ' + (y + r) + '" fill="none" stroke="#15315C" stroke-dasharray="3 2"/>';
+      else g += '<path d="M' + x + ' ' + y + 'h' + (-r) + 'A' + r + ' ' + r + ' 0 0 0 ' + x + ' ' + (y + r) + '" fill="none" stroke="#15315C" stroke-dasharray="3 2"/>';
+    } else if (o.mur === "f") g += '<path d="M' + x + ' ' + (y + e / 2) + 'h' + w + '" stroke="#15315C" stroke-width="1.4"/>';
+    else g += '<path d="M' + (x + e / 2) + ' ' + y + 'v' + h + '" stroke="#15315C" stroke-width="1.4"/>';
+  });
+  g += '<text x="' + (x0 + W / 2) + '" y="' + (y0 + P / 2 + 3) + '" text-anchor="middle" font-size="20" font-weight="700" font-family="Georgia,serif" fill="#15315C">' + dec(surface(), 1) + ' m²</text>';
+  /* cotes de façade */
+  var of = os.filter(function (o) { return o.mur === "f"; });
+  if (of.length) {
+    var b = chaine(of, A), petit = 0;
+    for (var i = 0; i < b.length - 1; i++) {
+      var etroit = (b[i + 1] - b[i]) * s < 28;
+      g += coteH(x0 + b[i] * s, x0 + b[i + 1] * s, y1 + 20, m(b[i + 1] - b[i]), false, etroit && (petit++ % 2 === 0));
+    }
+  }
+  g += coteH(x0, x1, y1 + (of.length ? 50 : 24), m(A) + " m", true);
+  /* cotes des côtés */
+  function cotesCote(mur, x) {
+    var o = os.filter(function (q) { return q.mur === mur; });
+    if (!o.length) return "";
+    var b = chaine(o, B), t = "", petit = 0;
+    for (var i = 0; i < b.length - 1; i++) {
+      var etroit = (b[i + 1] - b[i]) * s < 28;
+      t += coteV(y0 + b[i] * s, y0 + b[i + 1] * s, x, m(b[i + 1] - b[i]), false, etroit && (petit++ % 2 === 0));
+    }
+    return t;
+  }
+  var gauche = cotesCote("g", x0 - 16);
+  g += gauche + coteV(y0, y1, x0 - (gauche ? 40 : 18), m(B) + " m", true) + cotesCote("d", x1 + 22);
+  return g + "</svg>";
+}
+
+/* ===================== Vue de face d'un mur ===================== */
+function faceSVG(mur) {
+  var os = ouvertures().filter(function (o) { return o.mur === mur; }), L = longueur(mur), Hm = D.H;
+  var s = Math.min(270 / L, 170 / Hm), W = L * s, h = Hm * s, x0 = 52 + (270 - W) / 2, y0 = 26, y1 = y0 + h, tot = y1 + 62;
+  /* chaque mur est vu de dehors : sur le côté droit, la maison est donc à droite */
+  var miroir = mur === "d";
+  function X(u) { return x0 + (miroir ? L - u : u) * s; }
+  var g = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + tot.toFixed(0) + '" ' + POLICE + ' font-size="11" role="img" aria-label="' + MURS[mur] + ' vue de face">';
+  g += '<text x="180" y="15" text-anchor="middle" font-size="13" font-weight="700" fill="#15315C">' + MURS[mur] + (mur === "f" ? "" : miroir ? " (maison à droite)" : " (maison à gauche)") + '</text>';
+  g += '<rect x="' + x0 + '" y="' + y0 + '" width="' + W + '" height="' + h + '" fill="#F3EBDC" stroke="#15315C" stroke-width="2"/>';
+  os.forEach(function (o) {
+    var x = Math.min(X(o.pos), X(o.pos + o.l)), y = y1 - (o.allege + o.h) * s, w = o.l * s, ho = o.h * s;
+    g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + ho + '" fill="' + (o.type === "porte" ? "#D8B98C" : "#BFDDEB") + '" stroke="#15315C" stroke-width="1.5"/>';
+    g += '<text x="' + (x + w / 2) + '" y="' + (y + ho / 2) + '" text-anchor="middle" font-size="10" fill="#15315C">' + m(o.l) + ' × ' + m(o.h) + '</text>';
+    if (o.allege > 0) g += '<text x="' + (x + w / 2) + '" y="' + (y + ho / 2 + 12) + '" text-anchor="middle" font-size="9.5" fill="#5f4a0c">à ' + m(o.allege) + ' du sol</text>';
+  });
+  var b = chaine(os, L), petit = 0;
+  if (os.length) for (var i = 0; i < b.length - 1; i++) {
+    var etroit = (b[i + 1] - b[i]) * s < 28;
+    g += coteH(Math.min(X(b[i]), X(b[i + 1])), Math.max(X(b[i]), X(b[i + 1])), y1 + 18, m(b[i + 1] - b[i]), false, etroit && (petit++ % 2 === 0));
+  }
+  g += coteH(x0, x0 + W, y1 + (os.length ? 46 : 22), m(L) + " m", true) + coteV(y0, y1, x0 - 14, m(Hm) + " m", true);
+  return g + "</svg>";
+}
+
+/* ===================== Vue 3D (dessinée dans le code, marche sans réseau) ===================== */
+var vue = { lacet: 24, haut: 24, toit: true };
+function scene3D() {
+  var A = D.A, B = D.B, H = D.H, os = ouvertures();
+  var t = vue.lacet * Math.PI / 180, f = vue.haut * Math.PI / 180;
+  var av = [-Math.sin(t) * Math.cos(f), -Math.cos(t) * Math.cos(f), -Math.sin(f)];
+  var dr = [Math.cos(t), -Math.sin(t), 0];
+  var ht = [-Math.sin(t) * Math.sin(f), -Math.cos(t) * Math.sin(f), Math.cos(f)];
+  var c = [A / 2, B / 2, H / 2], dist = 3 * Math.max(A, B, H) + 3;
+  var cam = [c[0] - av[0] * dist, c[1] - av[1] * dist, c[2] - av[2] * dist];
+  function sc(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function brut(p) { var q = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], k = dist / (dist + sc(q, av)); return [sc(q, dr) * k, -sc(q, ht) * k]; }
+  var formes = [];
+  function poly(pts, fond, trait, ep) { formes.push({ p: pts.map(brut), fond: fond, trait: trait || "#15315C", ep: ep === undefined ? 1.2 : ep }); }
+  function ligne(a, b, trait, ep) { formes.push({ p: [brut(a), brut(b)], fond: "none", trait: trait, ep: ep }); }
+  /* maison puis dalle */
+  poly([[-0.6, 0, 0], [A + 0.6, 0, 0], [A + 0.6, 0, H + 0.9], [-0.6, 0, H + 0.9]], "#E9E2D0", "#9c927a");
+  poly([[-0.3, 0, 0], [A + 0.3, 0, 0], [A + 0.3, B + 0.35, 0], [-0.3, B + 0.35, 0]], "#CFC8B8", "#9c927a");
+  /* un point (u le long du mur, z en hauteur) */
+  var plan = {
+    g: { n: [-1, 0, 0], p: function (u, z) { return [0, u, z]; } },
+    d: { n: [1, 0, 0], p: function (u, z) { return [A, u, z]; } },
+    f: { n: [0, 1, 0], p: function (u, z) { return [u, B, z]; } }
+  };
+  function dehors(k) { var o = plan[k].p(0, 0); return sc(plan[k].n, [cam[0] - o[0], cam[1] - o[1], cam[2] - o[2]]) > 0; }
+  ["g", "d", "f"].sort(function (a, b) { return dehors(a) - dehors(b); }).forEach(function (k) {
+    var P = plan[k].p, L = longueur(k), ext = dehors(k), ferme = D.fermer[k], face = k === "f";
+    function rect(u0, u1, z0, z1, fond, trait, ep) { poly([P(u0, z0), P(u1, z0), P(u1, z1), P(u0, z1)], fond, trait, ep); }
+    var fond = !ferme ? (face ? "#C4BDAE" : "#B0A999") : !ext ? (face ? "#F4F0E6" : "#E4DECF")
+      : D.murs === "bois" ? (face ? "#D3AC76" : "#B98F5B") : D.murs === "alu" ? (face ? "#CFE6F1" : "#B3D2E2") : (face ? "#EFE3CB" : "#D9CBAD");
+    rect(0, L, 0, H, fond);
+    if (ferme && ext && D.murs === "bois") for (var z = 0.2; z < H - 0.05; z += 0.2) ligne(P(0, z), P(L, z), "#9a7344", 0.6);
+    if (ferme && D.murs === "alu") { var n = haut(L / 1.2); for (var i = 0; i <= n; i++) ligne(P(L * i / n, 0), P(L * i / n, H), "#4a5568", 2.2); }
+    if (ferme) os.filter(function (o) { return o.mur === k; }).forEach(function (o) {
+      var u0 = o.pos, u1 = o.pos + o.l, z0 = o.allege, z1 = o.allege + o.h;
+      rect(u0, u1, z0, z1, o.type === "porte" ? "#7d5a36" : "#9FCBE0", "#15315C", 2);
+      if (o.type === "porte") ligne(P(u0 + o.l * 0.8, z0 + o.h * 0.46), P(u0 + o.l * 0.9, z0 + o.h * 0.46), "#C9A646", 3);
+      else ligne(P((u0 + u1) / 2, z0), P((u0 + u1) / 2, z1), "#15315C", 1.8);
+    });
+  });
+  if (vue.toit) {
+    var za = H + 0.2, zb = H + 0.08, e = 0.12, p = 0.06, y = B + 0.18, c1 = D.toit ? "#6d7685" : "#15315C";
+    if (cam[0] < -e) poly([[-e, 0, za], [-e, y, zb], [-e, y, zb - p], [-e, 0, za - p]], c1);
+    if (cam[0] > A + e) poly([[A + e, 0, za], [A + e, y, zb], [A + e, y, zb - p], [A + e, 0, za - p]], c1);
+    if (cam[1] > y) poly([[-e, y, zb], [A + e, y, zb], [A + e, y, zb - p], [-e, y, zb - p]], "#C9A646");
+    poly([[-e, 0, za], [A + e, 0, za], [A + e, y, zb], [-e, y, zb]], c1);
+  }
+  var xs = [], ys = [];
+  formes.forEach(function (o) { o.p.forEach(function (q) { xs.push(q[0]); ys.push(q[1]); }); });
+  var mx = Math.min.apply(null, xs), Mx = Math.max.apply(null, xs), my = Math.min.apply(null, ys), My = Math.max.apply(null, ys);
+  var k = Math.min(324 / (Mx - mx), 224 / (My - my)), ox = 170 - (mx + Mx) / 2 * k, oy = 120 - (my + My) / 2 * k;
+  return '<svg viewBox="0 0 340 240" role="img" aria-label="Vue en 3D de la pièce">' + formes.map(function (o) {
+    var pts = o.p.map(function (q) { return (ox + q[0] * k).toFixed(1) + "," + (oy + q[1] * k).toFixed(1); }).join(" ");
+    return '<' + (o.fond === "none" ? "polyline" : "polygon") + ' points="' + pts + '" fill="' + o.fond + '" stroke="' + o.trait + '" stroke-width="' + o.ep + '" stroke-linejoin="round"/>';
+  }).join("") + '</svg>';
+}
+function brancher3D() {
+  var z = $("#vue"); if (!z) return;
+  function dessiner() {
+    z.innerHTML = scene3D();
+    document.querySelectorAll("[data-angle]").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.angle === vue.lacet); });
+    var t = $("#toit3d"); t.setAttribute("aria-pressed", !vue.toit); t.textContent = vue.toit ? "Voir dedans" : "Remettre le toit";
+  }
+  var d = null;
+  z.addEventListener("pointerdown", function (e) { d = { x: e.clientX, y: e.clientY, l: vue.lacet, h: vue.haut }; z.setPointerCapture(e.pointerId); });
+  z.addEventListener("pointermove", function (e) {
+    if (!d) return;
+    vue.lacet = Math.round(Math.max(-75, Math.min(75, d.l - (e.clientX - d.x) * 0.45)));
+    vue.haut = Math.round(Math.max(16, Math.min(75, d.h + (e.clientY - d.y) * 0.35)));
+    dessiner();
+  });
+  ["pointerup", "pointercancel"].forEach(function (n) { z.addEventListener(n, function () { d = null; }); });
+  document.querySelectorAll("[data-angle]").forEach(function (b) { b.addEventListener("click", function () { vue.lacet = +b.dataset.angle; vue.haut = 24; dessiner(); }); });
+  $("#toit3d").addEventListener("click", function () { vue.toit = !vue.toit; if (!vue.toit) vue.haut = Math.max(vue.haut, 48); else vue.haut = 24; dessiner(); });
+  dessiner();
+}
+
+/* ===================== Photos (IndexedDB, dans le téléphone) ===================== */
+var base;
+function bdd() {
+  if (base) return base;
+  base = new Promise(function (ok, non) {
+    var r = indexedDB.open("piece-en-plus", 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore("photos", { keyPath: "id", autoIncrement: true }); };
+    r.onsuccess = function () { ok(r.result); };
+    r.onerror = function () { base = null; non(r.error); };
+  });
+  return base;
+}
+function operation(mode, f) {
+  return bdd().then(function (db) {
+    return new Promise(function (ok, non) {
+      var t = db.transaction("photos", mode), r = f(t.objectStore("photos"));
+      t.oncomplete = function () { ok(r.result); };
+      t.onerror = t.onabort = function () { non(t.error); };
+    });
+  });
+}
+function listePhotos() { return operation("readonly", function (s) { return s.getAll(); }); }
+function reduire(fichier) {
+  return new Promise(function (ok, non) {
+    var url = URL.createObjectURL(fichier), img = new Image();
+    img.onload = function () {
+      var k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function (b) { b ? ok(b) : non(new Error("image")); }, "image/jpeg", 0.85);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); non(new Error("image")); };
+    img.src = url;
+  });
+}
+var adresses = [];
+function libererAdresses() { adresses.forEach(URL.revokeObjectURL); adresses = []; }
+
+/* ===================== Écrans ===================== */
+function ico(n, t) {
+  var d = {
+    photo: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/>',
+    regle: '<path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2"/>',
+    plan: '<path d="M3 3h18v18H3zM3 12h8v9M11 3v4"/>',
+    mairie: '<path d="M3 9l9-5 9 5zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18"/>'
+  }[n];
+  return '<svg width="' + (t || 28) + '" height="' + (t || 28) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">' + d + '</svg>';
+}
+function alertes() { var p = problemes(); return p.length ? '<div class="alerte">' + p.join("<br>") + '</div>' : ""; }
+function qte(x) { return dec(x.q) + " " + (x.q <= 1 && /s$/.test(x.unite) ? x.unite.slice(0, -1) : x.unite); }
+
+var ECRANS = {};
+ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
+  var L = materiel();
+  z.innerHTML = (D.saisi ? "" : '<button type="button" class="exemple" data-aller="cotes"><b>Mesures d\'exemple.</b> Touchez ici pour saisir les vôtres ›</button>') + alertes() +
+    '<div class="scene"><div id="vue"></div><div class="commandes"><button type="button" data-angle="-40">Gauche</button><button type="button" data-angle="0">Face</button><button type="button" data-angle="40">Droite</button><button type="button" id="toit3d">Voir dedans</button></div></div>' +
+    '<div class="bandeau"><span>' + m(D.A) + " × " + m(D.B) + " m · <b>" + dec(surface(), 1) + ' m²</b><small>prix indicatif, sans la pose</small></span><span class="total">≈ ' + eur(total(L)) + '</span></div>' +
+    '<div class="tuiles">' +
+    [["photos", "photo", "Photos", "…"], ["cotes", "regle", "Cotes", "modifier"], ["plan", "plan", "Plan 2D", "avec les cotes"], ["mairie", "mairie", "Mairie", "démarches"]].map(function (t) {
+      return '<button type="button" class="tuile" data-aller="' + t[0] + '">' + ico(t[1]) + '<span><b>' + t[2] + '</b><span id="s-' + t[0] + '">' + t[3] + '</span></span></button>';
+    }).join("") + '</div>' +
+    '<div class="carte"><h2>Matériel (extrait)</h2>' + L.slice(0, 4).map(function (x) { return '<div class="ligne"><span>' + x.nom + '</span><b>' + qte(x) + '</b></div>'; }).join("") +
+    '<button type="button" class="lien" data-aller="materiel">Voir toute la liste ›</button></div>';
+  brancher3D();
+  listePhotos().then(function (p) { var e = $("#s-photos"); if (e) e.textContent = p.length ? p.length + (p.length > 1 ? " photos" : " photo") : "ajouter"; }, function () {});
+} };
+
+ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
+  function choix(nom, valeurs, actuel) {
+    return '<div class="choix" role="group">' + valeurs.map(function (v) { return '<button type="button" data-choix="' + nom + '" data-val="' + v[0] + '" aria-pressed="' + (String(actuel) === String(v[0])) + '">' + v[1] + '</button>'; }).join("") + '</div>';
+  }
+  function champ(libelle, cle, val, min, max) {
+    return '<label class="champ"><span>' + libelle + '</span><span class="unite"><input type="text" inputmode="decimal" autocomplete="off" data-cle="' + cle + '" data-min="' + min + '" data-max="' + max + '" value="' + m(val) + '">m</span></label>';
+  }
+  z.innerHTML = '<div id="alertes">' + alertes() + '</div><div class="carte dessin" id="apercu">' + planSVG() + '</div>' +
+    '<div class="carte"><h2>La terrasse</h2>' + champ("<b>A</b> · Largeur (le long de la maison)", "A", D.A, 0.5, 20) + champ("<b>B</b> · Profondeur", "B", D.B, 0.5, 15) + champ("<b>H</b> · Hauteur des murs", "H", D.H, 1.8, 4) +
+    '<p class="question">La terrasse a déjà un toit ?</p>' + choix("toit", [[true, "Oui"], [false, "Non, à faire"]], D.toit) +
+    '<p class="question">Refaire le sol ?</p>' + choix("sol", [[true, "Oui"], [false, "Non"]], D.sol) + '</div>' +
+    '<div class="carte"><h2>Les murs</h2>' + choix("murs", Object.keys(MATIERES).map(function (k) { return [k, MATIERES[k]]; }), D.murs) +
+    (D.murs === "parpaing" ? '<p class="note">Le parpaing est lourd : faites vérifier la dalle et les fondations.</p>' : "") +
+    ["g", "f", "d"].map(function (k) { return '<p class="question">' + MURS[k] + '</p>' + choix("fermer." + k, [[true, "À fermer"], [false, "Mur déjà là"]], D.fermer[k]); }).join("") + '</div>' +
+    '<div class="carte"><h2>Les ouvertures</h2>' + D.ouvertures.map(function (o) {
+      return '<div class="ouv"><div class="ouv-tete"><b>' + TYPES[o.type] + '</b><button type="button" class="petit" data-retirer="' + o.id + '">Retirer</button></div>' +
+        choix("mur." + o.id, [["g", "Gauche"], ["f", "Façade"], ["d", "Droite"]], o.mur) +
+        champ("Largeur", "o." + o.id + ".l", o.l, 0.3, 20) + champ("Hauteur", "o." + o.id + ".h", o.h, 0.3, 4) +
+        champ(o.mur === "f" ? "Distance depuis le coin gauche" : "Distance depuis la maison", "o." + o.id + ".pos", o.pos, 0, 20) +
+        (o.type === "fenetre" ? champ("Bas de la fenêtre, depuis le sol", "o." + o.id + ".allege", o.allege, 0, 3) : "") + '</div>';
+    }).join("") +
+    '<div class="choix">' + Object.keys(TYPES).map(function (k) { return '<button type="button" data-ajouter="' + k + '">+ ' + TYPES[k] + '</button>'; }).join("") + '</div></div>' +
+    '<button type="button" class="bouton" data-aller="accueil">Terminé</button><p class="note">Tout est enregistré au fur et à mesure, sur ce téléphone.</p>';
+  z.querySelectorAll("input[data-cle]").forEach(function (i) {
+    function cible() { var p = i.dataset.cle.split("."); return p[0] === "o" ? [D.ouvertures.filter(function (o) { return o.id === +p[1]; })[0], p[2]] : [D, p[0]]; }
+    i.addEventListener("focus", function () { i.select(); });
+    i.addEventListener("input", function () {
+      var v = lire(i.value), ok = v >= +i.dataset.min && v <= +i.dataset.max;
+      i.classList.toggle("faux", !ok);
+      if (!ok) return;
+      var c = cible(); c[0][c[1]] = Math.round(v * 100) / 100; D.saisi = true; sauver();
+      $("#apercu").innerHTML = planSVG(); $("#alertes").innerHTML = alertes();
+    });
+    i.addEventListener("change", function () {
+      if (i.classList.contains("faux")) dire("Entrez une mesure en mètres, entre " + dec(+i.dataset.min) + " et " + dec(+i.dataset.max) + " (exemple : 3,20).");
+      var c = cible(); i.value = m(c[0][c[1]]); i.classList.remove("faux");
+    });
+    i.addEventListener("keydown", function (e) { if (e.key === "Enter") i.blur(); });
+  });
+} };
+
+function actionCotes(b) {
+  if (b.dataset.choix) {
+    var p = b.dataset.choix.split("."), v = b.dataset.val, val = v === "true" ? true : v === "false" ? false : v;
+    if (p[0] === "fermer") D.fermer[p[1]] = val;
+    else if (p[0] === "mur") D.ouvertures.forEach(function (o) { if (o.id === +p[1]) o.mur = val; });
+    else D[p[0]] = val;
+  } else if (b.dataset.retirer) {
+    if (!confirm("Retirer cette ouverture ?")) return;
+    D.ouvertures = D.ouvertures.filter(function (o) { return o.id !== +b.dataset.retirer; });
+  } else {
+    var t = b.dataset.ajouter, l = t === "baie" ? 2.15 : t === "porte" ? 0.9 : 1;
+    var mur = ["f", "d", "g"].filter(function (k) { return D.fermer[k]; })[0] || "f";
+    /* première place libre sur un des murs à fermer */
+    var place = null;
+    ["f", "d", "g"].forEach(function (k) {
+      if (place || !D.fermer[k]) return;
+      for (var x = 0.2; x + l <= longueur(k) + 0.001; x = Math.round((x + 0.1) * 100) / 100)
+        if (!ouvertures().some(function (o) { return o.mur === k && x < o.pos + o.l && o.pos < x + l; })) { place = [k, x]; return; }
+    });
+    if (!place) { place = [mur, 0]; dire("Pas de place libre : ajustez la largeur ou la distance."); }
+    D.ouvertures.push({ id: D.ouvertures.reduce(function (n, o) { return Math.max(n, o.id); }, 0) + 1, type: t, mur: place[0], pos: place[1], l: l,
+      h: t === "fenetre" ? 1 : Math.min(2.15, D.H), allege: t === "fenetre" ? 0.95 : 0 });
+  }
+  D.saisi = true; sauver();
+  var y = window.scrollY; rendre(); window.scrollTo(0, y);
+}
+
+ECRANS.plan = { titre: "Le plan coté", faire: function (z) {
+  z.innerHTML = alertes() + '<div class="carte dessin"><h2>Vu de dessus</h2>' + planSVG() + '</div>' +
+    ["f", "g", "d"].filter(function (k) { return D.fermer[k]; }).map(function (k) { return '<div class="carte dessin">' + faceSVG(k) + '</div>'; }).join("") +
+    '<button type="button" class="bouton" id="imprimer">Imprimer ou enregistrer en PDF</button><button type="button" class="bouton clair" id="image">Enregistrer le plan en image</button>' +
+    '<p class="note">Cotes en mètres, prises à l\'extérieur. Ce plan prépare le projet : il ne remplace pas l\'étude d\'un professionnel.</p>';
+  $("#imprimer").addEventListener("click", imprimer);
+  $("#image").addEventListener("click", enImage);
+} };
+
+ECRANS.materiel = { titre: "Le matériel", faire: function (z) {
+  var L = materiel(), groupes = [];
+  L.forEach(function (x) { if (groupes.indexOf(x.groupe) < 0) groupes.push(x.groupe); });
+  z.innerHTML = alertes() + '<div class="bandeau"><span>' + MATIERES[D.murs] + '<small>prix indicatif, sans la pose</small></span><span class="total" id="total">≈ ' + eur(total(L)) + '</span></div>' +
+    '<p class="note">Les quantités comprennent une petite marge pour les chutes. Les prix de départ sont des ordres de grandeur : remplacez-les par ceux de votre magasin.</p>' +
+    groupes.map(function (g) {
+      return '<div class="carte"><h2>' + g + '</h2>' + L.map(function (x, i) {
+        return x.groupe !== g ? "" : '<div class="article"><div class="haut"><span>' + x.nom + '</span><b>' + qte(x) + '</b></div>' +
+          '<div class="bas"><label>Prix l\'unité <input type="text" inputmode="decimal" data-prix="' + i + '" value="' + dec(x.pu).replace(/\s/g, "") + '"> €</label><span id="t' + i + '">' + eur(x.total) + '</span></div></div>';
+      }).join("") + '</div>';
+    }).join("") +
+    '<button type="button" class="bouton" id="partager">Partager la liste</button><button type="button" class="bouton clair" id="imprimer">Imprimer ou enregistrer en PDF</button>' +
+    (Object.keys(D.prix).length ? '<button type="button" class="bouton clair" id="raz">Remettre les prix de départ</button>' : "");
+  z.querySelectorAll("input[data-prix]").forEach(function (inp) {
+    var x = L[+inp.dataset.prix];
+    inp.addEventListener("focus", function () { inp.select(); });
+    inp.addEventListener("input", function () {
+      var v = lire(inp.value); if (!(v >= 0 && v < 1e6)) return;
+      D.prix[x.cle] = v; sauver(); x.pu = v; x.total = x.q * v;
+      $("#t" + inp.dataset.prix).textContent = eur(x.total); $("#total").textContent = "≈ " + eur(total(L));
+    });
+    inp.addEventListener("change", function () { inp.value = dec(x.pu).replace(/\s/g, ""); });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
+  });
+  $("#partager").addEventListener("click", partager);
+  $("#imprimer").addEventListener("click", imprimer);
+  if ($("#raz")) $("#raz").addEventListener("click", function () { if (confirm("Remettre tous les prix de départ ?")) { D.prix = {}; sauver(); rendre(); } });
+} };
+
+ECRANS.photos = { titre: "Les photos", faire: function (z) {
+  z.innerHTML = '<label class="bouton">Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label>' +
+    '<label class="bouton clair">Choisir dans la galerie<input type="file" accept="image/*" multiple hidden></label>' +
+    '<div class="galerie" id="galerie"></div><p class="note" id="vide"></p>' +
+    '<p class="note">Les photos restent sur ce téléphone, elles ne sont envoyées nulle part. Elles servent d\'aide-mémoire : les mesures se saisissent dans « Cotes ».</p>';
+  function montrer() {
+    return listePhotos().then(function (p) {
+      var g = $("#galerie"); if (!g) return;
+      libererAdresses(); g.innerHTML = "";
+      $("#vide").textContent = p.length ? "" : "Aucune photo pour le moment. Photographiez la terrasse de face et de chaque côté.";
+      p.forEach(function (ph, i) {
+        var u = URL.createObjectURL(ph.blob); adresses.push(u);
+        var b = document.createElement("button"); b.type = "button"; b.innerHTML = '<img alt="Photo ' + (i + 1) + '" src="' + u + '">';
+        b.addEventListener("click", function () { voir(ph.id, u, montrer); });
+        g.appendChild(b);
+      });
+    }).catch(function () { dire("Les photos ne peuvent pas être lues sur ce téléphone."); });
+  }
+  z.querySelectorAll("input[type=file]").forEach(function (i) {
+    i.addEventListener("change", function () {
+      var fichiers = Array.prototype.slice.call(i.files), rates = 0;
+      fichiers.reduce(function (suite, f) {
+        return suite.then(function () { return reduire(f).then(function (b) { return operation("readwrite", function (s) { return s.add({ blob: b, date: Date.now() }); }); }); })
+          .catch(function () { rates++; });
+      }, Promise.resolve()).then(function () { i.value = ""; if (rates) dire(rates + " photo(s) n'ont pas pu être ajoutées."); return montrer(); });
+    });
+  });
+  montrer();
+} };
+function voir(id, url, apres) {
+  var v = $("#voile");
+  v.innerHTML = '<img alt="Photo en grand" src="' + url + '"><button type="button" class="bouton">Fermer</button><button type="button" class="bouton clair">Supprimer cette photo</button>';
+  var b = v.querySelectorAll("button");
+  b[0].addEventListener("click", function () { v.hidden = true; });
+  b[1].addEventListener("click", function () {
+    if (!confirm("Supprimer cette photo de l'appli ?")) return;
+    operation("readwrite", function (s) { return s.delete(id); }).then(function () { v.hidden = true; apres(); }, function () { dire("Suppression impossible."); });
+  });
+  v.hidden = false;
+}
+
+ECRANS.mairie = { titre: "Mairie et démarches", faire: function (z) {
+  var S = surface(), v, d;
+  if (S <= 20) { v = "En principe : une déclaration préalable"; d = "Votre surface ne dépasse pas 20 m²."; }
+  else if (S <= 40) { v = "Cela dépend de la zone"; d = "En zone urbaine d'un PLU : déclaration préalable (permis de construire si le logement dépasse 150 m² après travaux, avec architecte). Hors zone urbaine : permis de construire."; }
+  else { v = "Un permis de construire"; d = "Votre surface dépasse 40 m²."; }
+  var etapes = [
+    ["plu", "Demander à la mairie les règles du PLU et si l'adresse est en secteur protégé (autres règles possibles)."],
+    ["limite", "Vérifier la distance avec le voisin : sans règle particulière, en limite de propriété ou à 3 m au moins."],
+    ["copro", "En copropriété : obtenir l'accord de l'assemblée générale."],
+    ["dalle", "Faire vérifier par un professionnel que la terrasse peut porter les murs."],
+    ["dossier", "Déposer le dossier en mairie et attendre la réponse avant de commencer."],
+    ["taxe", "Prévoir la taxe d'aménagement (et la taxe d'archéologie préventive)."]
+  ];
+  z.innerHTML = '<div class="carte"><h2>Pour ' + dec(S, 1) + ' m²</h2><p class="verdict">' + v + '</p><p>' + d + '</p></div>' +
+    '<div class="carte"><h2>À faire</h2>' + etapes.map(function (e) { return '<label class="coche"><input type="checkbox" data-coche="' + e[0] + '"' + (D.coches[e[0]] ? " checked" : "") + '><span>' + e[1] + '</span></label>'; }).join("") + '</div>' +
+    '<a class="bouton clair" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.justice.fr/fiche/autorisation-urbanisme-deposer-construire-veranda">Lire la fiche officielle</a>' +
+    '<p class="note">Repères relevés le 30/11/2026 sur la fiche « véranda » de justice.fr (mise à jour du 11/04/2025). La mairie a le dernier mot.</p>';
+  z.querySelectorAll("[data-coche]").forEach(function (c) { c.addEventListener("change", function () { D.coches[c.dataset.coche] = c.checked; sauver(); }); });
+} };
+
+/* ===================== Partage, image, impression ===================== */
+function texteListe() {
+  var L = materiel();
+  return "Terrasse à fermer : " + m(D.A) + " × " + m(D.B) + " m, hauteur " + m(D.H) + " m (" + MATIERES[D.murs] + ")\n\n" +
+    L.map(function (x) { return "- " + x.nom + " : " + qte(x) + " (" + eur(x.total) + ")"; }).join("\n") + "\n\nTotal indicatif, sans la pose : " + eur(total(L));
+}
+function partager() {
+  var t = texteListe();
+  function copier() {
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { dire("Liste copiée : collez-la dans un message."); }, function () { dire("Partage impossible sur cet appareil."); });
+  }
+  if (navigator.share) navigator.share({ title: "Liste du matériel", text: t }).catch(function (e) { if (e && e.name !== "AbortError") copier(); });
+  else copier();
+}
+function preparerImpression() {
+  var L = materiel(), faits = ["f", "g", "d"].filter(function (k) { return D.fermer[k]; });
+  $("#impression").innerHTML = '<h1>Ma terrasse fermée</h1><p>' + m(D.A) + " × " + m(D.B) + " m · " + dec(surface(), 1) + " m² · hauteur " + m(D.H) + " m · " + MATIERES[D.murs] + " · le " + new Date().toLocaleDateString("fr-FR") + '</p>' +
+    (problemes().length ? '<p><b>À corriger :</b> ' + problemes().join(" ") + '</p>' : "") +
+    '<div class="grand">' + planSVG() + '</div><div class="faces">' + faits.map(faceSVG).join("") + '</div>' +
+    '<div class="liste"><h1>Liste du matériel</h1><table><tr><th>Article</th><th>Quantité</th><th>Prix l\'unité</th><th>Total</th></tr>' +
+    L.map(function (x) { return '<tr><td>' + x.nom + '</td><td>' + qte(x) + '</td><td>' + dec(x.pu) + ' €</td><td>' + eur(x.total) + '</td></tr>'; }).join("") +
+    '<tr><th>Total indicatif, sans la pose</th><th></th><th></th><th>' + eur(total(L)) + '</th></tr></table>' +
+    '<p>Prix et quantités indicatifs, à confirmer en magasin. Ce document ne remplace pas l\'étude d\'un professionnel.</p></div>';
+}
+function imprimer() { preparerImpression(); window.print(); }
+window.addEventListener("beforeprint", preparerImpression);
+function enImage() {
+  var svg = planSVG(), h = +/viewBox="0 0 360 (\d+)"/.exec(svg)[1];
+  svg = svg.replace("<svg ", '<svg width="1440" height="' + h * 4 + '" ');
+  var img = new Image();
+  img.onload = function () {
+    var c = document.createElement("canvas"); c.width = 1440; c.height = h * 4;
+    var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+    c.toBlob(function (b) {
+      var a = document.createElement("a"), u = URL.createObjectURL(b);
+      a.href = u; a.download = "plan-terrasse.png"; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+      dire("Plan enregistré dans les téléchargements.");
+    }, "image/png");
+  };
+  img.onerror = function () { dire("Image impossible : utilisez « Imprimer »."); };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+/* ===================== Navigation ===================== */
+var courant;
+function nomEcran() { var n = location.hash.slice(1); return ECRANS[n] ? n : "accueil"; }
+function rendre() {
+  courant = nomEcran();
+  $("#voile").hidden = true; libererAdresses();
+  $("#titre").textContent = ECRANS[courant].titre;
+  $("#retour").hidden = courant === "accueil";
+  ECRANS[courant].faire($("#ecran"));
+}
+var profondeur = 0;
+function aller(n) {
+  if (n === "accueil") {
+    if (profondeur > 0) history.back();
+    else { history.replaceState(null, "", location.pathname + location.search); rendre(); window.scrollTo(0, 0); }
+  } else { profondeur++; location.hash = n; }
+}
+window.addEventListener("hashchange", function () { if (nomEcran() === "accueil") profondeur = 0; rendre(); window.scrollTo(0, 0); });
+$("#retour").addEventListener("click", function () { aller("accueil"); });
+$("#ecran").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.aller) aller(b.dataset.aller);
+  else if (b.dataset.choix || b.dataset.retirer || b.dataset.ajouter) actionCotes(b);
+});
+rendre();
+
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  try { navigator.serviceWorker.register("piece-en-plus-sw.js").catch(function () {}); } catch (e) {}
+}
+/* pour les essais automatiques */
+window.__piece = { materiel: materiel, total: total, donnees: function () { return D; }, problemes: problemes };
+})();
+</script>
+<!-- MAJ:debut — pastille de mise à jour commune à toutes les applis (modèle : outils/pastille-maj.html, ne pas modifier ici à la main) -->
+<style>
+#maj-pastille{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));z-index:2147483000;
+  display:flex;align-items:center;gap:5px;margin:0;padding:5px 9px;border-radius:99px;border:1px solid rgba(255,255,255,.25);
+  background:rgba(22,30,36,.86);color:#fff;font:700 11.5px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.02em;
+  box-shadow:0 4px 14px -6px rgba(0,0,0,.6);cursor:pointer;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(6px)}
+#maj-pastille .maj-fl{font-size:13px}
+#maj-pastille.maj-nouvelle{background:#1d7a45;border-color:#7fd6a3;animation:maj-pulse 2s ease-in-out infinite}
+@keyframes maj-pulse{50%{box-shadow:0 0 0 5px rgba(29,122,69,.25)}}
+@media (prefers-reduced-motion:reduce){#maj-pastille.maj-nouvelle{animation:none}}
+#maj-panneau{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:flex-start;justify-content:center;
+  padding:calc(52px + env(safe-area-inset-top,0px)) 16px 16px;background:rgba(0,0,0,.45);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#maj-panneau[hidden]{display:none}
+#maj-panneau .maj-boite{width:100%;max-width:360px;max-height:100%;overflow:auto;background:#fff;color:#16202a;border-radius:14px;padding:16px 16px 14px;box-shadow:0 20px 50px -10px rgba(0,0,0,.6)}
+#maj-panneau .maj-nom{font-weight:800;font-size:18px;margin:0 0 2px}
+#maj-panneau .maj-ver{color:#4b5a68;font-size:13.5px;margin:0}
+#maj-panneau .maj-dispo{margin:10px 0 0;padding:8px 10px;border-radius:9px;background:#e3f4ea;color:#14532d;font-weight:600;font-size:13.5px}
+#maj-panneau .maj-t{margin:12px 0 4px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6a7884}
+#maj-panneau ul{margin:0;padding:0 0 0 18px;font-size:13.5px;color:#26323d}
+#maj-panneau li{margin:3px 0}
+#maj-panneau .maj-actions{display:flex;gap:8px;margin-top:14px}
+#maj-panneau button{flex:1;min-height:44px;border-radius:10px;border:1px solid #c9d2da;background:#f3f6f8;color:#16202a;font:700 15px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
+#maj-panneau button.maj-ok{background:#1f4f7a;border-color:#1f4f7a;color:#fff}
+#maj-panneau .maj-msg{margin:10px 0 0;font-size:13px;color:#8a3b12}
+#maj-panneau .maj-msg:empty{display:none}
+@media print{#maj-pastille,#maj-panneau{display:none!important}}
+
+</style>
+<script>
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V1", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Première version : saisissez les cotes de la terrasse, l'appli dessine le plan coté et la vue 3D.", "Liste du matériel et prix indicatif (prix modifiables) en ossature bois, alu et vitres ou parpaing.", "Photos gardées sur le téléphone, repères pour la mairie, impression ou PDF."]};
+(function(){
+  "use strict";
+  var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
+  var enLigne=/^https?:$/.test(location.protocol), distante=null;
+  /* nettoie l'adresse après une actualisation (?maj=...) */
+  if(/[?&]maj=/.test(location.search)){ try{ history.replaceState(null,"",location.pathname+location.hash); }catch(e){} }
+
+  var b=document.createElement("button");
+  b.type="button"; b.id="maj-pastille"; b.title=A.nom+" — version et mise à jour";
+  b.innerHTML='<span class="maj-fl" aria-hidden="true">↻</span><span class="maj-txt"></span>';
+  var txt=b.querySelector(".maj-txt");
+  function court(d){ return String(d||"").slice(0,5); }
+  function majTexte(){
+    if(distante&&distante.version!==A.version){ b.classList.add("maj-nouvelle"); txt.textContent="Nouvelle version"; }
+    else { b.classList.remove("maj-nouvelle"); txt.textContent=A.version+" · "+court(A.date); }
+  }
+
+  var p=document.createElement("div");
+  p.id="maj-panneau"; p.hidden=true; p.setAttribute("role","dialog"); p.setAttribute("aria-modal","true"); p.setAttribute("aria-label","Mise à jour");
+  p.innerHTML='<div class="maj-boite"><p class="maj-nom"></p><p class="maj-ver"></p><p class="maj-dispo" hidden></p>'+
+    '<p class="maj-t">Dernières nouveautés</p><ul></ul>'+
+    '<div class="maj-actions"><button type="button" class="maj-ok">↻ Actualiser</button><button type="button" class="maj-fermer">Fermer</button></div>'+
+    '<p class="maj-msg" role="status"></p></div>';
+  var q=function(s){ return p.querySelector(s); };
+  q(".maj-nom").textContent=A.nom;
+  q(".maj-ver").textContent="Version "+A.version+" · mise à jour le "+A.date;
+  (A.nouveautes||[]).slice(0,4).forEach(function(n){ var li=document.createElement("li"); li.textContent=n; q("ul").appendChild(li); });
+
+  function ouvrir(){
+    var d=q(".maj-dispo");
+    if(distante&&distante.version!==A.version){ d.hidden=false; d.textContent="Nouvelle version en ligne : "+distante.version+(distante.date?" du "+distante.date:"")+". Touchez Actualiser."; }
+    else d.hidden=true;
+    q(".maj-msg").textContent=""; p.hidden=false; verifier(true);
+  }
+  function fermer(){ p.hidden=true; }
+  b.addEventListener("click",ouvrir);
+  q(".maj-fermer").addEventListener("click",fermer);
+  p.addEventListener("click",function(e){ if(e.target===p) fermer(); });
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!p.hidden) fermer(); });
+
+  q(".maj-ok").addEventListener("click",function(){
+    var msg=q(".maj-msg");
+    if(!enLigne){ msg.textContent="Cette page est un fichier ouvert sur l'appareil : ouvrez plutôt l'adresse en ligne."; return; }
+    if(navigator.onLine===false){ msg.textContent="Pas de connexion internet : réessayez plus tard."; return; }
+    msg.textContent="Mise à jour en cours…";
+    var go=function(){ setTimeout(function(){ location.replace(location.pathname+"?maj="+Date.now()+location.hash); },300); };
+    Promise.resolve().then(function(){
+      if(!("serviceWorker" in navigator)) return;
+      return navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.update().catch(function(){}); })); });
+    }).catch(function(){}).then(function(){
+      if(!("caches" in window)||!A.cache) return;
+      return caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k.indexOf(A.cache)===0; }).map(function(k){ return caches.delete(k); })); });
+    }).catch(function(){}).then(go,go);
+  });
+
+  var dernier=0;
+  function verifier(force){
+    if(!enLigne||navigator.onLine===false) return;
+    var t=Date.now(); if(!force&&t-dernier<5*60*1000) return; dernier=t;
+    fetch("version.json",{cache:"no-store"}).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+      if(j&&j.version){ distante=j; majTexte();
+        if(!p.hidden&&j.version!==A.version){ var d=q(".maj-dispo"); d.hidden=false; d.textContent="Nouvelle version en ligne : "+j.version+(j.date?" du "+j.date:"")+". Touchez Actualiser."; } }
+    }).catch(function(){});
+  }
+  function poser(){ document.body.appendChild(b); document.body.appendChild(p); majTexte(); setTimeout(function(){ verifier(true); },1500); }
+  if(document.body) poser(); else document.addEventListener("DOMContentLoaded",poser);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden) verifier(false); });
+})();
+</script>
+<!-- MAJ:fin -->
+</body>
+</html>
