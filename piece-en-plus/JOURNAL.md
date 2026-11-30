@@ -1,8 +1,8 @@
 # Journal — Ma pièce en plus
 
 ## Identité
-Appli pour **préparer la fermeture d'une terrasse** afin d'en faire une pièce : on saisit les cotes, l'appli dessine le **plan coté** et la **vue 3D**, calcule la **liste du matériel** et un **prix indicatif** (sans la pose). Maquette choisie par Manuel : **C, « le dossier du projet »** (tout visible sur l'accueil). Pensée pour le téléphone.
-Version actuelle : **V4 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Appli pour **préparer la fermeture d'une terrasse** afin d'en faire une pièce : on saisit les cotes, l'appli dessine le **plan coté** et la **vue 3D**, calcule la **liste du matériel** et un **prix indicatif** (sans la pose). Maquette choisie par Manuel : **C, « le dossier du projet »** (tout visible sur l'accueil). Structure (V5) : Manuel a choisi les trois maquettes (3D complète, montage pas à pas, mur par mur). Pensée pour le téléphone.
+Version actuelle : **V5 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
@@ -12,7 +12,7 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 |---|---|
 | `piece-en-plus.html` | L'appli entière (écrans, calculs, plan, 3D) |
 | `piece-en-plus-manifest.webmanifest` | Nom, icônes, adresse de démarrage |
-| `piece-en-plus-sw.js` | Mode hors connexion. Contient `CACHE = 'piece-en-plus-app-v3'` |
+| `piece-en-plus-sw.js` | Mode hors connexion. Contient le nom du cache (posé par `outils/poser-pastille.py`) |
 | `version.json` | Version et date lues par la pastille ↻ (voir CLAUDE.md) |
 | `piece-en-plus-icon-*.png`, `-apple-touch-icon.png` | Icônes |
 
@@ -21,9 +21,11 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 2. Menu **⋮ → Installer l'application** (ou « Ajouter à l'écran d'accueil »).
 
 ## Ce que l'appli fait
-- **Accueil** : vue 3D (glisser pour tourner ; Gauche / Face / Droite / Voir dedans), prix, tuiles Photos, Cotes, Plan 2D, Mairie, extrait du matériel. Au premier lancement : mesures d'exemple génériques (4 × 3 m, toit 2,60 → 2,35 m), signalées par un bandeau.
+- **Accueil** : vue 3D (glisser pour tourner ; Gauche / Face / Droite / Voir dedans), avec en ossature bois le choix **Façade finie / Structure** (ossature en 3D et nombre de pièces par couleur), prix, tuiles Photos, Cotes, Plan 2D, Montage, Mur par mur, Mairie, extrait du matériel. Au premier lancement : mesures d'exemple génériques (4 × 3 m, toit 2,60 → 2,35 m), signalées par un bandeau.
 - **Cotes** : longueur, largeur, **hauteur contre la maison et hauteur devant** (toit en pente, pourcentage affiché) ; toit déjà là ou à faire ; sol ; murs en ossature bois (finition enduit ou bardage), alu et vitres ou parpaing ; chaque côté « à fermer » ou « mur déjà là » ; ouvertures (baie, porte vitrée, porte, fenêtre) avec taille et position ; **la maison derrière** (façade, portes et fenêtres) dessinée ou non, pièce placée **à gauche, au centre ou à droite** vue de face (largeur de la maison cotée sur le plan et la façade). Signalements : ouvertures qui dépassent ou se chevauchent, devant plus haut que la maison, toit contre une fenêtre de la maison ; conseils : moins de 20 cm au-dessus d'une ouverture de façade, pente sous 5 %.
 - **Plan 2D** : vue de dessus + chaque mur à fermer vu de dehors, avec les cotes. Impression / PDF (plans page 1, matériel page 2) et enregistrement du plan en image.
+- **Montage pas à pas** (ossature bois) : 7 étapes en 3D (lisses basses, montants, poutre et lisses hautes, chevrons, panneaux, couverture, finitions), la nouveauté en doré, gestes, avertissements, pièces à préparer. Avec un toit existant : 5 étapes, sans poutre ni chevrons.
+- **Mur par mur** (ossature bois) : chaque mur à fermer dessiné à plat vu de dehors, montants numérotés, distances (depuis la maison, ou le coin gauche pour la façade) et longueurs de coupe, autres pièces du mur.
 - **Matériel** : quantités et prix à l'unité **modifiables**, total, partage de la liste.
 - **Photos** : appareil photo ou galerie, réduites à 1600 px. Simple aide-mémoire : **l'appli ne mesure rien sur les photos**.
 - **Mairie** : repère selon la surface, cases à cocher (dont zone à risques et câbles, ajouts hors fiche), lien vers la fiche officielle (https://www.justice.fr/fiche/autorisation-urbanisme-deposer-construire-veranda, mise à jour du 11/04/2025, relevée le 30/11/2026 ; l'accord de copropriété ne vient pas de cette fiche).
@@ -48,19 +50,22 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 | Poutre lamellé-collé 120 × 320, 6 m | 226,85 € (section à calculer) | env. 40 €/m de long | [Prix de gros](https://www.prix-de-gros.com/fr/p/poutre-120-x-320-mm-x-6-m-lamelle-colle/r/plc120320600) |
 | Panneau de toit isolé imitation tuile 60-80 mm | 60 à 85 €/m² | 60 € | [Savegaia](https://savegaia.fr/panneau-sandwich-toiture-imitation-tuile/), [Isotuiles](https://isotuiles.fr/blogs/conseils-pratiques/prix-toiture-panneaux-sandwich-m2) |
 | Gouttière anthracite (profil 4 m, descente, raccords) | 19,90 € le profil | 22 €/m (ensemble estimé) | [Brico Dépôt](https://www.bricodepot.fr/p/8011031257884/profil-de-gouttiere-demi-ronde-pvc-gris-anthracite-developpe-25-4-metres) |
+| Lambourde de plancher, 3 m | 9,99 € les 2,40 m en 45 × 70, soit 4,16 €/m | 4 €/m (12 € les 3 m), estimé pour une section 45 × 95 à 50 × 100 | [Brico Dépôt](https://www.bricodepot.fr/p/3663602948575/lambourde-bois-adda-l-2-40-m-section-70-x-45-mm) |
 | Dalle OSB de plancher 18 mm | 10,17 €/m² | 10 € | [Castorama](https://www.castorama.fr/dalle-osb3-plancher-250x-62-5cm-ep-18mm-vendu-au-panneau-/5450454466627_CAFR.prd) |
 | Stratifié AC4 / sous-couche | 12,90 / 1 €/m² | 13 / 1 € | [Brico Dépôt](https://www.bricodepot.fr/p/5063022038418/sous-couche-2-mm-20-m-l-2000cm-x-l-100cm) |
 
 Non relevés (estimés) : OSB 12 mm, tasseaux, visserie, lambourde, chevrons, étanchéité, fixations, plinthes, bardage, alu, parpaing, porte pleine, fenêtres. Repère « clé en main » : extension ossature bois 1 200 à 2 500 €/m² ([source](https://simulateur-prix-construction-maison.fr/extension-maison/)).
 
 ## Côté technique (pour Claude)
-- Aucune bibliothèque : plan et 3D sont des SVG dessinés dans le code (3D : projection maison, faces peintes de l'arrière vers l'avant, valable pour une pièce rectangulaire vue de devant, lacet limité à ±75°).
+- Aucune bibliothèque. Plan et façade finie : SVG dessinés dans le code (faces peintes de l'arrière vers l'avant). Structure : `ossature()` fabrique les pièces (blocs à 8 sommets, avec étape de montage), `rendu()` les dessine sur un canvas avec un tampon de profondeur ; dessin allégé pendant qu'on tourne. Lacet limité à ±75°.
+- Règles de l'ossature dessinée (**principe, pas une étude**) : bois 45 × 145, montants tous les 60 cm, jambages doublés au-delà de 1,20 m d'ouverture, façade avec poutre (hauteur dessinée 12 à 30 cm selon la place) si le toit est à faire, côtés avec double lisse haute en pente, chevrons comme dans le matériel, lambourdes tous les 40 cm avec deux planches de rive. Les longueurs de coupe sont théoriques : à vérifier sur place.
 - Calculs dans `materiel()`. Règles de départ : montants tous les 60 cm + 2 par ouverture (aucun au milieu des ouvertures de plus de 1,20 m), longueur selon la plus grande hauteur, un panneau et une plaque de plus au-delà de 2,50 m, côtés en trapèze, marge de 10 % sur les surfaces, poteaux alu tous les 1,20 m, 10 parpaings par m² + 5 %.
-- Prix de départ : voir « Prix relevés » ci-dessous ; les petites fournitures restent estimées. Sol refait = plancher OSB + isolant + stratifié + sous-couche + plinthes. Les quantités sont une estimation, pas une étude (structure, poutre, fondations, étanchéité et isolation réglementaire non calculées).
+- Prix de départ : voir « Prix relevés » ci-dessous ; les petites fournitures restent estimées. Sol refait = lambourdes + plancher OSB + isolant + stratifié + sous-couche + plinthes. Les quantités sont une estimation, pas une étude (structure, poutre, fondations, étanchéité et isolation réglementaire non calculées).
 - Les mesures enregistrées avec la V1 sont reprises (même clé) : hauteur devant = ancienne hauteur, bardage, maison non dessinée.
-- `window.__piece` (materiel, total, donnees, problemes, conseils) sert aux essais automatiques.
+- `window.__piece` (ossature, materiel, total, donnees, problemes, conseils) sert aux essais automatiques.
 
 ## Historique
+- 30/11/2026 · V5 : structure en bois en 3D sur l'accueil, écrans Montage pas à pas et Mur par mur, lambourdes de plancher ajoutées au matériel (elles manquaient).
 - 30/11/2026 · V4 : vue 3D de départ prise du côté où la maison dépasse le plus (le bout de façade libre était caché par la pièce).
 - 30/11/2026 · V3 : prix relevés en ligne, plancher isolé, place de la pièce (gauche, centre, droite), largeur de la maison cotée sur la façade, liste des postes non compris.
 - 30/11/2026 · V2 : toit en pente (deux hauteurs), porte vitrée, grande baie, finition enduit, maison dessinée sur le plan, les vues et la 3D, conseils, projet chargeable par un lien.
