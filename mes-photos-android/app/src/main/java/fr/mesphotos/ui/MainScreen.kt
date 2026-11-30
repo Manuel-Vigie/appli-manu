@@ -161,7 +161,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
     }
 
     // Envoie des photos / vidéos au carnet de rando (appli installée depuis son adresse web) par le menu Partager d'Android.
-    val sendToCarnet: (List<File>) -> Unit = { list ->
+    val shareFiles: (List<File>, String) -> Unit = { list, chooserTitle ->
         if (list.isEmpty()) {
             android.widget.Toast.makeText(context, "Rien à envoyer avec ce choix.", android.widget.Toast.LENGTH_LONG).show()
         } else {
@@ -179,12 +179,15 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     clipData = cd
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(Intent.createChooser(send, "Envoyer au carnet de rando"))
+                context.startActivity(Intent.createChooser(send, chooserTitle))
             } catch (e: Exception) {
                 android.widget.Toast.makeText(context, "Impossible d'ouvrir le menu Partager.", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
+
+    val sendToCarnet: (List<File>) -> Unit = { list -> shareFiles(list, "Envoyer au carnet de rando") }
+    val shareAny: (List<File>) -> Unit = { list -> shareFiles(list, "Partager avec…") }
 
     val takePhoto: (String) -> Unit = { label ->
         val file = viewModel.newShotFile(label)
@@ -367,6 +370,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onTakePhoto = { askLabel = true },
                     onRename = { folders, files -> renaming = folders to files },
                     onDate = { folders, files -> redating = folders to files },
+                    onShare = shareAny,
                     onOpenAll = viewModel::openAllPhotos,
                     onOpenVideos = viewModel::openVideos,
                     onOpenShortcut = viewModel::openShortcut,
@@ -399,6 +403,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     categories = viewModel::shortcutCategories,
                     onSaveShortcut = { name, category, words -> viewModel.saveShortcut(name, category, words, null) },
                     onRestoreFromVault = { file -> viewModel.restoreFromVaultFile(file) },
+                    onShare = { file -> shareAny(listOf(file)) },
                 )
                 is UiState.QuickSort -> QuickSortScreen(
                     s,
@@ -426,6 +431,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onUndoMove = viewModel::undoMove,
                     onRename = { folders, files -> renaming = folders to files },
                     onDate = { folders, files -> redating = folders to files },
+                    onShare = shareAny,
                 ) else SearchScreen(
                     s,
                     tabs = tabs(0),
@@ -436,6 +442,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onUndoMove = viewModel::undoMove,
                     onRename = { folders, files -> renaming = folders to files },
                     onDate = { folders, files -> redating = folders to files },
+                    onShare = shareAny,
                 )
                 is UiState.TrashView -> TrashScreen(
                     s,

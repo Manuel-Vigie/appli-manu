@@ -134,7 +134,7 @@ internal fun SelectionHeader(selectedCount: Int, allSelected: Boolean, onCancel:
 
 /** Barre du bas en mode « Choisir » : « À l'écart » (rangées à part) ou « Corbeille ». */
 @Composable
-internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNotThat: (() -> Unit)? = null, onVault: (() -> Unit)? = null, onRename: (() -> Unit)? = null, onBackground: (() -> Unit)? = null, backgroundEnabled: Boolean = false, onRenameFolder: (() -> Unit)? = null, onDate: (() -> Unit)? = null, onCarnet: (() -> Unit)? = null) {
+internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNotThat: (() -> Unit)? = null, onVault: (() -> Unit)? = null, onRename: (() -> Unit)? = null, onBackground: (() -> Unit)? = null, backgroundEnabled: Boolean = false, onRenameFolder: (() -> Unit)? = null, onDate: (() -> Unit)? = null, onCarnet: (() -> Unit)? = null, onShare: (() -> Unit)? = null) {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp, tonalElevation = 2.dp) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).navigationBarsPadding(),
@@ -189,6 +189,18 @@ internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNot
                             Text("Mettre dans un raccourci", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
+                }
+            }
+            if (onShare != null) {
+                FilledTonalButton(
+                    onClick = onShare,
+                    enabled = count > 0,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Partager (autre appli, Claude…)", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (onCarnet != null) {
@@ -288,6 +300,7 @@ fun BrowseScreen(
     onTakePhoto: () -> Unit,
     onRename: (Set<String>, List<File>) -> Unit,
     onDate: (Set<String>, List<File>) -> Unit = { _, _ -> },
+    onShare: (List<File>) -> Unit = {},
     onOpenAll: () -> Unit,
     onOpenVideos: () -> Unit,
     onOpenShortcut: (String) -> Unit,
@@ -302,6 +315,7 @@ fun BrowseScreen(
     onRenameFolder: (String) -> Unit = {},
     onCarnet: (Set<String>, List<File>, String) -> Unit = { _, _, _ -> },
 ) {
+    val shareContext = LocalContext.current
     var askBackground by remember { mutableStateOf(false) }
     if (askBackground) {
         AlertDialog(
@@ -475,6 +489,11 @@ fun BrowseScreen(
             onVault = { confirm = MoveKind.VAULT },
             onRename = { onRename(selectedFolders, state.files.filter { it.absolutePath in selectedFiles }) },
             onDate = { onDate(selectedFolders, state.files.filter { it.absolutePath in selectedFiles }) },
+            onShare = {
+                val chosen = state.files.filter { it.absolutePath in selectedFiles }
+                if (chosen.isEmpty()) android.widget.Toast.makeText(shareContext, "Pour partager, cochez des photos (pas des dossiers).", android.widget.Toast.LENGTH_LONG).show()
+                else onShare(chosen)
+            },
             onCarnet = { carnetAsk = true },
             onBackground = {
                 state.files.firstOrNull { it.absolutePath in selectedFiles }?.let(onSetBackground)
@@ -721,6 +740,7 @@ fun ViewerScreen(
     categories: () -> List<String>,
     onSaveShortcut: (name: String, category: String, words: String) -> Unit,
     onRestoreFromVault: (File) -> Unit = {},
+    onShare: (File) -> Unit = {},
 ) {
     BackHandler { onClose() }
     val context = LocalContext.current
@@ -807,6 +827,7 @@ fun ViewerScreen(
                             Icon(Icons.Default.MoreVert, contentDescription = "Plus d'actions", tint = Color.White)
                         }
                         androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            androidx.compose.material3.DropdownMenuItem(text = { Text("Partager (autre appli, Claude…)") }, onClick = { menuOpen = false; onShare(current) })
                             androidx.compose.material3.DropdownMenuItem(text = { Text("Renommer") }, onClick = { menuOpen = false; renaming = true })
                             androidx.compose.material3.DropdownMenuItem(text = { Text("Créer un raccourci") }, onClick = { menuOpen = false; shortcutDialog = true })
                             if (!PhotoFiles.isVideo(current)) androidx.compose.material3.DropdownMenuItem(text = { Text("Mettre en fond de la page d'accueil") }, onClick = { menuOpen = false; onSetBackground(current) })
