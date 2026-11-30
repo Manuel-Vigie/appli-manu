@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **préparer la fermeture d'une terrasse** afin d'en faire une pièce : on saisit les cotes, l'appli dessine le **plan coté** et la **vue 3D**, calcule la **liste du matériel** et un **prix indicatif** (sans la pose). Maquette choisie par Manuel : **C, « le dossier du projet »** (tout visible sur l'accueil). Pensée pour le téléphone.
-Version actuelle : **V3 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V4 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
@@ -61,6 +61,7 @@ Non relevés (estimés) : OSB 12 mm, tasseaux, visserie, lambourde, chevrons, é
 - `window.__piece` (materiel, total, donnees, problemes, conseils) sert aux essais automatiques.
 
 ## Historique
+- 30/11/2026 · V4 : vue 3D de départ prise du côté où la maison dépasse le plus (le bout de façade libre était caché par la pièce).
 - 30/11/2026 · V3 : prix relevés en ligne, plancher isolé, place de la pièce (gauche, centre, droite), largeur de la maison cotée sur la façade, liste des postes non compris.
 - 30/11/2026 · V2 : toit en pente (deux hauteurs), porte vitrée, grande baie, finition enduit, maison dessinée sur le plan, les vues et la 3D, conseils, projet chargeable par un lien.
 - 30/11/2026 · V1 : première version (maquette C).

@@ -521,11 +521,17 @@ function faceSVG(mur) {
 }
 
 /* ===================== Vue 3D (dessinée dans le code, marche sans réseau) ===================== */
-var vue = { lacet: 24, haut: 24, toit: true };
+var vue = { lacet: null, haut: 24, toit: true };
+/* Tant qu'on n'a pas tourné la vue, on regarde du côté où la maison dépasse le plus, pour que ce bout de façade se voie. */
+function lacet() {
+  if (vue.lacet !== null) return vue.lacet;
+  var M = D.maison;
+  return M.visible && M.dec > M.l - M.dec - D.A + 0.05 ? -24 : 24;
+}
 function scene3D() {
   var A = D.A, B = D.B, H = D.H, Hf = D.Hf, os = ouvertures(), M = D.maison.visible ? D.maison : null;
   var hg = M ? -M.dec : 0, hd = M ? M.l - M.dec : A;
-  var t = vue.lacet * Math.PI / 180, f = vue.haut * Math.PI / 180;
+  var t = lacet() * Math.PI / 180, f = vue.haut * Math.PI / 180;
   var av = [-Math.sin(t) * Math.cos(f), -Math.cos(t) * Math.cos(f), -Math.sin(f)];
   var dr = [Math.cos(t), -Math.sin(t), 0];
   var ht = [-Math.sin(t) * Math.sin(f), -Math.cos(t) * Math.sin(f), Math.cos(f)];
@@ -610,11 +616,11 @@ function brancher3D() {
   var z = $("#vue"); if (!z) return;
   function dessiner() {
     z.innerHTML = scene3D();
-    document.querySelectorAll("[data-angle]").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.angle === vue.lacet); });
+    document.querySelectorAll("[data-angle]").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.angle === lacet()); });
     var t = $("#toit3d"); t.setAttribute("aria-pressed", !vue.toit); t.textContent = vue.toit ? "Voir dedans" : "Remettre le toit";
   }
   var d = null;
-  z.addEventListener("pointerdown", function (e) { d = { x: e.clientX, y: e.clientY, l: vue.lacet, h: vue.haut }; z.setPointerCapture(e.pointerId); });
+  z.addEventListener("pointerdown", function (e) { d = { x: e.clientX, y: e.clientY, l: lacet(), h: vue.haut }; z.setPointerCapture(e.pointerId); });
   z.addEventListener("pointermove", function (e) {
     if (!d) return;
     vue.lacet = Math.round(Math.max(-75, Math.min(75, d.l - (e.clientX - d.x) * 0.45)));
@@ -1007,7 +1013,7 @@ window.__piece = { materiel: materiel, total: total, donnees: function () { retu
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V3", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Prix relevés en ligne, plancher isolé ajouté, pièce à placer à gauche, au centre ou à droite, largeur de la maison cotée sur la façade.", "Toit en pente (hauteur contre la maison et hauteur devant), porte vitrée, maison dessinée sur le plan et la 3D, finition enduit, projet chargeable par un lien.", "Première version : saisissez les cotes de la terrasse, l'appli dessine le plan coté et la vue 3D.", "Liste du matériel et prix indicatif (prix modifiables) en ossature bois, alu et vitres ou parpaing."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V4", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["La vue 3D de l'accueil montre le bout de maison qui dépasse à côté de la pièce.", "Prix relevés en ligne, plancher isolé ajouté, pièce à placer à gauche, au centre ou à droite, largeur de la maison cotée sur la façade.", "Toit en pente (hauteur contre la maison et hauteur devant), porte vitrée, maison dessinée sur le plan et la 3D, finition enduit, projet chargeable par un lien.", "Première version : saisissez les cotes de la terrasse, l'appli dessine le plan coté et la vue 3D."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
