@@ -50,6 +50,18 @@
   .bascule.matiere{margin:0 0 10px}
   .compare button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px}
   .compare button b{font-size:18px}.compare button small{font-size:12px}
+  .tuile.large{grid-column:1/-1}
+  .choix.onglets{margin:0 0 10px}
+  .rang{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #eee7d6;padding:10px 0;font:inherit;font-size:14px;color:inherit}
+  .rang:last-child{border-bottom:0}
+  .rang .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--marine);color:#fff;font-weight:700;font-size:12px;line-height:24px;text-align:center}
+  .rang .t{flex:1;min-width:0}.rang b{display:block}.rang small{display:block;color:var(--gris);font-size:12px;margin-top:2px}
+  .rang .fl{align-self:center;font-size:24px;color:var(--marine)}
+  .rang.ici{background:#fff6db;border:1.5px solid var(--dore);border-radius:9px;padding:9px 8px}.rang.ici .n{background:var(--dore);border-color:var(--dore)}
+  .sec{margin:10px 0 0}.sec b{display:block;color:var(--marine);font-family:Georgia,"Noto Serif",serif;font-size:15px;margin-bottom:2px}.sec p{margin:0}
+  .demande{background:#fff6db;border:1.5px solid var(--dore);border-radius:10px;padding:9px 11px;margin:10px 0 6px}.demande strong{display:block;font-size:17px;color:var(--marine)}
+  .ligne.besoin b{white-space:normal;text-align:right}
+  a.bouton{text-align:center;text-decoration:none;line-height:46px;margin:12px 0 0}
   .leg{display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid #eee7d6;font-size:14px}
   .leg i{width:16px;height:16px;border-radius:4px;border:1px solid #5a4527;flex:none}
   .leg b{margin-left:auto}
@@ -1100,6 +1112,362 @@ function ecranMurs(z) {
   z.querySelectorAll("[data-voir-mur]").forEach(function (b) { b.addEventListener("click", function () { murChoisi = b.dataset.voirMur; rendre(); }); });
 }
 
+/* ===================== Le matériel expliqué : dessins ===================== */
+var numDessin = 0;
+function suiteHasard(g) { return function () { g = (g * 16807) % 2147483647; return (g - 1) / 2147483646; }; }
+function r1(n) { return Math.round(n * 10) / 10; }
+function boite(x, y, w, h, fond, trait, plus) { return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(w) + '" height="' + r1(h) + '" fill="' + fond + '"' + (trait ? ' stroke="' + trait + '"' : "") + (plus || "") + '/>'; }
+function forme(pts, fond, trait, plus) { return '<polygon points="' + pts.map(function (p) { return r1(p[0]) + "," + r1(p[1]); }).join(" ") + '" fill="' + fond + '" stroke="' + (trait || "#4a3820") + '" stroke-width="1" stroke-linejoin="round"' + (plus || "") + '/>'; }
+function tracer(d, trait, ep, plus) { return '<path d="' + d + '" fill="none" stroke="' + trait + '" stroke-width="' + (ep || 1) + '"' + (plus || "") + '/>'; }
+function rond(x, y, r, fond, trait) { return '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(r) + '" fill="' + fond + '"' + (trait ? ' stroke="' + trait + '"' : "") + '/>'; }
+/* la matière, dans un rectangle */
+function matiere(k, x, y, w, h) {
+  var s = "", i, v, a = suiteHasard(7 + k.length * 31);
+  if (k === "osb") {
+    s = boite(x, y, w, h, "#CFA766");
+    var teintes = ["#E3C58C", "#B8894A", "#D9B374", "#A87A3E", "#EBD3A3"];
+    for (i = 0; i < Math.min(560, w * h / 38); i++) {
+      var cx = x + a() * w, cy = y + a() * h, ang = Math.round(a() * 110 - 55), l = 8 + a() * 14, e = 2 + a() * 2.5;
+      s += boite(cx - l / 2, cy - e / 2, l, e, teintes[Math.floor(a() * 5)], "#8a6532", ' stroke-width=".35" transform="rotate(' + ang + " " + r1(cx) + " " + r1(cy) + ')"');
+    }
+  } else if (k === "enduit" || k === "beton") {
+    s = boite(x, y, w, h, k === "enduit" ? "#E8C38A" : "#C9C5BB");
+    for (i = 0; i < w * h / 55; i++) s += rond(x + a() * w, y + a() * h, .5 + a() * .9, k === "enduit" ? "#B98F55" : "#8f8a7e");
+  } else if (k === "tasseaux") {
+    s = boite(x, y, w, h, "#566170");
+    [.12, .62].forEach(function (u) { s += boite(x + w * u, y, w * .24, h, "#E4C084", "#6b4c22"); });
+  } else if (k === "pluie") {
+    s = boite(x, y, w, h, "#566170");
+    for (v = 30; v < h; v += 46) s += tracer("M" + r1(x) + " " + (y + v) + "h" + r1(w), "#c9d1da", 1, ' stroke-dasharray="5 3"');
+  } else if (k === "vapeur") {
+    s = boite(x, y, w, h, "#BFDBEC");
+    for (v = -w; v < h; v += 22) s += tracer("M" + r1(x) + " " + r1(y + v + w) + "l" + r1(w) + " " + r1(-w), "#ffffff", 3);
+  } else if (k === "laine" || k === "montant" || k === "montantacier" || k === "lambourde") {
+    s = boite(x, y, w, h, "#EFDD8F");
+    for (v = 8; v < h - 3; v += 11) s += tracer("M" + r1(x) + " " + r1(y + v) + "q" + r1(w / 4) + " -6 " + r1(w / 2) + " 0t" + r1(w / 2) + " 0", "#C4A83F", .9);
+    var bois = k === "montantacier" ? "#AFC0D0" : "#DDB377", bord = k === "montantacier" ? "#33475c" : "#6b4c22";
+    if (k === "lambourde") for (v = 14; v < w; v += 62) s += boite(x + v, y, 16, h, bois, bord);
+    else if (k !== "laine") s += boite(x + w * .34, y, w * .3, h, bois, bord);
+  } else if (k === "platre") {
+    s = boite(x, y, w, h, "#EDEBE5") + tracer("M" + r1(x + w * .5) + " " + y + "v" + h, "#c9c5ba", 1, ' stroke-dasharray="2 4"');
+  } else if (k === "rigide") {
+    s = boite(x, y, w, h, "#F6E7B8");
+    for (v = 12; v < h; v += 14) s += tracer("M" + r1(x + 6) + " " + (y + v) + "h3M" + r1(x + w - 14) + " " + (y + v + 7) + "h3", "#B99B45", 2);
+  } else if (k === "bardage") {
+    s = boite(x, y, w, h, "#C99A62");
+    for (v = 16; v < h; v += 16) s += tracer("M" + r1(x) + " " + (y + v) + "h" + r1(w), "#6b4c22", 1.4);
+  } else if (k === "stratifie") {
+    s = boite(x, y, w, h, "#C9A06A");
+    for (v = 0; v < w; v += 34) s += tracer("M" + r1(x + v) + " " + y + "v" + h, "#7d5a2c", 1);
+  } else if (k === "souscouche") {
+    s = boite(x, y, w, h, "#CFE3D3");
+    for (i = 0; i < w * h / 70; i++) s += rond(x + a() * w, y + a() * h, 1, "#8fb59a");
+  } else s = boite(x, y, w, h, "#E5E0D3");
+  return s;
+}
+function decoupe(contenu, formeDecoupe) {
+  var id = "dc" + (++numDessin);
+  return '<clipPath id="' + id + '">' + formeDecoupe + '</clipPath><g clip-path="url(#' + id + ')">' + contenu + '</g>';
+}
+function etiquette(x, y, t) {
+  var w = Math.max(46, t.length * 6.8 + 14);
+  return '<rect x="' + r1(x - w / 2) + '" y="' + (y - 11) + '" width="' + r1(w) + '" height="19" rx="6" fill="#fff" stroke="#C9A646"/><text x="' + x + '" y="' + (y + 3) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5f4a0c">' + t + '</text>';
+}
+function cadreDessin(contenu, nom, vb) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (vb || "0 0 312 170") + '" ' + POLICE + ' role="img" aria-label="' + nom + '">' + contenu + '</svg>'; }
+/* une section (polygone dans le plan de l'écran) étirée vers l'arrière */
+function etirer(sec, d, face, cote, trait) {
+  var aire = 0, n = sec.length, i;
+  for (i = 0; i < n; i++) aire += sec[i][0] * sec[(i + 1) % n][1] - sec[(i + 1) % n][0] * sec[i][1];
+  var faces = [];
+  for (i = 0; i < n; i++) {
+    var p = sec[i], q = sec[(i + 1) % n], nx = (q[1] - p[1]) * (aire > 0 ? 1 : -1), ny = (p[0] - q[0]) * (aire > 0 ? 1 : -1);
+    if (nx * d[0] + ny * d[1] <= 0) continue;
+    var clair = Math.abs(ny) > Math.abs(nx);
+    faces.push({ rang: (p[0] + q[0]) * d[0] + (p[1] + q[1]) * d[1], s: forme([p, q, [q[0] + d[0], q[1] + d[1]], [p[0] + d[0], p[1] + d[1]]], clair ? cote[0] : cote[1], trait) });
+  }
+  return faces.sort(function (a, b) { return a.rang - b.rang; }).map(function (f) { return f.s; }).join("") + forme(sec, face, trait);
+}
+function rectSec(x, y, w, h) { return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; }
+var BOIS_T = ["#C99C5E", "#E8C58D", "#B88C4C", "#6b4c22"], ACIER_T = ["#9FB2C4", "#D5DFE8", "#7F95A9", "#33475c"], ALU_T = ["#C3C9CF", "#E6EAEE", "#A6AEB6", "#4a5560"];
+function etiquettes(l) { return (l || []).map(function (e) { return etiquette(e[0], e[1], e[2]); }).join(""); }
+var DESSINS = {
+  plaque: function (tex, cotes, ep) {
+    ep = ep || 7;
+    var h = [[40, 34], [258, 12], [278, 118], [60, 146]], s = decoupe(matiere(tex, 30, 5, 260, 150), '<polygon points="40,34 258,12 278,118 60,146"/>');
+    s += forme(h, "none") + forme([[60, 146], [278, 118], [278, 118 + ep], [60, 146 + ep]], "#9C8660") + forme([[40, 34], [60, 146], [60, 146 + ep], [40, 34 + ep]], "#85714f");
+    return s + etiquettes(cotes && [cotes[0] && [170, 154, cotes[0]], cotes[1] && [36, 100, cotes[1]], cotes[2] && [272, 144, cotes[2]]].filter(Boolean));
+  },
+  barres: function (n, teintes, bw, bh, cotes) {
+    var s = "", pas = n > 1 ? 32 : 0, montee = Math.min(96, 142 - bh);
+    for (var i = n - 1; i >= 0; i--) s += etirer(rectSec(30 + i * pas, 150 - bh - i * 6, bw, bh), [210 - (n - 1) * 14, -montee + (n - 1) * 6], teintes[0], [teintes[1], teintes[2]], teintes[3]);
+    return s + etiquettes(cotes && [cotes[0] && [64, 158, cotes[0]], cotes[1] && [232, 112, cotes[1]]].filter(Boolean));
+  },
+  profil: function (type, teintes, cotes) {
+    var x = 42, y = 70, sec = type === "C" ? [[x, y], [x + 42, y], [x + 42, y + 16], [x + 35, y + 16], [x + 35, y + 7], [x + 7, y + 7], [x + 7, y + 71], [x + 35, y + 71], [x + 35, y + 62], [x + 42, y + 62], [x + 42, y + 78], [x, y + 78]]
+      : type === "U" ? [[x, y + 36], [x + 7, y + 36], [x + 7, y + 71], [x + 71, y + 71], [x + 71, y + 36], [x + 78, y + 36], [x + 78, y + 78], [x, y + 78]]
+        : rectSec(x, y + 28, 50, 50);
+    var s = etirer(sec, [190, -62], teintes[0], [teintes[1], teintes[2]], teintes[3]);
+    if (type === "tube") s += boite(x + 7, y + 35, 36, 36, "#6d7883", teintes[3]);
+    return s + etiquettes(cotes && [cotes[0] && [64, 161, cotes[0]], cotes[1] && [236, 130, cotes[1]]].filter(Boolean));
+  },
+  rouleau: function (fond, motif, cotes) {
+    var s = forme([[74, 46], [214, 46], [214, 118], [74, 118]], fond, "#2c3540") + forme([[96, 118], [140, 148], [288, 148], [238, 118]], fond, "#2c3540");
+    if (motif) s += tracer("M92 70h108M92 96h108M128 133h136", motif, 1.4, ' stroke-dasharray="6 4"');
+    s += '<ellipse cx="214" cy="82" rx="15" ry="36" fill="' + fond + '" stroke="#2c3540"/><ellipse cx="74" cy="82" rx="15" ry="36" fill="' + fond + '" stroke="#2c3540"/><ellipse cx="74" cy="82" rx="5" ry="12" fill="#fff" stroke="#2c3540"/>';
+    return s + etiquettes(cotes && [[150, 24, cotes[0]]]);
+  },
+  sandwich: function () {
+    var d = [136, -48], mousse = etirer(rectSec(44, 80, 120, 46), d, "#F2DD8A", ["#F8EBB4", "#D9C267"], "#7a6a2a");
+    var dessous = etirer(rectSec(44, 126, 120, 5), d, "#EDEFF2", ["#fff", "#C9CFD6"], "#4a5560");
+    var tole = [[44, 80], [44, 74], [52, 74], [58, 62], [70, 62], [76, 74], [92, 74], [98, 62], [110, 62], [116, 74], [132, 74], [138, 62], [150, 62], [156, 74], [164, 74], [164, 80]];
+    return dessous + mousse + etirer(tole, d, "#B4573B", ["#CC735A", "#93432B"], "#5c2614") + etiquettes([[62, 150, "10 cm"], [262, 108, "1 m de large"]]);
+  },
+  gouttiere: function () {
+    var sec = [], i;
+    for (i = 0; i <= 8; i++) sec.push([76 + 34 * Math.cos(Math.PI - Math.PI * i / 8), 74 + 34 * Math.sin(Math.PI * i / 8)]);
+    for (i = 8; i >= 0; i--) sec.push([76 + 27 * Math.cos(Math.PI - Math.PI * i / 8), 74 + 27 * Math.sin(Math.PI * i / 8)]);
+    return etirer(sec, [170, -46], "#4b535d", ["#6d7681", "#3a414a"], "#1f252c") + boite(228, 70, 18, 90, "#4b535d", "#1f252c") + '<ellipse cx="237" cy="160" rx="9" ry="3.5" fill="#2c333b"/>';
+  },
+  solin: function () {
+    var mur = forme([[30, 20], [110, 6], [110, 118], [30, 150]], "#E9DCC0", "#9c927a");
+    var toit = forme([[30, 150], [110, 118], [280, 128], [226, 166]], "#B4573B", "#5c2614");
+    var bande = forme([[30, 106], [110, 82], [110, 118], [30, 150]], "#8d969f", "#2c3540") + forme([[30, 150], [110, 118], [160, 121], [84, 155]], "#aab2ba", "#2c3540");
+    return mur + toit + bande + tracer("M30 106L110 82", "#1f252c", 4) + etiquette(176, 62, "joint") + tracer("M150 64L104 82", "#C9A646", 1.4);
+  },
+  visserie: function () {
+    var s = "";
+    [[52, 26], [92, 40], [132, 22]].forEach(function (p) {
+      var x = p[0], y = p[1];
+      s += boite(x - 13, y, 26, 8, "#9aa4ad", "#2c3540", ' rx="2"') + tracer("M" + (x - 6) + " " + (y + 4) + "h12", "#2c3540", 1.5) + boite(x - 5, y + 8, 10, 82, "#C3CAD1", "#2c3540") + forme([[x - 5, y + 90], [x + 5, y + 90], [x, y + 112]], "#C3CAD1", "#2c3540");
+      for (var i = 16; i < 88; i += 10) s += tracer("M" + (x - 8) + " " + (y + i + 5) + "L" + (x + 8) + " " + (y + i), "#2c3540", 1.2);
+    });
+    s += etirer([[188, 52], [200, 52], [200, 128], [262, 128], [262, 140], [188, 140]], [26, -18], "#AEB8C1", ["#D8DEE4", "#8C97A2"], "#2c3540");
+    return s + rond(194, 76, 3, "#2c3540") + rond(194, 108, 3, "#2c3540") + rond(224, 134, 3, "#2c3540") + rond(248, 134, 3, "#2c3540");
+  },
+  sac: function (texte) {
+    return forme([[96, 34], [214, 34], [226, 52], [220, 152], [92, 152], [86, 52]], "#D8CBB0", "#5a4527") + forme([[96, 34], [108, 20], [204, 20], [214, 34]], "#C4B391", "#5a4527") +
+      boite(104, 74, 104, 44, "#fff", "#15315C") + '<text x="156" y="101" text-anchor="middle" font-size="13" font-weight="700" fill="#15315C">' + texte + '</text>';
+  },
+  parpaing: function () {
+    var s = etirer(rectSec(40, 78, 170, 70), [62, -36], "#BDB9AF", ["#D6D2C8", "#9F9A8F"], "#4a463d");
+    [70, 122, 174].forEach(function (x) { s += forme([[x, 72], [x + 34, 72], [x + 52, 50], [x + 18, 50]], "#7e7a70", "#4a463d"); });
+    return s + etiquettes([[124, 160, "50 × 20 × 20 cm"]]);
+  },
+  armature: function () {
+    var s = "";
+    [[40, 118], [66, 132], [64, 92], [90, 106]].forEach(function (p) { s += tracer("M" + p[0] + " " + p[1] + "l180 -66", "#6b4a35", 6, ' stroke-linecap="round"'); });
+    for (var i = 20; i < 180; i += 34) s += forme([[40 + i, 118 - i * .367], [66 + i, 132 - i * .367], [90 + i, 106 - i * .367], [64 + i, 92 - i * .367]], "none", "#3b2a1e");
+    return s;
+  },
+  mastic: function () {
+    return boite(60, 62, 150, 54, "#E8E4DA", "#2c3540", ' rx="5"') + boite(84, 62, 84, 54, "#15315C") + '<text x="126" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">MASTIC</text>' +
+      forme([[210, 74], [224, 78], [224, 100], [210, 104]], "#c9c4b8", "#2c3540") + forme([[224, 82], [280, 89], [224, 96]], "#E8E4DA", "#2c3540") + boite(52, 68, 8, 42, "#9aa4ad", "#2c3540");
+  },
+  ouverture: function (type, l, h) {
+    var s = "", k = Math.min(230 / l, 128 / h), w = l * k, ht = h * k, x = 156 - w / 2, y = 12;
+    s += boite(x, y, w, ht, "#2f3944", "#1a2027");
+    var n = type === "baie" && l >= 3 ? 3 : type === "porte" || type === "portev" ? 1 : 2, v = (w - 12) / n;
+    for (var i = 0; i < n; i++) {
+      s += boite(x + 6 + i * v + 1, y + 6, v - 2, ht - 12, type === "porte" ? "#5a6673" : "#BFE0EF", "#1a2027");
+      if (type !== "porte") s += tracer("M" + r1(x + 14 + i * v) + " " + r1(y + 30) + "l" + r1(Math.min(18, v - 20)) + " -16", "#fff", 2.5);
+    }
+    if (type === "porte" || type === "portev") s += boite(x + w - 20, y + ht / 2, 10, 4, "#C9A646");
+    if (type === "baie") s += tracer("M" + r1(x + w * .3) + " " + r1(y + ht / 2) + "h22m-7 -5l7 5l-7 5", "#15315C", 2);
+    return s + etiquettes([[156, y + ht + 17, m(l) + " m"], [Math.max(30, x - 30), y + ht / 2, m(h) + " m"]]);
+  }
+};
+
+/* le mur « pelé » couche après couche : de dehors (à gauche) vers dedans (à droite) */
+function pastilleNum(x, y, n, choisie) { return rond(x, y, choisie ? 13 : 11, choisie ? "#C9A646" : "#15315C") + '<text x="' + r1(x) + '" y="' + (y + 4) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">' + n + '</text>'; }
+function touche(id, nom, s) { return '<g data-fiche="' + id + '" role="button" tabindex="0" aria-label="' + nom + '" style="cursor:pointer">' + s + '</g>'; }
+function dessinMurCouches(couches, choisie) {
+  var W = 322, H = 196, w = W / couches.length;
+  var s = '<text x="0" y="11" font-size="11" font-weight="700" fill="#15315C">Dehors</text><text x="' + W + '" y="11" text-anchor="end" font-size="11" font-weight="700" fill="#15315C">Dedans</text>';
+  couches.forEach(function (c, i) {
+    var y = 18 + i * 4, h = H - i * 8, x = i * w, sel = c.ids.indexOf(choisie) >= 0;
+    s += touche(c.ids[0], c.nom, decoupe(matiere(c.tex, r1(x), y, r1(w), h), boite(x, y, w, h, "#000")) + boite(x, y, w, h, "none", "#4a3820") +
+      (sel ? boite(x + 1.5, y + 1.5, w - 3, h - 3, "none", "#C9A646", ' stroke-width="4"') : "") + boite(x, H + 20, w, 36, "transparent") + pastilleNum(x + w / 2, H + 35, i + 1, sel));
+  });
+  return cadreDessin(s, "Les couches du mur", "0 0 322 " + (H + 56));
+}
+function dessinSolCouches(couches, choisie) {
+  var s = "", y = 8, n = couches.length;
+  couches.forEach(function (c, i) {
+    var h = c.tex === "lambourde" ? 48 : c.tex === "stratifie" ? 30 : 32, x1 = 322 - (n - i) * 46, sel = c.ids.indexOf(choisie) >= 0;
+    s += touche(c.ids[0], c.nom, decoupe(matiere(c.tex, 0, y, x1, h), boite(0, y, x1, h, "#000")) + boite(0, y, x1, h, "none", "#4a3820") +
+      (sel ? boite(1.5, y + 1.5, x1 - 3, h - 3, "none", "#C9A646", ' stroke-width="4"') : "") + pastilleNum(x1 - 18, y + h / 2, i + 1, sel));
+    y += h;
+  });
+  s += decoupe(matiere("beton", 0, y, 322, 30), boite(0, y, 322, 30, "#000")) + boite(0, y, 322, 30, "none", "#4a463d") + '<rect x="108" y="' + (y + 6) + '" width="106" height="18" rx="6" fill="#fff"/><text x="161" y="' + (y + 19) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#4a463d">Votre terrasse</text>';
+  return cadreDessin(s, "Les couches du sol", "0 0 322 " + (y + 36));
+}
+/* le toit vu de côté, de la maison (à gauche) vers l'avant */
+function dessinToitCote(points, choisie) {
+  var s = boite(0, 6, 38, 190, "#E9DCC0", "#9c927a") + '<text transform="translate(23 140) rotate(-90)" text-anchor="middle" font-size="11" fill="#66655e">maison</text>';
+  var acier = D.murs === "acier";
+  s += boite(246, 112, 16, 84, "#D9D4C6", "#8a8472");
+  var morceaux = {
+    appui: boite(38, 66, 18, 30, acier ? "#7F95A9" : "#C99C5E", "#4a3820"),
+    chevron: forme([[56, 68], [286, 106], [286, 118], [56, 80]], acier ? "#9FB2C4" : "#D6AA6E"),
+    panneau: forme([[38, 40], [292, 82], [292, 90], [38, 48]], "#B4573B", "#5c2614") + forme([[38, 48], [292, 90], [292, 104], [38, 62]], "#F2DD8A", "#7a6a2a") + forme([[38, 62], [292, 104], [292, 108], [38, 66]], "#fff", "#4a5560"),
+    solin: forme([[38, 18], [44, 18], [44, 37], [76, 42], [76, 48], [38, 42]], "#8d969f", "#1f252c"),
+    poutre: forme(points.chevron ? [[238, 110], [268, 115], [268, 143], [238, 143]] : [[238, 99], [268, 104], [268, 132], [238, 132]], acier ? "#44586d" : "#9a6a38", "#2a2018"),
+    gouttiere: tracer("M290 106q2 22 18 18t10 -20", "#4b535d", 5) + tracer("M306 126v70", "#4b535d", 6)
+  };
+  var places = { appui: [74, 98], panneau: [160, 73], solin: [66, 20], poutre: [222, 132], gouttiere: [286, 160], chevron: [150, 108] };
+  ["appui", "chevron", "panneau", "solin", "poutre", "gouttiere"].forEach(function (k) {
+    var p = points[k]; if (!p) return;
+    var pos = places[k];
+    s += touche(p.id, p.nom, morceaux[k] + pastilleNum(pos[0], pos[1], p.n, p.id === choisie));
+  });
+  return cadreDessin(s, "Le toit vu de côté", "0 0 322 200");
+}
+/* ===================== Le matériel expliqué : une fiche par article =====================
+   cles : début des clés de materiel() ; court : la ligne de la liste ; quoi, sert, demander, note, poser : la fiche ;
+   photos : mots cherchés sur internet ; dessin : le grand dessin. L'ordre est celui des listes. */
+var FICHES = [
+  /* murs en bois ou en acier, de dehors vers dedans */
+  { id: "enduit", on: "mur", cles: ["bois.enduit"], nom: "Enduit extérieur", court: "La finition colorée, comme sur la maison.", quoi: "La couche de finition, posée sur un support fait pour elle.", sert: "Il protège le mur dehors et lui donne l'aspect de la maison.", demander: "Un système d'enduit pour ossature bois (support, sous-enduit et finition)", note: "Un enduit prévu pour un mur en parpaing ne convient pas ici.", poser: "Suivre la notice du fabricant. Jamais sous la pluie ni quand il gèle.", photos: "enduit extérieur sur ossature bois support", dessin: function () { return DESSINS.plaque("enduit"); } },
+  { id: "bardage", on: "mur", cles: ["bois.bardage"], nom: "Bardage bois", court: "Des lames de bois posées en façade.", quoi: "Des lames de bois qui habillent le mur dehors.", sert: "Il protège le mur de la pluie et du soleil.", demander: "Lames de bardage extérieur, bois durable ou traité classe 3", note: "« Classe 3 » : bois fait pour rester dehors, sans toucher le sol.", poser: "Les visser ou les clouer sur les tasseaux avec des fixations inoxydables.", photos: "lames de bardage bois extérieur", dessin: function () { return DESSINS.plaque("bardage"); } },
+  { id: "tasseaux", on: "mur", cles: ["bois.tasseau"], nom: "Tasseaux", court: "Baguettes de bois : un vide d'air pour que le mur sèche.", quoi: "De petites baguettes de bois.", sert: "Posés sur le pare-pluie, ils laissent un vide d'air derrière la finition : le mur peut sécher.", demander: "Tasseaux traités pour l'extérieur (classe 3)", note: "L'épaisseur dépend de la finition choisie.", poser: "Les visser à travers le pare-pluie, dans les montants.", photos: "tasseaux bois traité classe 3 bardage", dessin: function () { return DESSINS.barres(4, BOIS_T, 14, 20); } },
+  { id: "pluie", on: "mur", cles: ["bois.pluie"], nom: "Pare-pluie", court: "Arrête la pluie, laisse sortir l'humidité.", quoi: "Un film en rouleau, posé côté dehors.", sert: "Il arrête l'eau mais laisse sortir l'humidité du mur.", demander: "Pare-pluie pour mur à ossature bois (marqué HPV)", note: "Ce n'est pas le pare-vapeur, qui va dedans. « HPV » : il laisse bien respirer le mur.", poser: "De bas en haut, chaque bande recouvrant celle du dessous, dans le sens indiqué sur le rouleau.", photos: "pare-pluie HPV mur ossature bois rouleau", dessin: function () { return DESSINS.rouleau("#566170", "#c9d1da"); } },
+  { id: "rigide", on: "mur", cles: ["acier.pont"], nom: "Isolant rigide dehors", court: "Arrête le froid qui passe par l'acier.", quoi: "Des panneaux isolants durs.", sert: "L'acier conduit le froid. Posés par-dessus l'OSB, ils coupent ce passage (le « pont thermique »).", demander: "Panneau isolant rigide pour façade, environ 4 cm", note: "Vérifiez qu'il convient à votre finition (enduit ou bardage).", poser: "Bord à bord, sans trou. Il faut des vis plus longues pour les tasseaux.", photos: "panneau isolant rigide façade 40 mm", dessin: function () { return DESSINS.plaque("rigide", ["", "", "4 cm"], 14); } },
+  { id: "osb", on: "mur", cles: ["bois.osb"], nom: "Panneau OSB", court: "Lamelles de bois collées. Il empêche le mur de pencher.", quoi: "De longues lamelles de bois collées et pressées en grand panneau.", sert: "Vissé dehors sur les montants, il raidit les murs (on dit « contreventement »).", demander: "OSB 3 · 12 mm · 2,50 × 1,25 m", note: "« 3 » : adapté aux endroits humides.", poser: "Découper à la scie circulaire, avec un masque anti-poussière. Laisser quelques millimètres entre deux panneaux.", photos: "panneau OSB 3 12 mm", dessin: function () { return DESSINS.plaque("osb", ["2,50 m", "1,25 m", "12 mm"]); } },
+  { id: "montant", on: "mur", cles: ["bois.montant"], nom: "Montants en bois", court: "Les poteaux qui portent, un tous les 60 cm.", quoi: "Les pièces de bois debout qui forment l'ossature du mur.", sert: "Ils portent le toit et tiennent les panneaux.", demander: "Bois d'ossature sec 45 × 145 mm, traité classe 2", note: "« Classe 2 » : bois abrité qui peut prendre un peu d'humidité.", poser: "Choisir des pièces bien droites. Longueurs de coupe dans « Mur par mur ».", photos: "montant ossature bois 45x145", dessin: function () { return DESSINS.barres(1, BOIS_T, 22, 66, ["45 × 145", ""]); } },
+  { id: "montant-acier", on: "mur", cles: ["acier.montant"], nom: "Montants en acier", court: "Les poteaux qui portent, un tous les 60 cm.", quoi: "Des profils en forme de C, en acier galvanisé (protégé contre la rouille).", sert: "Ce sont les poteaux des murs : ils portent le toit et tiennent les panneaux.", demander: "Profils porteurs en acier galvanisé, 150 mm, épaisseur à faire calculer", note: "Pas les montants fins pour cloisons en plâtre : ils ne portent pas un toit.", poser: "Couper à la cisaille ou à la scie à métaux, avec des gants, puis protéger les coupes au zinc.", photos: "profilé C acier galvanisé porteur 150 ossature métallique", dessin: function () { return DESSINS.profil("C", ACIER_T, ["150 mm", ""]); } },
+  { id: "isolant", on: "mur", cles: ["bois.isolant"], nom: "Isolant des murs", court: "La laine isolante, entre les montants.", quoi: "Des panneaux ou des rouleaux de laine (bois, verre ou roche).", sert: "Placé entre les montants, il garde la chaleur l'hiver et la fraîcheur l'été.", demander: "Isolant pour ossature, épaisseur 145 mm", note: "Plus le chiffre « R » est grand, mieux ça isole.", poser: "Couper environ 1 cm plus large pour qu'il tienne serré, sans l'écraser. Gants et masque.", photos: "isolant 145 mm ossature bois panneau", dessin: function () { return DESSINS.plaque("laine", ["", "", "145 mm"], 26); } },
+  { id: "vapeur", on: "mur", cles: ["bois.vapeur"], nom: "Pare-vapeur", court: "Film côté pièce qui protège le mur de l'humidité.", quoi: "Un film mince en rouleau, posé côté pièce, sur l'isolant.", sert: "Il empêche l'humidité de la maison d'entrer dans le mur et de l'abîmer.", demander: "Film pare-vapeur et son ruban adhésif", note: "Ce n'est pas le pare-pluie, qui va dehors.", poser: "Il doit être continu : coller tous les raccords et le tour des prises.", photos: "film pare-vapeur isolation rouleau", dessin: function () { return DESSINS.rouleau("#BFDBEC", "#ffffff"); } },
+  { id: "platre", on: "mur", cles: ["bois.platre"], nom: "Plaque de plâtre", court: "Le mur intérieur, à peindre.", quoi: "Du plâtre entre deux cartons. On l'appelle souvent BA13.", sert: "C'est le mur que vous verrez dedans, prêt à peindre après les joints.", demander: "Plaque BA13 · 2,50 × 1,20 m", note: "Dans une pièce humide, prendre la plaque hydrofuge (souvent verte).", poser: "Se coupe au cutter. Vis à plaque de plâtre, puis bande et enduit sur les joints.", photos: "plaque de plâtre BA13", dessin: function () { return DESSINS.plaque("platre", ["2,50 m", "1,20 m", "13 mm"]); } },
+  { id: "assise", on: "mur", cles: ["bois.assise"], nom: "Lisse basse", court: "Le bois à plat sur la terrasse, sous les montants.", quoi: "Une pièce de bois posée à plat tout en bas du mur.", sert: "Elle tient le bas des montants et fixe le mur à la terrasse.", demander: "Bois 45 × 145 mm traité classe 4", note: "« Classe 4 » : il résiste à l'humidité du sol.", poser: "Bande d'étanchéité dessous, puis chevilles dans la terrasse.", photos: "lisse basse ossature bois classe 4 45x145", dessin: function () { return DESSINS.barres(1, ["#8E9A5C", "#AAB578", "#76824A", "#3f4a1f"], 66, 22, ["45 × 145", "4 m"]); } },
+  { id: "lisse", on: "mur", cles: ["bois.lisse"], nom: "Lisses hautes et traverses", court: "Le bois à plat en haut des murs et sur les ouvertures.", quoi: "Des pièces de bois posées à plat en haut des murs et au-dessus des ouvertures.", sert: "Elles relient les montants et ferment le cadre des ouvertures.", demander: "Bois d'ossature sec 45 × 145 mm, traité classe 2", note: "", poser: "Visser dans chaque montant.", photos: "ossature bois lisse haute linteau", dessin: function () { return DESSINS.barres(2, BOIS_T, 50, 20, ["45 × 145", "4 m"]); } },
+  { id: "rail-bas", on: "mur", cles: ["acier.assise"], nom: "Rails du bas", court: "Des profils en U : les montants s'emboîtent dedans.", quoi: "Des profils en acier galvanisé en forme de U.", sert: "Fixés sur la terrasse, ils reçoivent le pied des montants.", demander: "Rails en acier galvanisé assortis aux montants (150 mm)", note: "", poser: "Bande d'étanchéité dessous, puis chevilles dans la terrasse.", photos: "rail U acier galvanisé 150 ossature métallique", dessin: function () { return DESSINS.profil("U", ACIER_T, ["150 mm", "4 m"]); } },
+  { id: "rail-haut", on: "mur", cles: ["acier.lisse"], nom: "Rails du haut et traverses", court: "Les U qui coiffent les montants et les ouvertures.", quoi: "Les mêmes profils en U, posés en haut des murs et sur les ouvertures.", sert: "Ils relient les montants et ferment le cadre des ouvertures.", demander: "Rails en acier galvanisé assortis aux montants (150 mm)", note: "", poser: "Visser dans chaque montant avec des vis qui percent l'acier.", photos: "rail U acier galvanisé linteau ossature métallique", dessin: function () { return DESSINS.profil("U", ACIER_T, ["150 mm", "4 m"]); } },
+  { id: "divers-bois", on: "mur", cles: ["bois.divers"], nom: "Vis, équerres, bandes, joints", court: "Toutes les petites fournitures.", quoi: "Tout ce qui sert à assembler.", sert: "Fixer le bois et les panneaux, étancher le bas et finir les joints.", demander: "Vis pour ossature bois, équerres, bande d'étanchéité, bande et enduit à joint", note: "Prix estimé au mètre carré de mur.", poser: "", photos: "vis équerres ossature bois", dessin: function () { return DESSINS.visserie(); } },
+  { id: "divers-acier", on: "mur", cles: ["acier.divers"], nom: "Vis, équerres, bandes, joints", court: "Les vis qui percent l'acier et le reste.", quoi: "Les petites fournitures, dont des vis qui percent elles-mêmes l'acier.", sert: "Assembler les profils, fixer les panneaux et finir les joints.", demander: "Vis autoperceuses protégées contre la rouille, équerres, bande d'étanchéité, bande et enduit à joint", note: "Prix estimé au mètre carré de mur.", poser: "", photos: "vis autoperceuses ossature métallique", dessin: function () { return DESSINS.visserie(); } },
+  /* murs en alu et vitres */
+  { id: "alu-poteau", on: "mur", cles: ["alu.poteau"], nom: "Poteaux en alu", court: "Les montants des parois vitrées.", quoi: "Des tubes en aluminium.", sert: "Ils portent le toit et tiennent les vitrages.", demander: "Poteaux alu pour véranda, section à faire calculer", note: "", poser: "Bien d'aplomb, fixés en haut et en bas.", photos: "poteau aluminium véranda", dessin: function () { return DESSINS.profil("tube", ALU_T); } },
+  { id: "alu-rail", on: "mur", cles: ["alu.rail"], nom: "Profils alu haut et bas", court: "Ils tiennent le haut et le pied des parois.", quoi: "Des profils en aluminium posés à plat.", sert: "Ils relient les poteaux en haut et en bas.", demander: "Profils bas et haut assortis aux poteaux", note: "", poser: "Joint d'étanchéité sous le profil du bas.", photos: "profilé aluminium véranda lisse", dessin: function () { return DESSINS.profil("U", ALU_T); } },
+  { id: "alu-vitre", on: "mur", cles: ["alu.vitre"], nom: "Châssis fixes vitrés", court: "Les grandes vitres qui ne s'ouvrent pas.", quoi: "Des cadres alu avec double vitrage, sans ouverture.", sert: "Ils ferment les murs en laissant entrer la lumière.", demander: "Châssis fixes alu, double vitrage, sur mesure", note: "Commander après avoir mesuré le montage fini.", poser: "À deux, avec des cales.", photos: "châssis fixe aluminium double vitrage", dessin: function () { return DESSINS.ouverture("fenetre", 2, 1.6); } },
+  { id: "alu-joint", on: "mur", cles: ["alu.joint"], nom: "Joints et mastic", court: "Pour que l'eau et l'air ne passent pas.", quoi: "Des joints souples et du mastic en cartouche.", sert: "Ils ferment les passages d'eau et d'air.", demander: "Joints de véranda et mastic pour l'extérieur", note: "", poser: "Sur des surfaces propres et sèches.", photos: "mastic étanchéité extérieur cartouche véranda", dessin: function () { return DESSINS.mastic(); } },
+  { id: "alu-divers", on: "mur", cles: ["alu.divers"], nom: "Fixations et finitions", court: "Vis, chevilles, caches.", quoi: "Les petites fournitures.", sert: "Fixer les profils et cacher les raccords.", demander: "Vis inoxydables, chevilles, caches alu", note: "Prix estimé au mètre carré de mur.", poser: "", photos: "visserie inox véranda aluminium", dessin: function () { return DESSINS.visserie(); } },
+  /* murs en parpaing */
+  { id: "par-bloc", on: "mur", cles: ["par.bloc"], nom: "Parpaings", court: "Les blocs de béton du mur.", quoi: "Des blocs creux en béton.", sert: "Empilés et collés au mortier, ils font le mur.", demander: "Blocs béton creux 20 × 20 × 50 cm", note: "C'est lourd : faire vérifier la dalle et les fondations.", poser: "De niveau, joints décalés d'un rang à l'autre.", photos: "parpaing 20x20x50", dessin: function () { return DESSINS.parpaing(); } },
+  { id: "par-mortier", on: "mur", cles: ["par.mortier"], nom: "Mortier", court: "La colle des parpaings.", quoi: "Un mélange de ciment et de sable en sac.", sert: "Il lie les blocs entre eux.", demander: "Mortier prêt à l'emploi, sacs de 25 kg", note: "", poser: "Ajouter l'eau indiquée sur le sac.", photos: "sac de mortier 25 kg", dessin: function () { return DESSINS.sac("MORTIER"); } },
+  { id: "par-acier", on: "mur", cles: ["par.acier"], nom: "Armatures de chaînage", court: "L'acier caché dans le béton, aux angles et en haut.", quoi: "Des barres d'acier assemblées.", sert: "Noyées dans le béton, elles empêchent le mur de se fendre.", demander: "Armatures de chaînage prêtes à poser", note: "À faire vérifier selon la région.", poser: "Bien les relier entre elles aux angles.", photos: "armature chaînage béton", dessin: function () { return DESSINS.armature(); } },
+  { id: "par-beton", on: "mur", cles: ["par.beton"], nom: "Béton de chaînage", court: "Il enrobe les armatures.", quoi: "Un mélange prêt à l'emploi en sac.", sert: "Il remplit les chaînages autour de l'acier.", demander: "Béton prêt à l'emploi, sacs de 35 kg", note: "", poser: "Bien tasser, sans ajouter trop d'eau.", photos: "sac de béton 35 kg", dessin: function () { return DESSINS.sac("BÉTON"); } },
+  { id: "par-linteau", on: "mur", cles: ["par.linteau"], nom: "Linteaux", court: "La poutre courte au-dessus de chaque ouverture.", quoi: "Une pièce en béton armé.", sert: "Elle porte le mur au-dessus d'une porte ou d'une fenêtre.", demander: "Linteau béton, plus long que l'ouverture (20 cm de chaque côté)", note: "Les grandes portées sont à faire calculer.", poser: "À deux, bien de niveau.", photos: "linteau béton préfabriqué", dessin: function () { return DESSINS.barres(1, ["#BDB9AF", "#D6D2C8", "#9F9A8F", "#4a463d"], 40, 34); } },
+  { id: "par-enduit", on: "mur", cles: ["par.enduit"], nom: "Enduit pour parpaing", court: "La finition dehors.", quoi: "Un enduit de façade en sac.", sert: "Il protège les parpaings de la pluie.", demander: "Enduit de façade pour parpaing, sacs de 25 kg", note: "", poser: "Après séchage du mur. Jamais sous la pluie ni quand il gèle.", photos: "enduit de façade sac 25 kg", dessin: function () { return DESSINS.sac("ENDUIT"); } },
+  { id: "par-doublage", on: "mur", cles: ["par.doublage"], nom: "Doublage isolant", court: "Plâtre et isolant collés, pour l'intérieur.", quoi: "Une plaque de plâtre avec un isolant déjà collé derrière.", sert: "Il isole et fait le mur intérieur en une pose.", demander: "Doublage isolant 2,50 × 1,20 m", note: "", poser: "Collé au mortier adhésif sur le mur.", photos: "doublage isolant plâtre polystyrène", dessin: function () { return DESSINS.plaque("rigide", ["2,50 m", "1,20 m", ""], 22); } },
+  { id: "par-divers", on: "mur", cles: ["par.divers"], nom: "Colle, ancrages, finitions", court: "Les petites fournitures.", quoi: "Colle, chevilles et petites pièces.", sert: "Ancrer le mur et finir les raccords.", demander: "Mortier adhésif, chevilles, bandes à joint", note: "Prix estimé au mètre carré de mur.", poser: "", photos: "cheville scellement chimique maçonnerie", dessin: function () { return DESSINS.visserie(); } },
+  /* toit */
+  { id: "appui", on: "toit", cles: ["toit.lambourde"], nom: "Appui contre la maison", court: "Le bois fixé au mur, qui porte l'arrière du toit.", quoi: "Une longue pièce de bois fixée sur le mur de la maison.", sert: "Elle porte l'arrière du toit.", demander: "Pièce de charpente et fixations adaptées à votre mur", note: "La section et les fixations sont à faire calculer.", poser: "De niveau, avec des ancrages prévus pour votre mur.", photos: "muralière bois fixation mur toit appentis", dessin: function () { return DESSINS.barres(1, BOIS_T, 30, 48); } },
+  { id: "appui-acier", on: "toit", cles: ["acier.lambourde"], nom: "Appui contre la maison", court: "Le profil fixé au mur, qui porte l'arrière du toit.", quoi: "Un long profil en acier fixé sur le mur de la maison.", sert: "Il porte l'arrière du toit.", demander: "Profil porteur galvanisé et fixations adaptées à votre mur", note: "La section et les fixations sont à faire calculer.", poser: "De niveau, avec des ancrages prévus pour votre mur.", photos: "profilé acier fixation mur toiture appentis", dessin: function () { return DESSINS.profil("U", ACIER_T); } },
+  { id: "panneau", on: "toit", cles: ["toit.panneau"], nom: "Bac acier isolé 10 cm", court: "La couverture et l'isolant en un seul panneau.", quoi: "Deux tôles d'acier avec une mousse isolante au milieu. On dit aussi « panneau sandwich ».", sert: "Il couvre et isole le toit en une seule pose.", demander: "Panneau sandwich de toiture 100 mm, d'une seule longueur de la maison à la gouttière", note: "Il existe en couleur tuile. Vérifier sur sa notice la distance qu'il franchit, vent compris.", poser: "Vis à rondelle sur le haut des bosses. Couper à la scie, pas à la meuleuse.", photos: "panneau sandwich toiture 100 mm couleur tuile", dessin: function () { return DESSINS.sandwich(); } },
+  { id: "solin", on: "toit", cles: ["toit.solin"], nom: "Étanchéité contre la maison", court: "La bande pliée et le joint au ras du mur.", quoi: "Une bande de métal pliée (un « solin ») et un mastic.", sert: "Elle empêche l'eau de passer entre le toit et le mur.", demander: "Solin adapté au bac acier et mastic d'étanchéité", note: "C'est l'endroit qui fuit le plus souvent : soignez-le.", poser: "Le haut fixé et jointé sur le mur, le bas par-dessus le panneau.", photos: "solin bac acier contre mur", dessin: function () { return DESSINS.solin(); } },
+  { id: "poutre", on: "toit", cles: ["toit.poutre"], nom: "Poutre du devant", court: "La grosse pièce au-dessus de la baie.", quoi: "Une grosse pièce de bois, souvent en lamellé-collé (planches collées).", sert: "Elle porte l'avant du toit et laisse la grande ouverture libre.", demander: "Poutre en lamellé-collé, section à faire calculer", note: "Ne l'achetez pas avant le calcul.", poser: "À plusieurs, posée sur les montants doublés.", photos: "poutre lamellé collé", dessin: function () { return DESSINS.barres(1, BOIS_T, 34, 74); } },
+  { id: "poutre-acier", on: "toit", cles: ["acier.poutre"], nom: "Poutre du devant", court: "La grosse pièce au-dessus de la baie.", quoi: "Une grosse pièce en acier.", sert: "Elle porte l'avant du toit et laisse la grande ouverture libre.", demander: "Poutre en acier protégée contre la rouille, section à faire calculer", note: "Ne l'achetez pas avant le calcul.", poser: "À plusieurs, posée sur les montants doublés.", photos: "poutre acier galvanisé", dessin: function () { return DESSINS.profil("tube", ACIER_T); } },
+  { id: "gouttiere", on: "toit", cles: ["toit.gouttiere"], nom: "Gouttière et descente", court: "Le canal au bord du toit et le tuyau.", quoi: "Un canal au bord du toit, avec un tuyau qui descend.", sert: "Recueillir l'eau de pluie et l'éloigner du mur.", demander: "Gouttière avec crochets, fonds, raccord et tuyau de descente", note: "", poser: "Avec une légère pente vers la descente.", photos: "gouttière anthracite kit descente", dessin: function () { return DESSINS.gouttiere(); } },
+  { id: "chevron", on: "toit", cles: ["toit.chevron"], nom: "Chevrons", court: "Les pièces en pente sous le toit.", quoi: "Des pièces de bois posées dans la pente.", sert: "Ils soutiennent la couverture quand la pièce est profonde.", demander: "Bois de charpente, section à faire calculer", note: "", poser: "De l'appui à la poutre, bien répartis.", photos: "chevrons toiture appentis bois", dessin: function () { return DESSINS.barres(3, BOIS_T, 18, 38); } },
+  { id: "chevron-acier", on: "toit", cles: ["acier.chevron"], nom: "Chevrons en acier", court: "Les pièces en pente sous le toit.", quoi: "Des profils en acier posés dans la pente.", sert: "Ils soutiennent la couverture quand la pièce est profonde.", demander: "Profils porteurs galvanisés, section à faire calculer", note: "", poser: "De l'appui à la poutre, bien répartis.", photos: "chevron acier galvanisé toiture", dessin: function () { return DESSINS.profil("C", ACIER_T); } },
+  { id: "plafond", on: "toit", cles: ["toit.plafond"], nom: "Plafond en plâtre", court: "Les plaques sous les chevrons.", quoi: "Les mêmes plaques de plâtre que pour les murs.", sert: "Elles font le plafond de la pièce.", demander: "Plaque BA13 · 2,50 × 1,20 m", note: "", poser: "À deux, vissées sous les chevrons.", photos: "plafond plaque de plâtre BA13", dessin: function () { return DESSINS.plaque("platre", ["2,50 m", "1,20 m", "13 mm"]); } },
+  { id: "toit-divers", on: "toit", cles: ["toit.divers"], nom: "Fixations de toiture", court: "Vis à rondelle et petites pièces.", quoi: "Des vis avec une rondelle en caoutchouc et des pièces de finition.", sert: "Tenir les panneaux sans laisser passer l'eau.", demander: "Vis de toiture avec rondelle, assez longues pour un panneau de 10 cm", note: "Prix estimé au mètre carré.", poser: "", photos: "vis toiture bac acier rondelle étanchéité", dessin: function () { return DESSINS.visserie(); } },
+  /* sol, de dessus vers dessous */
+  { id: "stratifie", on: "sol", cles: ["sol.revetement"], nom: "Sol stratifié", court: "Les lames sur lesquelles on marche.", quoi: "Des lames qui s'emboîtent, à l'aspect du bois.", sert: "C'est le sol fini de la pièce.", demander: "Stratifié classe AC4", note: "« AC4 » : résistant au passage.", poser: "Laisser un petit vide tout autour, caché par les plinthes.", photos: "sol stratifié AC4 lames", dessin: function () { return DESSINS.plaque("stratifie"); } },
+  { id: "souscouche", on: "sol", cles: ["sol.souscouche"], nom: "Sous-couche", court: "La mousse mince sous le stratifié.", quoi: "Une feuille mince et souple en rouleau.", sert: "Elle atténue le bruit et rattrape les petits défauts.", demander: "Sous-couche pour sol stratifié", note: "", poser: "Dérouler bord à bord, juste avant les lames.", photos: "sous-couche parquet stratifié rouleau", dessin: function () { return DESSINS.rouleau("#CFE3D3", "#8fb59a"); } },
+  { id: "dalle", on: "sol", cles: ["sol.plancher"], nom: "Dalles OSB 18 mm", court: "Le plancher solide, posé sur les lambourdes.", quoi: "Le même matériau que pour les murs, plus épais.", sert: "Elles font le plancher solide sous le revêtement.", demander: "Dalle de plancher OSB 3 · 18 mm, bords qui s'emboîtent", note: "On dit « rainure et languette ».", poser: "En travers des lambourdes, vissées, joints décalés.", photos: "dalle OSB 3 18 mm rainure languette", dessin: function () { return DESSINS.plaque("osb", ["", "", "18 mm"], 11); } },
+  { id: "lambourde", on: "sol", cles: ["sol.lambourde"], nom: "Lambourdes", court: "Le bois à plat qui porte le plancher.", quoi: "Des pièces de bois posées sur la terrasse.", sert: "Elles portent le plancher et laissent la place de l'isolant.", demander: "Lambourdes en bois traité, environ 45 × 95 mm", note: "La hauteur décide de celle du sol fini : à régler avant de poser portes et baie.", poser: "De niveau, sur des cales, tous les 40 cm.", photos: "lambourde bois traité plancher 45x95", dessin: function () { return DESSINS.barres(3, BOIS_T, 22, 38, ["45 × 95", ""]); } },
+  { id: "isolant-sol", on: "sol", cles: ["sol.isolant"], nom: "Isolant du plancher", court: "Entre les lambourdes, contre le froid du sol.", quoi: "Des panneaux isolants.", sert: "Ils coupent le froid qui vient de la terrasse.", demander: "Isolant pour plancher, de l'épaisseur des lambourdes", note: "", poser: "Entre les lambourdes, sans laisser de vide.", photos: "isolant entre lambourdes plancher", dessin: function () { return DESSINS.plaque("laine", null, 24); } },
+  { id: "plinthe", on: "sol", cles: ["sol.plinthe"], nom: "Plinthes", court: "La baguette au bas des murs.", quoi: "Des baguettes plates posées au bas des murs.", sert: "Elles cachent le vide autour du sol et protègent le mur.", demander: "Plinthes assorties au sol", note: "", poser: "Coller ou clouer sur le mur, pas sur le sol.", photos: "plinthe stratifié", dessin: function () { return DESSINS.barres(1, BOIS_T, 12, 52); } },
+  /* ouvertures */
+  { id: "baie", on: "autres", cles: ["ouv.baie"], ouverture: "baie", nom: "Baie vitrée", court: "La grande porte vitrée qui coulisse.", quoi: "De grands panneaux vitrés qui glissent l'un devant l'autre.", sert: "La lumière et l'accès sur le devant.", demander: "Baie coulissante alu à double vitrage", note: "Ne commander qu'après avoir mesuré l'ouverture finie, sol compris.", poser: "À plusieurs, bien de niveau et d'aplomb.", photos: "baie vitrée coulissante aluminium 3 vantaux" },
+  { id: "portev", on: "autres", cles: ["ouv.portev"], ouverture: "portev", nom: "Porte vitrée", court: "La porte avec une grande vitre.", quoi: "Une porte à un battant, avec un grand vitrage.", sert: "Sortir sur le côté en gardant la lumière.", demander: "Porte-fenêtre alu à un vantail, double vitrage", note: "Préciser le sens d'ouverture (poussant, droite ou gauche).", poser: "D'aplomb, avec des cales, puis joint tout autour.", photos: "porte-fenêtre aluminium 1 vantail" },
+  { id: "porte", on: "autres", cles: ["ouv.porte"], ouverture: "porte", nom: "Porte", court: "La porte pleine.", quoi: "Une porte d'extérieur sans vitre.", sert: "L'accès à la pièce.", demander: "Porte d'entrée de service isolée", note: "Préciser le sens d'ouverture.", poser: "D'aplomb, avec des cales, puis joint tout autour.", photos: "porte de service extérieure isolée" },
+  { id: "fenetre", on: "autres", cles: ["ouv.fenetre"], ouverture: "fenetre", nom: "Fenêtre", court: "La fenêtre à double vitrage.", quoi: "Un cadre avec double vitrage qui s'ouvre.", sert: "La lumière et l'aération.", demander: "Fenêtre à double vitrage", note: "Commander après avoir mesuré l'ouverture finie.", poser: "D'aplomb, avec des cales, puis joint tout autour.", photos: "fenêtre aluminium double vitrage" }
+];
+/* ===================== Écrans : le matériel expliqué ===================== */
+function fiche(id) { return FICHES.filter(function (f) { return f.id === id; })[0]; }
+function lignesDe(f, L) { return L.filter(function (x) { return f.cles.some(function (c) { return x.cle === c || x.cle.indexOf(c + ".") === 0; }); }); }
+var ONGLETS = [["mur", "Murs"], ["toit", "Toit"], ["sol", "Sol"], ["autres", "Ouvertures"]];
+var onglet = "mur", ficheChoisie = "";
+/* les couches dessinées, dans l'ordre ; seules celles présentes dans le matériel sont gardées */
+var COUCHES = {
+  mur: [["enduit", "enduit"], ["bardage", "bardage"], ["tasseaux", "tasseaux"], ["pluie", "pluie"], ["rigide", "rigide"], ["osb", "osb"], ["montant", "montant", "isolant"], ["montantacier", "montant-acier", "isolant"], ["vapeur", "vapeur"], ["platre", "platre"]],
+  sol: [["stratifie", "stratifie"], ["souscouche", "souscouche"], ["osb", "dalle"], ["lambourde", "lambourde", "isolant-sol"]]
+};
+function planFiches(on) {
+  var L = materiel(), la = FICHES.filter(function (f) { return f.on === on && lignesDe(f, L).length; });
+  function present(id) { return la.some(function (f) { return f.id === id; }); }
+  var couches = [], points = {}, num = {}, ordre = [];
+  function placer(id, n) { if (present(id) && !num[id]) { num[id] = n; ordre.push(id); return true; } return false; }
+  if (COUCHES[on] && (on !== "mur" || enOssature())) COUCHES[on].forEach(function (c) {
+    var ids = c.slice(1).filter(present);
+    if (!ids.length || !present(c[1])) return;
+    couches.push({ tex: c[0], ids: ids, nom: fiche(ids[0]).nom });
+    ids.forEach(function (id) { placer(id, couches.length); });
+  });
+  if (on === "toit") {
+    var n = 0;
+    [["appui", "appui", "appui-acier"], ["panneau", "panneau"], ["solin", "solin"], ["poutre", "poutre", "poutre-acier"], ["gouttiere", "gouttiere"], ["chevron", "chevron", "chevron-acier"]].forEach(function (p) {
+      var id = p.slice(1).filter(present)[0];
+      if (id) { placer(id, ++n); points[p[0]] = { id: id, n: n, nom: fiche(id).nom }; }
+    });
+  }
+  var reste = la.filter(function (f) { return !num[f.id]; }).map(function (f) { return f.id; });
+  return { couches: couches, points: points, num: num, numerotes: ordre, reste: reste, tous: ordre.concat(reste) };
+}
+function ongletsPresents() { return ONGLETS.filter(function (o) { return planFiches(o[0]).tous.length; }); }
+function quantite(f, L) {
+  var l = lignesDe(f, L);
+  return { lignes: l, texte: l.map(qte).join(" + "), total: total(l) };
+}
+function ecranExpliquer(z) {
+  var presents = ongletsPresents();
+  if (!presents.length) { z.innerHTML = alertes() + '<div class="carte"><p>Aucun matériel pour le moment : vérifiez les cotes.</p></div>'; return; }
+  if (!presents.some(function (o) { return o[0] === onglet; })) onglet = presents[0][0];
+  var P = planFiches(onglet), L = materiel();
+  function rang(id) {
+    var f = fiche(id), q = quantite(f, L), n = P.num[id];
+    return '<button type="button" class="rang' + (id === ficheChoisie ? " ici" : "") + '" data-fiche="' + id + '">' + (n ? '<span class="n">' + n + '</span>' : "") +
+      '<span class="t"><b>' + f.nom + '</b>' + f.court + '<small>' + q.texte + ' · ' + eur(q.total) + '</small></span><span class="fl" aria-hidden="true">›</span></button>';
+  }
+  var dessin = P.couches.length ? (onglet === "mur" ? dessinMurCouches(P.couches, ficheChoisie) : dessinSolCouches(P.couches, ficheChoisie))
+    : onglet === "toit" ? dessinToitCote(P.points, ficheChoisie) : "";
+  var titreReste = { mur: "Aussi dans les murs", toit: "Aussi pour le toit", sol: "Aussi pour le sol", autres: "Les ouvertures" }[onglet];
+  z.innerHTML = alertes() + (enOssature() ? barreMatiere() : "") +
+    '<div class="choix onglets" role="group" aria-label="Partie de la pièce">' + presents.map(function (o) { return '<button type="button" data-onglet="' + o[0] + '" aria-pressed="' + (o[0] === onglet) + '">' + o[1] + '</button>'; }).join("") + '</div>' +
+    (dessin ? '<div class="carte dessin">' + dessin + '<p class="note">Touchez un numéro pour ouvrir sa fiche.</p></div>' : "") +
+    (P.numerotes.length ? '<div class="carte">' + P.numerotes.map(rang).join("") + '</div>' : "") +
+    (P.reste.length ? '<div class="carte"><h2>' + (P.numerotes.length ? titreReste : onglet === "mur" ? "Les murs" : titreReste) + '</h2>' + P.reste.map(rang).join("") + '</div>' : "");
+  z.querySelectorAll("[data-onglet]").forEach(function (b) { b.addEventListener("click", function () { onglet = b.dataset.onglet; rendre(); }); });
+  z.querySelectorAll("[data-fiche]").forEach(function (b) {
+    function ouvrir() { ficheChoisie = b.getAttribute("data-fiche"); aller("fiche"); }
+    b.addEventListener("click", ouvrir);
+    b.addEventListener("keydown", function (e) { if (b.tagName !== "BUTTON" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ouvrir(); } });
+  });
+}
+function ecranFiche(z) {
+  var L = materiel(), f = fiche(ficheChoisie);
+  if (!f || !lignesDe(f, L).length) {
+    var p = ongletsPresents();
+    if (!p.length) { ecranExpliquer(z); return; }
+    f = fiche(planFiches(p[0][0]).tous[0]); ficheChoisie = f.id;
+  }
+  onglet = f.on;
+  var suite = planFiches(f.on).tous, i = suite.indexOf(f.id), q = quantite(f, L), o = f.ouverture && ouvertures().filter(function (x) { return x.type === f.ouverture; })[0];
+  var dessin = f.ouverture ? DESSINS.ouverture(f.ouverture, o.l, o.h) : f.dessin();
+  var demander = f.demander + (f.ouverture ? " · " + q.lignes.map(function (x) { return x.cle.split(".").slice(2).join(".").split("x").map(function (v) { return v.replace(".", ","); }).join(" × ") + " m"; }).join(" et ") : "");
+  function partie(titre, texte) { return texte ? '<div class="sec"><b>' + titre + '</b><p>' + texte + '</p></div>' : ""; }
+  z.innerHTML = '<div class="carte dessin">' + cadreDessin(dessin, f.nom, "0 0 312 178") + '</div>' +
+    '<div class="carte"><h2>' + f.nom + '</h2>' + partie("C'est quoi ?", f.quoi) + partie("À quoi ça sert ?", f.sert) +
+    '<div class="demande">Au magasin, demandez :<strong>' + demander + '</strong>' + (f.note || "") + '</div>' +
+    '<div class="ligne besoin"><span>Il vous en faut</span><b>' + q.texte + ' · ' + eur(q.total) + '</b></div>' + partie("Pour le poser", f.poser) +
+    '<a class="bouton clair" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=isch&amp;q=' + encodeURIComponent(f.photos) + '">Voir des photos sur internet</a></div>' +
+    '<div class="deux"><button type="button" class="bouton clair" data-voisine="' + (i - 1) + '"' + (i > 0 ? "" : " disabled") + '>Précédent</button>' +
+    '<button type="button" class="bouton" data-voisine="' + (i + 1) + '"' + (i < suite.length - 1 ? "" : " disabled") + '>Suivant</button></div>' +
+    '<p class="note">Fiche ' + (i + 1) + ' sur ' + suite.length + ' (' + ONGLETS.filter(function (x) { return x[0] === f.on; })[0][1].toLowerCase() + '). Dessin simplifié.</p>';
+  z.querySelectorAll("[data-voisine]").forEach(function (b) { b.addEventListener("click", function () { ficheChoisie = suite[+b.dataset.voisine]; rendre(); window.scrollTo(0, 0); }); });
+}
+
 /* ===================== Photos (IndexedDB, dans le téléphone) ===================== */
 var base;
 function bdd() {
@@ -1147,7 +1515,8 @@ function ico(n, t) {
     plan: '<path d="M3 3h18v18H3zM3 12h8v9M11 3v4"/>',
     mairie: '<path d="M3 9l9-5 9 5zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18"/>',
     etapes: '<path d="M3 21h6v-6h6V9h6V3"/>',
-    ossature: '<path d="M3 4h18M3 20h18M5 4v16M12 4v16M19 4v16"/>'
+    ossature: '<path d="M3 4h18M3 20h18M5 4v16M12 4v16M19 4v16"/>',
+    loupe: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>'
   }[n];
   return '<svg width="' + (t || 28) + '" height="' + (t || 28) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">' + d + '</svg>';
 }
@@ -1178,9 +1547,9 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
         return '<button type="button" data-matiere="' + v[0] + '" aria-pressed="' + (D.murs === v[0]) + '"><span>' + v[1] + '</span><b>≈ ' + eur(x.prix) + '</b><small>' + x.pieces + ' pièces de structure</small></button>';
       }).join("") + '</div><p class="note">Touchez pour voir toute la pièce dans l\'une ou l\'autre. Matériel complet, sans la pose.</p></div>' : "") +
     '<div class="tuiles">' +
-    [["photos", "photo", "Photos", "…"], ["cotes", "regle", "Cotes", "modifier"], ["plan", "plan", "Plan 2D", "avec les cotes"], ["montage", "etapes", "Montage", "pas à pas"],
+    [["expliquer", "loupe", "Le matériel expliqué", "c'est quoi, où ça va", " large"], ["photos", "photo", "Photos", "…"], ["cotes", "regle", "Cotes", "modifier"], ["plan", "plan", "Plan 2D", "avec les cotes"], ["montage", "etapes", "Montage", "pas à pas"],
       ["murs", "ossature", "Mur par mur", "à couper"], ["mairie", "mairie", "Mairie", "démarches"]].map(function (t) {
-      return '<button type="button" class="tuile" data-aller="' + t[0] + '">' + ico(t[1]) + '<span><b>' + t[2] + '</b><span id="s-' + t[0] + '">' + t[3] + '</span></span></button>';
+      return '<button type="button" class="tuile' + (t[4] || "") + '" data-aller="' + t[0] + '">' + ico(t[1]) + '<span><b>' + t[2] + '</b><span id="s-' + t[0] + '">' + t[3] + '</span></span></button>';
     }).join("") + '</div>' +
     '<div class="carte"><h2>Matériel (extrait)</h2>' + L.slice(0, 4).map(function (x) { return '<div class="ligne"><span>' + x.nom + '</span><b>' + qte(x) + '</b></div>'; }).join("") +
     '<button type="button" class="lien" data-aller="materiel">Voir toute la liste ›</button></div>';
@@ -1301,11 +1670,14 @@ ECRANS.plan = { titre: "Le plan coté", faire: function (z) {
 
 ECRANS.montage = { titre: "Montage pas à pas", faire: ecranMontage };
 ECRANS.murs = { titre: "Mur par mur", faire: ecranMurs };
+ECRANS.expliquer = { titre: "Le matériel expliqué", faire: ecranExpliquer };
+ECRANS.fiche = { titre: "La fiche", faire: ecranFiche };
 
 ECRANS.materiel = { titre: "Le matériel", faire: function (z) {
   var L = materiel(), groupes = [];
   L.forEach(function (x) { if (groupes.indexOf(x.groupe) < 0) groupes.push(x.groupe); });
   z.innerHTML = alertes() + '<div class="bandeau"><span>' + MATIERES[D.murs] + '<small>prix indicatif, sans la pose</small></span><span class="total" id="total">≈ ' + eur(total(L)) + '</span></div>' +
+    '<button type="button" class="bouton clair" data-aller="expliquer">C\'est quoi ? Le matériel expliqué</button>' +
     '<p class="note">Prix relevés en ligne le 30/11/2026 pour les gros postes, estimés pour les petites fournitures : remplacez-les par ceux de votre magasin. Les quantités comprennent une petite marge pour les chutes.</p>' +
     '<p class="conseil">' + NON_COMPRIS + '</p>' +
     (enAcier() ? '<p class="conseil">Acier : le prix des profilés porteurs et de la poutre est estimé, demandez un devis. Les montants fins pour cloisons de plâtre ne conviennent pas.</p>' : "") +
@@ -1474,7 +1846,7 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   try { navigator.serviceWorker.register("piece-en-plus-sw.js").catch(function () {}); } catch (e) {}
 }
 /* pour les essais automatiques */
-window.__piece = { resume: resume, ossature: ossature, materiel: materiel, total: total, donnees: function () { return D; }, problemes: problemes, conseils: conseils };
+window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, resume: resume, ossature: ossature, materiel: materiel, total: total, donnees: function () { return D; }, problemes: problemes, conseils: conseils };
 })();
 </script>
 <!-- MAJ:debut — pastille de mise à jour commune à toutes les applis (modèle : outils/pastille-maj.html, ne pas modifier ici à la main) -->
@@ -1506,7 +1878,7 @@ window.__piece = { resume: resume, ossature: ossature, materiel: materiel, total
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V6", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Choix bois ou acier avec les deux prix, montage et longueurs en acier. Toit en bac acier isolé de 10 cm : plus de chevrons jusqu'à 3,50 m.", "Structure en bois en 3D, montage pas à pas, dessins mur par mur avec les longueurs à couper. Lambourdes du plancher ajoutées au matériel.", "La vue 3D de l'accueil montre le bout de maison qui dépasse à côté de la pièce.", "Prix relevés en ligne, plancher isolé ajouté, pièce à placer à gauche, au centre ou à droite, largeur de la maison cotée sur la façade."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V7", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["« Le matériel expliqué » : des dessins en couches et une fiche par article (c'est quoi, à quoi ça sert, quoi demander au magasin).", "Choix bois ou acier avec les deux prix, montage et longueurs en acier. Toit en bac acier isolé de 10 cm : plus de chevrons jusqu'à 3,50 m.", "Structure en bois en 3D, montage pas à pas, dessins mur par mur avec les longueurs à couper. Lambourdes du plancher ajoutées au matériel.", "La vue 3D de l'accueil montre le bout de maison qui dépasse à côté de la pièce."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **préparer la fermeture d'une terrasse** afin d'en faire une pièce : on saisit les cotes, l'appli dessine le **plan coté** et la **vue 3D**, calcule la **liste du matériel** et un **prix indicatif** (sans la pose). Maquette choisie par Manuel : **C, « le dossier du projet »** (tout visible sur l'accueil). Structure (V5) : Manuel a choisi les trois maquettes (3D complète, montage pas à pas, mur par mur). Acier (V6) : Manuel voulait comparer bois et acier ; entre « gros tubes et panneaux » (A) et « même dessin que le bois, en profilés acier » (B), il a finalement choisi **B**, avec un **toit en bac acier isolé de 10 cm**. Pensée pour le téléphone.
-Version actuelle : **V6 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V7 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
@@ -26,6 +26,7 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 - **Plan 2D** : vue de dessus + chaque mur à fermer vu de dehors, avec les cotes. Impression / PDF (plans page 1, matériel page 2) et enregistrement du plan en image.
 - **Montage pas à pas** (bois ou acier, choix en haut) : 6 étapes en 3D (bas des murs, montants, poutre et haut des murs, panneaux, toit en bac acier, finitions) ; une étape « chevrons » en plus seulement au-delà de 3,50 m de profondeur. La nouveauté en doré, gestes, avertissements, pièces à préparer. Avec un toit existant : 5 étapes, sans poutre ni toit.
 - **Mur par mur** (bois ou acier) : chaque mur à fermer dessiné à plat vu de dehors, montants numérotés, distances (depuis la maison, ou le coin gauche pour la façade) et longueurs de coupe, autres pièces du mur.
+- **Le matériel expliqué** (V7, maquettes B + A choisies : Manuel n'est pas du métier) : onglets Murs, Toit, Sol, Ouvertures ; dessin en couches (murs bois ou acier, sol) ou toit vu de côté, numéros à toucher ; **une fiche par article** avec dessin, « C'est quoi ? », « À quoi ça sert ? », « Au magasin, demandez », quantité et prix du projet, conseil de pose, lien « Voir des photos sur internet » (recherche d'images, il faut internet), Précédent / Suivant. Accès : tuile large de l'accueil et bouton de l'écran Matériel. Textes simplifiés : ils ne remplacent pas les notices.
 - **Matériel** : quantités et prix à l'unité **modifiables**, total, partage de la liste.
 - **Photos** : appareil photo ou galerie, réduites à 1600 px. Simple aide-mémoire : **l'appli ne mesure rien sur les photos**.
 - **Mairie** : repère selon la surface, cases à cocher (dont zone à risques et câbles, ajouts hors fiche), lien vers la fiche officielle (https://www.justice.fr/fiche/autorisation-urbanisme-deposer-construire-veranda, mise à jour du 11/04/2025, relevée le 30/11/2026 ; l'accord de copropriété ne vient pas de cette fiche).
@@ -67,9 +68,11 @@ Non relevés (estimés) : OSB 12 mm, tasseaux, visserie, lambourde, chevrons, é
 - Calculs dans `materiel()`. Règles de départ : montants tous les 60 cm + 2 par ouverture (aucun au milieu des ouvertures de plus de 1,20 m), longueur selon la plus grande hauteur, un panneau et une plaque de plus au-delà de 2,50 m, côtés en trapèze, marge de 10 % sur les surfaces, poteaux alu tous les 1,20 m, 10 parpaings par m² + 5 %.
 - Prix de départ : voir « Prix relevés » ci-dessous ; les petites fournitures restent estimées. Sol refait = lambourdes + plancher OSB + isolant + stratifié + sous-couche + plinthes. Les quantités sont une estimation, pas une étude (structure, poutre, fondations, étanchéité et isolation réglementaire non calculées).
 - Les mesures enregistrées avec la V1 sont reprises (même clé) : hauteur devant = ancienne hauteur, bardage, maison non dessinée.
-- `window.__piece` (resume, ossature, materiel, total, donnees, problemes, conseils) sert aux essais automatiques.
+- Matériel expliqué : tableau `FICHES` (reliées aux lignes de `materiel()` par `cles`), dessins SVG dans `DESSINS`. **Tout nouvel article du matériel doit avoir sa fiche** (les essais le vérifient).
+- `window.__piece` (fiches, lignesDe, planFiches, resume, ossature, materiel, total, donnees, problemes, conseils) sert aux essais automatiques.
 
 ## Historique
+- 30/11/2026 · V7 : « Le matériel expliqué » (dessins en couches et une fiche par article, bois, acier, alu, parpaing, toit, sol, ouvertures).
 - 30/11/2026 · V6 : ossature acier (même dessin que le bois) avec comparaison des prix ; toit en bac acier isolé de 10 cm, chevrons et plafond retirés jusqu'à 3,50 m de profondeur (bois comme acier).
 - 30/11/2026 · V5 : structure en bois en 3D sur l'accueil, écrans Montage pas à pas et Mur par mur, lambourdes de plancher ajoutées au matériel (elles manquaient).
 - 30/11/2026 · V4 : vue 3D de départ prise du côté où la maison dépasse le plus (le bout de façade libre était caché par la pièce).

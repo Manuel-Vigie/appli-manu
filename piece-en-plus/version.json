@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V6",
+ "version": "V7",
  "date": "30/11/2026",
  "nouveautes": [
+  "« Le matériel expliqué » : des dessins en couches et une fiche par article (c'est quoi, à quoi ça sert, quoi demander au magasin).",
   "Choix bois ou acier avec les deux prix, montage et longueurs en acier. Toit en bac acier isolé de 10 cm : plus de chevrons jusqu'à 3,50 m.",
   "Structure en bois en 3D, montage pas à pas, dessins mur par mur avec les longueurs à couper. Lambourdes du plancher ajoutées au matériel.",
-  "La vue 3D de l'accueil montre le bout de maison qui dépasse à côté de la pièce.",
-  "Prix relevés en ligne, plancher isolé ajouté, pièce à placer à gauche, au centre ou à droite, largeur de la maison cotée sur la façade."
+  "La vue 3D de l'accueil montre le bout de maison qui dépasse à côté de la pièce."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v6"
+  "cache": "piece-en-plus-app-v7"
  },
  "fichiers": [
   "piece-en-plus.html"
