@@ -60,6 +60,19 @@
   .hero .gros { position: relative; font-size: 1.4rem; font-weight: 800; line-height: 1.15; margin: 2px 0 2px; letter-spacing: -.01em; }
   .hero .det { position: relative; font-size: .82rem; opacity: .97; }
 
+  /* Bandeau « à poser » : total des jours qu'il reste à poser avant la fin de la période (sans le CET) */
+  .aposer { display: flex; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; margin: 8px 0; }
+  .aposer[hidden] { display: none; }
+  .aposer .ap-g { flex: none; text-align: center; line-height: 1; min-width: 44px; }
+  .aposer .ap-g b { display: block; font-size: 2rem; font-weight: 800; color: var(--accent); letter-spacing: -.02em; }
+  .aposer .ap-g small { font-size: .68rem; color: var(--muted); }
+  .aposer .ap-c { min-width: 0; }
+  .aposer .ap-e { font-size: .68rem; text-transform: uppercase; letter-spacing: .09em; font-weight: 800; color: var(--muted); }
+  .aposer .ap-d { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 5px; font-size: .8rem; }
+  .aposer .ap-d i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .aposer .ap-d b { font-weight: 800; }
+  .aposer .ap-d .neg b { color: var(--crit); }
+
   .cpts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .cpt { display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 9px; min-width: 0; }
   .anneau { position: relative; width: 50px; height: 50px; flex: none; }
@@ -239,6 +252,7 @@
   </header>
   <div id="stockage" class="alerte-stock" hidden>Ce navigateur n'enregistre pas les données : elles seront perdues quand tu fermeras la page. Ouvre l'appli dans Chrome pour qu'elle garde tout.</div>
   <section id="hero" aria-label="Prochain congé"></section>
+  <div class="aposer" id="aposer" role="group" aria-label="Jours à poser avant la fin de la période" hidden></div>
   <section class="cpts" id="compteurs" aria-label="Mes compteurs"></section>
   <section class="panel" id="calendrier" aria-label="Calendrier"></section>
   <section class="liste" id="liste" aria-label="Liste des congés"></section>
@@ -538,6 +552,21 @@
     $("#hero").innerHTML = '<div class="' + cl + '"><svg class="soleil" viewBox="0 0 24 24" aria-hidden="true">' + ICO.soleil + '</svg>' +
       '<div class="etiq">' + etiq + '</div><div class="gros">' + gros + '</div><div class="det">' + det + '</div></div>';
   }
+  /* Total « à poser » : ce qu'il reste après les congés déjà posés et les jours versés au CET (le CET n'est pas compté : il ne s'efface pas en fin d'année). */
+  function rAposer() {
+    var el = $("#aposer"), fin = bornes(cleVue)[1], tot = 0, nb = 0, det = "";
+    if (cleVue < cleDe(aujourdhui())) { el.hidden = true; return; } /* période passée : plus rien à poser */
+    D.compteurs.forEach(function (c) {
+      if (c.epargne) return;
+      var s = stats(c, cleVue); if (s.total <= 0) return;
+      nb++; if (s.reste > 0) tot += s.reste;
+      det += '<span' + (s.reste < 0 ? ' class="neg"' : '') + '><i style="background:' + c.couleur + '"></i>' + esc(c.nom) + ' <b>' + fmtN(s.reste) + '</b></span>';
+    });
+    if (!nb) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = '<div class="ap-g"><b>' + fmtN(tot) + '</b><small>' + (Math.abs(tot) >= 2 ? "jours" : "jour") + '</small></div>' +
+      '<div class="ap-c"><div class="ap-e">À poser avant le ' + fin.getDate() + " " + MOIS[fin.getMonth()] + annee(fin) + '</div><div class="ap-d">' + det + '</div></div>';
+  }
   function anneau(s, col) {
     var R = 40, C = 2 * Math.PI * R, tot = Math.max(s.total, 0.0001), depasse = s.reste < 0;
     var fp = Math.min((s.pris + (s.verse || 0)) / tot, 1), fv = Math.min(s.prevu / tot, 1 - fp);
@@ -675,7 +704,7 @@
     });
     $("#liste").innerHTML = h;
   }
-  function renderTout() { rSalut(); rPeriode(); rHero(); rCompteurs(); rCalendrier(); rListe(); $("#stockage").hidden = stockageOK; }
+  function renderTout() { rSalut(); rPeriode(); rHero(); rAposer(); rCompteurs(); rCalendrier(); rListe(); $("#stockage").hidden = stockageOK; }
 
   /* ---------- feuille (fenêtre du bas) ---------- */
   function ouvrirFeuille(html, mode) { SEL = null;
@@ -1204,7 +1233,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V22", "date": "26/11/2026", "cache": "conges-app-", "nouveautes": ["Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges.", "Le calendrier prend le bleu turquoise du panneau principal : week-ends en blanc, jours de congé en couleurs lumineuses avec un liseré blanc.", "Le calendrier change de couleur : fond lin beige, jours de congé et jours fériés en teintes douces, moins flashy.", "Sur chaque compteur : « pris » en orange, « prévus » en vert d'eau et « au CET » en bleu, chacun sur sa ligne."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V23", "date": "30/11/2026", "cache": "conges-app-", "nouveautes": ["Nouveau bandeau sous le panneau principal : le total des jours à poser avant le 31 décembre, avec le détail par compteur (sans le CET).", "Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges.", "Le calendrier prend le bleu turquoise du panneau principal : week-ends en blanc, jours de congé en couleurs lumineuses avec un liseré blanc.", "Le calendrier change de couleur : fond lin beige, jours de congé et jours fériés en teintes douces, moins flashy."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
