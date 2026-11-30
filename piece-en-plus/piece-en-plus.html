@@ -29,6 +29,8 @@
   .carte h2{margin:0 0 6px;font-size:16px;color:var(--marine)}
   .note{font-size:12.5px;color:var(--gris);margin:6px 2px 10px}
   .alerte{background:#fdecea;border:1px solid #efbdb6;color:var(--alerte);border-radius:10px;padding:9px 11px;margin:0 0 10px;font-size:13.5px}
+  .conseil{background:#fff6db;border:1px solid var(--dore);border-radius:10px;padding:9px 11px;margin:0 0 10px;font-size:13.5px}
+  .choix.grille{flex-wrap:wrap}.choix.grille button{flex:1 1 45%}
   .exemple{display:block;width:100%;text-align:left;background:#fff6db;border:1px solid var(--dore);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:13.5px}
   .bandeau{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--marine);color:#fff;border-radius:12px;border-bottom:3px solid var(--dore);padding:10px 14px;margin:0 0 10px}
   .bandeau small{display:block;color:var(--dore);font-size:12px}
@@ -84,9 +86,9 @@
     #impression{display:block;font-size:11px}
     #impression h1{font-size:19px;color:var(--marine);margin:0 0 2px;border-bottom:3px solid var(--dore);padding-bottom:5px}
     #impression h2{font-size:13px;color:var(--marine);margin:10px 0 4px}
-    #impression .grand svg{display:block;width:120mm;max-height:130mm;height:auto;margin:0 auto}
+    #impression .grand svg{display:block;width:115mm;max-height:112mm;height:auto;margin:0 auto}
     #impression .faces{display:grid;grid-template-columns:1fr 1fr;gap:6px;break-inside:avoid}
-    #impression .faces svg{width:100%;height:auto;max-height:62mm}
+    #impression .faces svg{width:100%;height:auto;max-height:68mm}
     #impression .liste{break-before:page}
     #impression table{width:100%;border-collapse:collapse}
     #impression td,#impression th{border-bottom:1px solid #ddd;padding:2.5px 4px;text-align:right}
@@ -113,20 +115,32 @@
 
 /* ===================== Données (restent dans le téléphone) ===================== */
 var CLE = "piece-en-plus-v1";
+/* Exemple générique : les mesures de l'utilisateur ne sont jamais écrites ici. */
 var DEPART = {
-  v: 1, saisi: false, A: 4, B: 3, H: 2.5,
-  fermer: { g: true, f: true, d: true }, toit: true, murs: "bois", sol: true,
+  v: 1, saisi: false, A: 4, B: 3, H: 2.6, Hf: 2.35,
+  fermer: { g: true, f: true, d: true }, toit: false, murs: "bois", fini: "enduit", sol: true,
   ouvertures: [
-    { id: 1, type: "baie", mur: "f", l: 2.4, h: 2.15, pos: 0.5, allege: 0 },
-    { id: 2, type: "fenetre", mur: "d", l: 1, h: 1, pos: 1, allege: 0.95 }
+    { id: 1, type: "baie", mur: "f", l: 2.4, h: 2.05, pos: 0.8, allege: 0 },
+    { id: 2, type: "portev", mur: "d", l: 0.9, h: 2.05, pos: 1.05, allege: 0 }
   ],
+  maison: { visible: true, l: 5, h: 4.8, dec: 0.5, ouv: [
+    { type: "fenetre", pos: 0.9, l: 0.9, h: 1.1, allege: 3.4 },
+    { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
+  ] },
   prix: {}, coches: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
 function charger() {
   try {
     var d = JSON.parse(localStorage.getItem(CLE));
-    if (d && d.v === 1) return Object.assign(copie(DEPART), d);
+    if (d && d.v === 1) {
+      /* projet enregistré avec la V1 : une seule hauteur, bardage, pas de maison dessinée */
+      if (d.Hf === undefined) {
+        d.Hf = d.H || DEPART.H; d.fini = "bardage";
+        d.maison = Object.assign(copie(DEPART.maison), { visible: false });
+      }
+      return Object.assign(copie(DEPART), d);
+    }
   } catch (e) {}
   return copie(DEPART);
 }
@@ -137,8 +151,46 @@ function sauver() {
 }
 
 var MURS = { g: "Côté gauche", f: "Façade", d: "Côté droit" };
-var TYPES = { baie: "Baie vitrée", fenetre: "Fenêtre", porte: "Porte" };
+var TYPES = { baie: "Baie vitrée", portev: "Porte vitrée", porte: "Porte", fenetre: "Fenêtre" };
 var MATIERES = { bois: "Ossature bois", alu: "Alu et vitres", parpaing: "Parpaing" };
+
+/* ===================== Projet reçu par un lien (#projet=…) ===================== */
+/* La partie après # n'est jamais envoyée au serveur : le projet reste privé. Tout est contrôlé avant usage. */
+function nettoyer(r) {
+  function nb(v, min, max, def) { return typeof v === "number" && v >= min && v <= max ? v : def; }
+  function parmi(v, liste, def) { return liste.indexOf(v) >= 0 ? v : def; }
+  function liste(v) { return (Array.isArray(v) ? v : []).slice(0, 20).map(function (o) { return o || {}; }); }
+  var h = r.maison || {}, f = r.fermer || {};
+  return {
+    A: nb(r.A, 0.5, 20, DEPART.A), B: nb(r.B, 0.5, 15, DEPART.B), H: nb(r.H, 1.8, 4, DEPART.H), Hf: nb(r.Hf, 1.8, 4, DEPART.Hf),
+    fermer: { g: f.g !== false, f: f.f !== false, d: f.d !== false },
+    toit: r.toit === true, sol: r.sol !== false,
+    murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: parmi(r.fini, ["enduit", "bardage"], "enduit"),
+    ouvertures: liste(r.ouvertures).map(function (o, i) {
+      return { id: i + 1, type: parmi(o.type, Object.keys(TYPES), "fenetre"), mur: parmi(o.mur, ["g", "f", "d"], "f"),
+        l: nb(o.l, 0.3, 20, 1), h: nb(o.h, 0.3, 4, 1), pos: nb(o.pos, 0, 20, 0), allege: nb(o.allege, 0, 3, 0) };
+    }),
+    maison: { visible: h.visible === true, l: nb(h.l, 1, 30, 6), h: nb(h.h, 2, 12, 5), dec: nb(h.dec, 0, 20, 0),
+      ouv: liste(h.ouv).map(function (o) {
+        return { type: parmi(o.type, ["porte", "fenetre"], "fenetre"), pos: nb(o.pos, 0, 30, 0), l: nb(o.l, 0.3, 6, 0.8), h: nb(o.h, 0.3, 4, 1), allege: nb(o.allege, 0, 10, 0) };
+      }) }
+  };
+}
+function importer() {
+  var r = /^#projet=([A-Za-z0-9_-]*)/.exec(location.hash);
+  if (!r) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  var p;
+  try {
+    var b = r[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (b.length % 4) b += "=";
+    var recu = JSON.parse(atob(b));
+    if (!recu || typeof recu.A !== "number") throw new Error("projet");
+    p = nettoyer(recu);
+  } catch (e) { dire("Ce lien de projet est incomplet : touchez-le de nouveau en entier."); return; }
+  if (D.saisi && !confirm("Charger le projet reçu ? Il remplace les mesures enregistrées sur ce téléphone.")) return;
+  Object.assign(D, p, { saisi: true }); sauver(); dire("Projet chargé.");
+}
 
 /* ===================== Outils ===================== */
 function $(s, r) { return (r || document).querySelector(s); }
@@ -153,14 +205,21 @@ function dire(t) { var e = $("#message"); e.textContent = t; e.hidden = false; c
 function longueur(mur) { return mur === "f" ? D.A : D.B; }
 function surface() { return D.A * D.B; }
 
+/* ===================== Hauteurs : toit en pente de la maison vers l'avant ===================== */
+var EP = 0.18; /* épaisseur du toit */
+function hauteurA(mur, u) { return mur === "f" ? D.Hf : D.H + (D.Hf - D.H) * u / D.B; } /* u : distance depuis la maison */
+function hautMax(o) { return Math.min(hauteurA(o.mur, o.pos), hauteurA(o.mur, o.pos + o.l)); }
+function pente() { return (D.H - D.Hf) / D.B; }
+
 /* ===================== Ouvertures : ajustées au mur + signalements ===================== */
 function ouvertures() {
   return D.ouvertures.filter(function (o) { return D.fermer[o.mur]; }).map(function (o) {
     var L = longueur(o.mur), c = Object.assign({}, o);
     c.l = Math.min(o.l, L);
     c.pos = Math.max(0, Math.min(o.pos, L - c.l));
-    c.allege = o.type === "fenetre" ? Math.min(o.allege, Math.max(0, D.H - 0.2)) : 0;
-    c.h = Math.min(o.h, D.H - c.allege);
+    var hm = hautMax(c);
+    c.allege = o.type === "fenetre" ? Math.min(o.allege, Math.max(0, hm - 0.2)) : 0;
+    c.h = Math.min(o.h, hm - c.allege);
     return c;
   });
 }
@@ -169,8 +228,9 @@ function problemes() {
   D.ouvertures.forEach(function (o) {
     var nom = TYPES[o.type] + " (" + MURS[o.mur].toLowerCase() + ")";
     if (!D.fermer[o.mur]) { p.push(nom + " : ce côté est noté « mur déjà là », l'ouverture n'est pas comptée."); return; }
-    if (o.l + o.pos > longueur(o.mur) + 0.001) p.push(nom + " : dépasse la longueur du mur (" + m(longueur(o.mur)) + " m). Réduisez la largeur ou la distance.");
-    if (o.h + (o.type === "fenetre" ? o.allege : 0) > D.H + 0.001) p.push(nom + " : plus haute que le mur (" + m(D.H) + " m).");
+    if (o.l + o.pos > longueur(o.mur) + 0.001) { p.push(nom + " : dépasse la longueur du mur (" + m(longueur(o.mur)) + " m). Réduisez la largeur ou la distance."); return; }
+    var hm = hautMax(o);
+    if (o.h + (o.type === "fenetre" ? o.allege : 0) > hm + 0.001) p.push(nom + " : plus haute que le mur à cet endroit (" + m(hm) + " m).");
   });
   var os = ouvertures();
   for (var i = 0; i < os.length; i++) for (var j = i + 1; j < os.length; j++) {
@@ -179,53 +239,76 @@ function problemes() {
       p.push("Deux ouvertures se chevauchent (" + MURS[a.mur].toLowerCase() + ").");
   }
   if (D.fermer.g === false && D.fermer.f === false && D.fermer.d === false) p.push("Aucun côté à fermer : cochez au moins un côté.");
+  if (D.Hf > D.H + 0.001) p.push("Le devant est plus haut que le côté maison : le toit doit descendre vers l'avant.");
+  var M = D.maison;
+  if (M.visible) {
+    if (M.dec + D.A > M.l + 0.001) p.push("La pièce dépasse la façade de la maison.");
+    if (!D.toit && M.ouv.some(function (o) { return o.allege >= 1.5 && o.pos < M.dec + D.A && M.dec < o.pos + o.l && o.allege < D.H + EP - 0.001; }))
+      p.push("Le toit arrive à la hauteur d'une fenêtre de la maison.");
+  }
   return p;
+}
+function conseils() {
+  var c = [];
+  if (D.toit) return c;
+  ouvertures().forEach(function (o) {
+    if (o.mur !== "f") return;
+    var marge = D.Hf - o.allege - o.h;
+    if (marge < 0.2 - 1e-6) c.push("Il reste " + Math.max(0, Math.round(marge * 100)) + " cm au-dessus de : " + TYPES[o.type].toLowerCase() + ". C'est juste pour la poutre : à faire valider (ouverture moins haute ou devant plus haut).");
+  });
+  if (pente() >= 0 && pente() < 0.05) c.push("Toit presque plat (pente " + dec(pente() * 100, 1) + " %) : à faire valider.");
+  return c;
 }
 
 /* ===================== Liste du matériel ===================== */
 /* Prix de départ indicatifs (€ TTC), modifiables dans l'écran Matériel. */
 function materiel() {
-  var L = [], os = ouvertures(), H = D.H, A = D.A, B = D.B;
+  var L = [], os = ouvertures(), H = D.H, Hf = D.Hf, Hm = Math.max(H, Hf), A = D.A, B = D.B;
   function add(groupe, cle, nom, q, unite, pu) {
     if (!(q > 0)) return;
     var p = Object.prototype.hasOwnProperty.call(D.prix, cle) ? D.prix[cle] : pu;
     L.push({ groupe: groupe, cle: cle, nom: nom, q: q, unite: unite, pu: p, total: q * p });
   }
   var murs = ["g", "f", "d"].filter(function (k) { return D.fermer[k]; }).map(function (k) {
-    var o = os.filter(function (x) { return x.mur === k; }), lg = longueur(k), brut = lg * H;
+    var o = os.filter(function (x) { return x.mur === k; }), lg = longueur(k), brut = k === "f" ? lg * Hf : lg * (H + Hf) / 2;
     var vide = o.reduce(function (s, x) { return s + x.l * x.h; }, 0);
-    return { k: k, L: lg, o: o, brut: brut, net: Math.max(0, brut - vide) };
+    return { k: k, L: lg, o: o, brut: brut, hm: brut / lg, net: Math.max(0, brut - vide) };
   });
   function somme(f) { return murs.reduce(function (s, x) { return s + f(x); }, 0); }
   var long = somme(function (x) { return x.L; }), brut = somme(function (x) { return x.brut; }), net = somme(function (x) { return x.net; });
   var angles = (D.fermer.g && D.fermer.f ? 1 : 0) + (D.fermer.f && D.fermer.d ? 1 : 0);
-  var G = "Murs";
+  var G = "Murs", enPlus = Hm > 2.5 ? 1 : 0; /* chutes en plus au-delà de 2,50 m */
   if (murs.length && D.murs === "bois") {
-    var lm = H <= 2.5 ? 2.5 : H <= 3 ? 3 : 4;
-    add(G, "bois.montant." + lm, "Montants bois 45 × 145 (" + m(lm) + " m)", somme(function (x) { return haut(x.L / 0.6) + 1 + 2 * x.o.length; }), "pièces", lm === 2.5 ? 9 : lm === 3 ? 11 : 15);
+    var lm = Hm <= 2.5 ? 2.5 : Hm <= 3 ? 3 : 4;
+    /* un montant tous les 60 cm, 2 par ouverture ; aucun au milieu des grandes ouvertures */
+    add(G, "bois.montant." + lm, "Montants bois 45 × 145 (" + m(lm) + " m)", somme(function (x) {
+      var vides = x.o.reduce(function (s, o) { return s + (o.l > 1.2 ? Math.floor(o.l / 0.6 + 1e-9) - 1 : 0); }, 0);
+      return Math.max(2, haut(x.L / 0.6) + 1 + 2 * x.o.length - vides);
+    }), "pièces", lm === 2.5 ? 9 : lm === 3 ? 11 : 15);
     add(G, "bois.assise", "Lisse basse traitée (4 m)", haut(long / 4), "pièces", 22);
     var traverses = os.reduce(function (s, x) { return s + x.l * (x.type === "fenetre" ? 2 : 1); }, 0);
     add(G, "bois.lisse", "Lisses hautes et traverses (4 m)", haut((2 * long + traverses) / 4), "pièces", 15);
-    add(G, "bois.osb", "Panneaux OSB 12 mm (2,50 × 1,25)", haut(net * 1.1 / 3.125), "panneaux", 22);
+    add(G, "bois.osb", "Panneaux OSB 12 mm (2,50 × 1,25)", haut(net * 1.1 / 3.125) + enPlus, "panneaux", 22);
     add(G, "bois.pluie", "Pare-pluie", haut(brut * 1.1), "m²", 2);
     add(G, "bois.isolant", "Isolant 145 mm", haut(net * 1.1), "m²", 9);
     add(G, "bois.vapeur", "Pare-vapeur", haut(net * 1.15), "m²", 1.5);
-    add(G, "bois.tasseau", "Tasseaux sous bardage", haut(somme(function (x) { return (haut(x.L / 0.6) + 1) * H; })), "m", 1);
-    add(G, "bois.bardage", "Bardage extérieur", haut(net * 1.1), "m²", 28);
-    add(G, "bois.platre", "Plaques de plâtre (2,50 × 1,20)", haut(net * 1.1 / 3), "plaques", 10);
+    add(G, "bois.tasseau", "Tasseaux", haut(somme(function (x) { return (haut(x.L / 0.6) + 1) * x.hm; })), "m", 1);
+    if (D.fini === "enduit") add(G, "bois.enduit", "Support d'enduit et enduit extérieur", haut(net * 1.1), "m²", 45);
+    else add(G, "bois.bardage", "Bardage extérieur", haut(net * 1.1), "m²", 28);
+    add(G, "bois.platre", "Plaques de plâtre (2,50 × 1,20)", haut(net * 1.1 / 3) + enPlus, "plaques", 10);
     add(G, "bois.divers", "Vis, équerres, bandes, joints", haut(brut), "m² de mur", 6);
   } else if (murs.length && D.murs === "alu") {
     var poteaux = somme(function (x) { return haut(x.L / 1.2) + 1; }) - angles;
-    add(G, "alu.poteau", "Poteaux alu (" + m(H) + " m)", poteaux, "pièces", 55);
+    add(G, "alu.poteau", "Poteaux alu (jusqu'à " + m(Hm) + " m)", poteaux, "pièces", 55);
     add(G, "alu.rail", "Profilés alu haut et bas", haut(2 * long), "m", 25);
     add(G, "alu.vitre", "Châssis fixes double vitrage", haut1(net), "m²", 220);
-    add(G, "alu.joint", "Joints et mastic", haut(2 * long + poteaux * H), "m", 3);
+    add(G, "alu.joint", "Joints et mastic", haut(2 * long + poteaux * Hm), "m", 3);
     add(G, "alu.divers", "Fixations et finitions", haut(brut), "m² de mur", 8);
   } else if (murs.length) {
     add(G, "par.bloc", "Parpaings 20 × 20 × 50", haut(net * 10 * 1.05), "blocs", 1.8);
     add(G, "par.mortier", "Mortier (sacs de 25 kg)", haut(net * 18 / 25), "sacs", 8);
     var verticaux = 2 * murs.length - angles;
-    var chainage = haut(long + verticaux * H);
+    var chainage = haut(long + verticaux * Hm);
     add(G, "par.acier", "Armatures de chaînage", chainage, "m", 5);
     add(G, "par.beton", "Béton de chaînage (sacs de 35 kg)", haut(chainage * 1.5), "sacs", 7);
     os.forEach(function (o) {
@@ -238,19 +321,22 @@ function materiel() {
     add(G, "par.doublage", "Doublage isolant (2,50 × 1,20)", haut(net * 1.1 / 3), "plaques", 28);
     add(G, "par.divers", "Colle, ancrages, finitions", haut(brut), "m² de mur", 5);
   }
-  var taux = { baie: [230, 400], fenetre: [300, 120], porte: [250, 200] };
+  /* [prix au m², prix plancher, arrondi] */
+  var taux = { baie: [230, 400, 10], portev: [360, 400, 10], porte: [250, 200, 10], fenetre: [300, 120, 10] };
   os.forEach(function (o) {
     var cle = "ouv." + o.type + "." + o.l.toFixed(2) + "x" + o.h.toFixed(2), deja = L.filter(function (x) { return x.cle === cle; })[0];
     if (deja) { deja.q++; deja.total = deja.q * deja.pu; return; }
-    add("Ouvertures", cle, TYPES[o.type] + " " + m(o.l) + " × " + m(o.h), 1, "pièces", Math.max(taux[o.type][1], Math.round(o.l * o.h * taux[o.type][0] / 10) * 10));
+    var t = o.type === "baie" && o.l >= 3.5 ? [290, 400, 100] : taux[o.type];
+    add("Ouvertures", cle, TYPES[o.type] + " " + m(o.l) + " × " + m(o.h), 1, "pièces", Math.max(t[1], Math.round(o.l * o.h * t[0] / t[2]) * t[2]));
   });
   if (!D.toit) {
-    var T = "Toit", lc = Math.round((B + 0.3) * 100) / 100;
-    add(T, "toit.porteur", "Poutre avant et lambourde au mur", haut(2 * (A + 0.1)), "m", 14);
+    var T = "Toit", p = Math.max(0, pente()), lc = Math.round(Math.hypot(B + 0.2, (B + 0.2) * p) * 100) / 100, lg = Math.round((A + 0.2) * 100) / 100;
+    add(T, "toit.poutre." + lg.toFixed(2), "Poutre sur le devant (" + m(lg) + " m), section à calculer", 1, "pièces", Math.round(lg * 3.5) * 10);
+    add(T, "toit.lambourde." + lg.toFixed(2), "Lambourde contre la maison (" + m(lg) + " m)", 1, "pièces", Math.round(lg) * 10);
     add(T, "toit.chevron." + lc.toFixed(2), "Chevrons de " + m(lc) + " m", haut(A / 0.6) + 1, "pièces", Math.round(lc * 6));
-    add(T, "toit.panneau", "Panneaux de toiture isolés", haut1((A + 0.2) * lc * 1.05), "m²", 45);
+    add(T, "toit.panneau", "Panneaux de toiture isolés", haut1(lg * lc * 1.05), "m²", 45);
     add(T, "toit.gouttiere", "Gouttière et descente", haut(A + 0.2), "m", 18);
-    add(T, "toit.solin", "Bande d'étanchéité contre la maison", haut(A + 0.2), "m", 12);
+    add(T, "toit.solin", "Étanchéité contre la maison", haut(A + 0.2), "m", 12);
     add(T, "toit.plafond", "Plafond : plaques de plâtre", haut(A * B * 1.1 / 3), "plaques", 10);
     add(T, "toit.divers", "Fixations de toiture", haut(A * B), "m²", 5);
   }
@@ -283,15 +369,35 @@ function chaine(os, L) {
 }
 var nbPlans = 0;
 function planSVG() {
-  var os = ouvertures(), A = D.A, B = D.B, hach = "hach" + (++nbPlans);
-  var s = Math.min(232 / A, 270 / B), W = A * s, P = B * s;
-  var x0 = 64 + (232 - W) / 2, y0 = 38, x1 = x0 + W, y1 = y0 + P, H = y1 + 70;
+  var os = ouvertures(), A = D.A, B = D.B, hach = "hach" + (++nbPlans), M = D.maison.visible ? D.maison : null;
+  var hg = M ? -M.dec : 0, hd = M ? M.l - M.dec : A; /* bords de la maison, repérés depuis le coin gauche de la pièce */
+  var g0 = Math.min(0, hg), d0 = Math.max(A, hd), s = Math.min(232 / (d0 - g0), 270 / B), W = A * s, P = B * s;
+  var x0 = 64 + (232 - (d0 - g0) * s) / 2 - g0 * s, y0 = M ? 84 : 38, x1 = x0 + W, y1 = y0 + P, H = y1 + 70;
   var e = Math.max(6, Math.min(12, 0.15 * s));
+  function X(u) { return x0 + u * s; }
+  function chaineH(b, decal, y) {
+    var t = "", petit = 0;
+    for (var i = 0; i < b.length - 1; i++) {
+      var etroit = (b[i + 1] - b[i]) * s < 28;
+      t += coteH(X(decal + b[i]), X(decal + b[i + 1]), y, m(b[i + 1] - b[i]), false, etroit && (petit++ % 2 === 0));
+    }
+    return t;
+  }
   var g = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + H.toFixed(0) + '" ' + POLICE + ' font-size="11" role="img" aria-label="Plan vu de dessus, ' + m(A) + ' sur ' + m(B) + ' mètres">';
   g += '<defs><pattern id="' + hach + '" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#E7E1D2"/><path d="M0 0V7" stroke="#9c927a" stroke-width="2"/></pattern></defs>';
   g += '<rect width="360" height="' + H.toFixed(0) + '" fill="#fff"/>';
-  g += '<rect x="' + (x0 - 14) + '" y="' + (y0 - 24) + '" width="' + (W + 28) + '" height="24" fill="url(#' + hach + ')"/>';
-  g += '<rect x="' + (x0 + W / 2 - 30) + '" y="' + (y0 - 20) + '" width="60" height="16" fill="#fff"/><text x="' + (x0 + W / 2) + '" y="' + (y0 - 8) + '" text-anchor="middle" font-weight="700" fill="#15315C">MAISON</text>';
+  if (M) {
+    var bas = M.ouv.filter(function (o) { return o.allege < 1.5; });
+    g += '<rect x="' + X(hg) + '" y="' + (y0 - 24) + '" width="' + M.l * s + '" height="24" fill="url(#' + hach + ')" stroke="#9c927a" stroke-width=".6"/>';
+    bas.forEach(function (o) {
+      g += '<rect x="' + X(hg + o.pos) + '" y="' + (y0 - 24) + '" width="' + o.l * s + '" height="24" fill="#fff" stroke="#1d2433" stroke-width=".8"/><text x="' + X(hg + o.pos + o.l / 2) + '" y="' + (y0 - 9) + '" text-anchor="middle" font-size="8.5">' + (o.type === "porte" ? "porte" : "fen.") + '</text>';
+    });
+    if (bas.length) g += chaineH(chaine(bas, M.l), hg, y0 - 38);
+    g += coteH(X(hg), X(hd), y0 - (bas.length ? 64 : 38), "maison " + m(M.l) + " m", true);
+  } else {
+    g += '<rect x="' + (x0 - 14) + '" y="' + (y0 - 24) + '" width="' + (W + 28) + '" height="24" fill="url(#' + hach + ')"/>';
+    g += '<rect x="' + (x0 + W / 2 - 30) + '" y="' + (y0 - 20) + '" width="60" height="16" fill="#fff"/><text x="' + (x0 + W / 2) + '" y="' + (y0 - 8) + '" text-anchor="middle" font-weight="700" fill="#15315C">MAISON</text>';
+  }
   [["g", x0, y0, e, P], ["d", x1 - e, y0, e, P], ["f", x0, y1 - e, W, e]].forEach(function (r) {
     g += '<rect x="' + r[1] + '" y="' + r[2] + '" width="' + r[3] + '" height="' + r[4] + '" fill="' + (D.fermer[r[0]] ? "#15315C" : "url(#" + hach + ")") + '"/>';
   });
@@ -312,13 +418,9 @@ function planSVG() {
   g += '<text x="' + (x0 + W / 2) + '" y="' + (y0 + P / 2 + 3) + '" text-anchor="middle" font-size="20" font-weight="700" font-family="Georgia,serif" fill="#15315C">' + dec(surface(), 1) + ' m²</text>';
   /* cotes de façade */
   var of = os.filter(function (o) { return o.mur === "f"; });
-  if (of.length) {
-    var b = chaine(of, A), petit = 0;
-    for (var i = 0; i < b.length - 1; i++) {
-      var etroit = (b[i + 1] - b[i]) * s < 28;
-      g += coteH(x0 + b[i] * s, x0 + b[i + 1] * s, y1 + 20, m(b[i + 1] - b[i]), false, etroit && (petit++ % 2 === 0));
-    }
-  }
+  if (of.length) g += chaineH(chaine(of, A), 0, y1 + 20);
+  if (M && -hg > 0.01) g += coteH(X(hg), x0, y1 + 20, m(-hg), false, true);
+  if (M && hd - A > 0.01) g += coteH(x1, X(hd), y1 + 20, m(hd - A), false, true);
   g += coteH(x0, x1, y1 + (of.length ? 50 : 24), m(A) + " m", true);
   /* cotes des côtés */
   function cotesCote(mur, x) {
@@ -338,47 +440,112 @@ function planSVG() {
 
 /* ===================== Vue de face d'un mur ===================== */
 function faceSVG(mur) {
-  var os = ouvertures().filter(function (o) { return o.mur === mur; }), L = longueur(mur), Hm = D.H;
-  var s = Math.min(270 / L, 170 / Hm), W = L * s, h = Hm * s, x0 = 52 + (270 - W) / 2, y0 = 26, y1 = y0 + h, tot = y1 + 62;
-  /* chaque mur est vu de dehors : sur le côté droit, la maison est donc à droite */
-  var miroir = mur === "d";
-  function X(u) { return x0 + (miroir ? L - u : u) * s; }
-  var g = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + tot.toFixed(0) + '" ' + POLICE + ' font-size="11" role="img" aria-label="' + MURS[mur] + ' vue de face">';
-  g += '<text x="180" y="15" text-anchor="middle" font-size="13" font-weight="700" fill="#15315C">' + MURS[mur] + (mur === "f" ? "" : miroir ? " (maison à droite)" : " (maison à gauche)") + '</text>';
-  g += '<rect x="' + x0 + '" y="' + y0 + '" width="' + W + '" height="' + h + '" fill="#F3EBDC" stroke="#15315C" stroke-width="2"/>';
-  os.forEach(function (o) {
-    var x = Math.min(X(o.pos), X(o.pos + o.l)), y = y1 - (o.allege + o.h) * s, w = o.l * s, ho = o.h * s;
-    g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + ho + '" fill="' + (o.type === "porte" ? "#D8B98C" : "#BFDDEB") + '" stroke="#15315C" stroke-width="1.5"/>';
-    g += '<text x="' + (x + w / 2) + '" y="' + (y + ho / 2) + '" text-anchor="middle" font-size="10" fill="#15315C">' + m(o.l) + ' × ' + m(o.h) + '</text>';
-    if (o.allege > 0) g += '<text x="' + (x + w / 2) + '" y="' + (y + ho / 2 + 12) + '" text-anchor="middle" font-size="9.5" fill="#5f4a0c">à ' + m(o.allege) + ' du sol</text>';
-  });
-  var b = chaine(os, L), petit = 0;
-  if (os.length) for (var i = 0; i < b.length - 1; i++) {
-    var etroit = (b[i + 1] - b[i]) * s < 28;
-    g += coteH(Math.min(X(b[i]), X(b[i + 1])), Math.max(X(b[i]), X(b[i + 1])), y1 + 18, m(b[i + 1] - b[i]), false, etroit && (petit++ % 2 === 0));
+  var os = ouvertures().filter(function (o) { return o.mur === mur; }), A = D.A, B = D.B, Hh = D.H, Hf = D.Hf, L = longueur(mur);
+  var M = D.maison.visible && mur === "f" ? D.maison : null, toitC = D.toit ? "#6d7685" : "#BE6E4F";
+  var s, y1, X, g = "";
+  function Z(z) { return y1 - z * s; }
+  function ouverture(o) {
+    var x = Math.min(X(o.pos), X(o.pos + o.l)), y = Z(o.allege + o.h), w = o.l * s, h = o.h * s;
+    var t = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + (o.type === "porte" ? "#D8B98C" : "#BFDDEB") + '" stroke="#30363d" stroke-width="1.8"/>';
+    if (o.type === "baie") for (var i = 1, n = o.l >= 3 ? 3 : 2; i < n; i++) t += '<path d="M' + (x + w * i / n) + ' ' + y + 'v' + h + '" stroke="#30363d" stroke-width="1.5"/>';
+    if (w > 34) t += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2) + '" text-anchor="middle" font-size="9.5" fill="#15315C">' + m(o.l) + (w > 62 ? ' × ' + m(o.h) : '') + '</text>';
+    if (w <= 62) t += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 11) + '" text-anchor="middle" font-size="9.5" fill="#15315C">× ' + m(o.h) + '</text>';
+    if (o.allege > 0) t += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 22) + '" text-anchor="middle" font-size="9" fill="#5f4a0c">à ' + m(o.allege) + ' du sol</text>';
+    return t;
   }
-  g += coteH(x0, x0 + W, y1 + (os.length ? 46 : 22), m(L) + " m", true) + coteV(y0, y1, x0 - 14, m(Hm) + " m", true);
-  return g + "</svg>";
+  function cotesBas() {
+    var b = chaine(os, L), t = "", petit = 0;
+    if (os.length) for (var i = 0; i < b.length - 1; i++) {
+      var etroit = (b[i + 1] - b[i]) * s < 28;
+      t += coteH(Math.min(X(b[i]), X(b[i + 1])), Math.max(X(b[i]), X(b[i + 1])), y1 + 18, m(b[i + 1] - b[i]), false, etroit && (petit++ % 2 === 0));
+    }
+    return t + coteH(Math.min(X(0), X(L)), Math.max(X(0), X(L)), y1 + (os.length ? 46 : 22), m(L) + " m", true);
+  }
+  if (mur === "f") {
+    var hg = M ? -M.dec : 0, hd = M ? M.l - M.dec : A, g0 = Math.min(-0.1, hg), d0 = Math.max(A + 0.1, hd);
+    var vmax = Math.max(M ? M.h + 0.25 : 0, Hh + EP, Hf + EP);
+    s = Math.min(236 / (d0 - g0), 200 / vmax);
+    var x0 = 48 + (236 - (d0 - g0) * s) / 2 - g0 * s;
+    y1 = 28 + vmax * s;
+    X = function (u) { return x0 + u * s; };
+    if (M) {
+      g += '<rect x="' + X(hg) + '" y="' + Z(M.h) + '" width="' + M.l * s + '" height="' + M.h * s + '" fill="#F5E7CC" stroke="#15315C" stroke-width="1"/>';
+      g += '<rect x="' + X(hg - 0.1) + '" y="' + Z(M.h + 0.22) + '" width="' + (M.l + 0.2) * s + '" height="' + 0.22 * s + '" fill="#BE6E4F"/>';
+      M.ouv.forEach(function (o) {
+        if (o.allege < 1.5) return;
+        g += '<rect x="' + X(hg + o.pos) + '" y="' + Z(o.allege + o.h) + '" width="' + o.l * s + '" height="' + o.h * s + '" fill="#BFDDEB" stroke="#1F3A63" stroke-width="2"/>';
+      });
+    }
+    g += '<rect x="' + X(0) + '" y="' + Z(Hf) + '" width="' + A * s + '" height="' + Hf * s + '" fill="' + (D.fermer.f ? "#EBD3A8" : "#C4BDAE") + '" stroke="#15315C" stroke-width="1.6"/>';
+    g += '<rect x="' + X(-0.1) + '" y="' + Z(Math.max(Hh, Hf) + EP) + '" width="' + (A + 0.2) * s + '" height="' + (Math.max(Hh, Hf) + EP - Hf) * s + '" fill="' + toitC + '" stroke="#5b3a2c"/>';
+    os.forEach(function (o) { g += ouverture(o); });
+    g += cotesBas() + coteV(Z(Hf), Z(0), X(g0) - 10, m(Hf) + " m", true);
+    var xr = X(d0) + 6;
+    function repere(z, texte, sous) {
+      return '<path d="M' + X(0) + ' ' + Z(z) + 'H' + xr + '" stroke="#5f4a0c" stroke-dasharray="5 3" fill="none"/><text x="' + (xr + 3) + '" y="' + (Z(z) - 1) + '" font-weight="700" fill="#5f4a0c">' + texte + '</text><text x="' + (xr + 3) + '" y="' + (Z(z) + 10) + '" font-size="9" fill="#5f4a0c">' + sous + '</text>';
+    }
+    g += repere(Hh, m(Hh), "côté maison");
+    if (M) {
+      var hauts = M.ouv.filter(function (o) { return o.allege >= 1.5; }).map(function (o) { return o.allege; });
+      if (hauts.length) g += repere(Math.min.apply(null, hauts), m(Math.min.apply(null, hauts)), "fenêtres");
+    }
+  } else {
+    /* vu de dehors : sur le côté droit, la maison est à droite */
+    var miroir = mur === "d", hm = Math.max(Hh, Hf) + EP, p = pente();
+    s = Math.min(236 / (B + 0.2), 160 / hm);
+    var xl = 62 + (236 - (B + 0.2) * s) / 2, xd = xl + (B + 0.2) * s;
+    y1 = 42 + hm * s;
+    X = function (u) { return miroir ? xd - u * s : xl + u * s; };
+    function poly(pts, fond, trait) {
+      return '<polygon points="' + pts.map(function (q) { return X(q[0]) + "," + Z(q[1]); }).join(" ") + '" fill="' + fond + '" stroke="' + trait + '" stroke-width="1.6"/>';
+    }
+    g += '<rect x="' + (miroir ? X(0) : X(0) - 10) + '" y="' + Z(hm) + '" width="10" height="' + hm * s + '" fill="#D9CFB8" stroke="#9c927a"/>';
+    g += poly([[0, 0], [B, 0], [B, Hf], [0, Hh]], D.fermer[mur] ? "#F3EBDC" : "#C4BDAE", "#15315C");
+    g += poly([[0, Hh], [B + 0.2, Hf - 0.2 * p], [B + 0.2, Hf - 0.2 * p + EP], [0, Hh + EP]], toitC, "#5b3a2c");
+    os.forEach(function (o) { g += ouverture(o); });
+    g += cotesBas() + coteV(Z(Hh), Z(0), X(0) + (miroir ? 28 : -24), m(Hh) + " m", true) + coteV(Z(Hf), Z(0), X(B + 0.2) + (miroir ? -10 : 18), m(Hf) + " m", true);
+    if (!D.toit) g += '<text x="180" y="31" text-anchor="middle" font-size="10" fill="#5f4a0c">pente du toit ' + dec(p * 100, 1) + ' %</text>';
+  }
+  var titre = MURS[mur] + (mur === "f" ? "" : mur === "d" ? " (maison à droite)" : " (maison à gauche)");
+  var tot = y1 + 62;
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + tot.toFixed(0) + '" ' + POLICE + ' font-size="11" role="img" aria-label="' + MURS[mur] + ' vue de face"><text x="180" y="15" text-anchor="middle" font-size="13" font-weight="700" fill="#15315C">' + titre + '</text>' + g + '</svg>';
 }
 
 /* ===================== Vue 3D (dessinée dans le code, marche sans réseau) ===================== */
 var vue = { lacet: 24, haut: 24, toit: true };
 function scene3D() {
-  var A = D.A, B = D.B, H = D.H, os = ouvertures();
+  var A = D.A, B = D.B, H = D.H, Hf = D.Hf, os = ouvertures(), M = D.maison.visible ? D.maison : null;
+  var hg = M ? -M.dec : 0, hd = M ? M.l - M.dec : A;
   var t = vue.lacet * Math.PI / 180, f = vue.haut * Math.PI / 180;
   var av = [-Math.sin(t) * Math.cos(f), -Math.cos(t) * Math.cos(f), -Math.sin(f)];
   var dr = [Math.cos(t), -Math.sin(t), 0];
   var ht = [-Math.sin(t) * Math.sin(f), -Math.cos(t) * Math.sin(f), Math.cos(f)];
-  var c = [A / 2, B / 2, H / 2], dist = 3 * Math.max(A, B, H) + 3;
+  var c = M ? [(Math.min(0, hg) + Math.max(A, hd)) / 2, B * 0.25, Math.max(H, M.h) / 2] : [A / 2, B / 2, H / 2];
+  var dist = 3 * Math.max(A, B, H, M ? M.l : 0, M ? M.h : 0) + 3;
   var cam = [c[0] - av[0] * dist, c[1] - av[1] * dist, c[2] - av[2] * dist];
   function sc(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
   function brut(p) { var q = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], k = dist / (dist + sc(q, av)); return [sc(q, dr) * k, -sc(q, ht) * k]; }
   var formes = [];
   function poly(pts, fond, trait, ep) { formes.push({ p: pts.map(brut), fond: fond, trait: trait || "#15315C", ep: ep === undefined ? 1.2 : ep }); }
   function ligne(a, b, trait, ep) { formes.push({ p: [brut(a), brut(b)], fond: "none", trait: trait, ep: ep }); }
-  /* maison puis dalle */
-  poly([[-0.6, 0, 0], [A + 0.6, 0, 0], [A + 0.6, 0, H + 0.9], [-0.6, 0, H + 0.9]], "#E9E2D0", "#9c927a");
-  poly([[-0.3, 0, 0], [A + 0.3, 0, 0], [A + 0.3, B + 0.35, 0], [-0.3, B + 0.35, 0]], "#CFC8B8", "#9c927a");
+  /* dalle puis maison */
+  var tg = Math.min(-0.3, hg - 0.3), td = Math.max(A + 0.3, hd + 0.3);
+  poly([[tg, 0, 0], [td, 0, 0], [td, B + 0.35, 0], [tg, B + 0.35, 0]], "#CFC8B8", "#9c927a");
+  if (M) {
+    var mh = M.h;
+    [[hd, cam[0] > hd], [hg, cam[0] < hg]].forEach(function (p) {
+      if (p[1]) poly([[p[0], 0, 0], [p[0], 0, mh], [p[0], -2.6, mh + 0.85], [p[0], -2.6, 0]], "#CDB084", "#7c6a4c");
+    });
+    poly([[hg, 0, 0], [hd, 0, 0], [hd, 0, mh], [hg, 0, mh]], "#EAD5AC", "#7c6a4c");
+    M.ouv.forEach(function (o) {
+      var u0 = hg + o.pos, u1 = u0 + o.l, z0 = o.allege, z1 = z0 + o.h;
+      function r(a, b, fond, trait, ep) { poly([[a, 0.01, z0], [b, 0.01, z0], [b, 0.01, z1], [a, 0.01, z1]], fond, trait, ep); }
+      if (z0 >= 1.5) { var v = Math.min(0.38, o.l / 2); r(u0 - v - 0.04, u0 - 0.04, "#1F3A63"); r(u1 + 0.04, u1 + v + 0.04, "#1F3A63"); }
+      r(u0, u1, o.type === "porte" ? "#e8e4da" : "#9FCBE0", "#ffffff", 2.5);
+    });
+  } else {
+    poly([[-0.6, 0, 0], [A + 0.6, 0, 0], [A + 0.6, 0, H + 0.9], [-0.6, 0, H + 0.9]], "#E9E2D0", "#9c927a");
+  }
   /* un point (u le long du mur, z en hauteur) */
   var plan = {
     g: { n: [-1, 0, 0], p: function (u, z) { return [0, u, z]; } },
@@ -386,33 +553,46 @@ function scene3D() {
     f: { n: [0, 1, 0], p: function (u, z) { return [u, B, z]; } }
   };
   function dehors(k) { var o = plan[k].p(0, 0); return sc(plan[k].n, [cam[0] - o[0], cam[1] - o[1], cam[2] - o[2]]) > 0; }
+  var enduit = D.murs === "bois" && D.fini === "enduit";
   ["g", "d", "f"].sort(function (a, b) { return dehors(a) - dehors(b); }).forEach(function (k) {
     var P = plan[k].p, L = longueur(k), ext = dehors(k), ferme = D.fermer[k], face = k === "f";
     function rect(u0, u1, z0, z1, fond, trait, ep) { poly([P(u0, z0), P(u1, z0), P(u1, z1), P(u0, z1)], fond, trait, ep); }
     var fond = !ferme ? (face ? "#C4BDAE" : "#B0A999") : !ext ? (face ? "#F4F0E6" : "#E4DECF")
-      : D.murs === "bois" ? (face ? "#D3AC76" : "#B98F5B") : D.murs === "alu" ? (face ? "#CFE6F1" : "#B3D2E2") : (face ? "#EFE3CB" : "#D9CBAD");
-    rect(0, L, 0, H, fond);
-    if (ferme && ext && D.murs === "bois") for (var z = 0.2; z < H - 0.05; z += 0.2) ligne(P(0, z), P(L, z), "#9a7344", 0.6);
-    if (ferme && D.murs === "alu") { var n = haut(L / 1.2); for (var i = 0; i <= n; i++) ligne(P(L * i / n, 0), P(L * i / n, H), "#4a5568", 2.2); }
+      : enduit ? (face ? "#EBC992" : "#D6B07A") : D.murs === "bois" ? (face ? "#D3AC76" : "#B98F5B") : D.murs === "alu" ? (face ? "#CFE6F1" : "#B3D2E2") : (face ? "#EFE3CB" : "#D9CBAD");
+    poly([P(0, 0), P(L, 0), P(L, hauteurA(k, L)), P(0, hauteurA(k, 0))], fond);
+    if (ferme && ext && D.murs === "bois" && !enduit) for (var z = 0.2; z < Math.max(H, Hf) - 0.05; z += 0.2) {
+      /* le bardage s'arrête sous la pente */
+      var fin = face || z <= Hf || H <= Hf ? L : L * (H - z) / (H - Hf);
+      if (!face || z < Hf - 0.05) ligne(P(0, z), P(fin, z), "#9a7344", 0.6);
+    }
+    if (ferme && D.murs === "alu") { var n = haut(L / 1.2); for (var i = 0; i <= n; i++) ligne(P(L * i / n, 0), P(L * i / n, hauteurA(k, L * i / n)), "#4a5568", 2.2); }
     if (ferme) os.filter(function (o) { return o.mur === k; }).forEach(function (o) {
       var u0 = o.pos, u1 = o.pos + o.l, z0 = o.allege, z1 = o.allege + o.h;
-      rect(u0, u1, z0, z1, o.type === "porte" ? "#7d5a36" : "#9FCBE0", "#15315C", 2);
-      if (o.type === "porte") ligne(P(u0 + o.l * 0.8, z0 + o.h * 0.46), P(u0 + o.l * 0.9, z0 + o.h * 0.46), "#C9A646", 3);
-      else ligne(P((u0 + u1) / 2, z0), P((u0 + u1) / 2, z1), "#15315C", 1.8);
+      rect(u0, u1, z0, z1, o.type === "porte" ? "#7d5a36" : "#9FCBE0", "#30363d", 2.2);
+      if (o.type === "porte" || o.type === "portev") ligne(P(u0 + o.l * 0.8, z0 + o.h * 0.46), P(u0 + o.l * 0.9, z0 + o.h * 0.46), o.type === "porte" ? "#C9A646" : "#30363d", 3);
+      else for (var i = 1, n = o.type === "baie" && o.l >= 3 ? 3 : 2; i < n; i++) ligne(P(u0 + o.l * i / n, z0), P(u0 + o.l * i / n, z1), "#30363d", 1.8);
     });
   });
   if (vue.toit) {
-    var za = H + 0.2, zb = H + 0.08, e = 0.12, p = 0.06, y = B + 0.18, c1 = D.toit ? "#6d7685" : "#15315C";
-    if (cam[0] < -e) poly([[-e, 0, za], [-e, y, zb], [-e, y, zb - p], [-e, 0, za - p]], c1);
-    if (cam[0] > A + e) poly([[A + e, 0, za], [A + e, y, zb], [A + e, y, zb - p], [A + e, 0, za - p]], c1);
-    if (cam[1] > y) poly([[-e, y, zb], [A + e, y, zb], [A + e, y, zb - p], [-e, y, zb - p]], "#C9A646");
-    poly([[-e, 0, za], [A + e, 0, za], [A + e, y, zb], [-e, y, zb]], c1);
+    var za = H + EP, y = B + 0.2, zb = Hf - 0.2 * pente() + EP, e = 0.1;
+    var c1 = D.toit ? "#6d7685" : "#BE6E4F", c2 = D.toit ? "#4d5563" : "#8E4B34";
+    if (cam[0] < -e) poly([[-e, 0, za], [-e, y, zb], [-e, y, zb - EP], [-e, 0, za - EP]], c2, c2);
+    if (cam[0] > A + e) poly([[A + e, 0, za], [A + e, y, zb], [A + e, y, zb - EP], [A + e, 0, za - EP]], c2, c2);
+    if (cam[1] > y) poly([[-e, y, zb], [A + e, y, zb], [A + e, y, zb - EP], [-e, y, zb - EP]], c2, c2);
+    poly([[-e, 0, za], [A + e, 0, za], [A + e, y, zb], [-e, y, zb]], c1, c2);
+    if (!D.toit) for (var u = 0.13; u < A + e; u += 0.23) ligne([u, 0, za], [u, y, zb], c2, 0.7);
+  }
+  /* toit de la maison en dernier : il est au-dessus de tout (retiré pour « voir dedans ») */
+  if (M && vue.toit) {
+    var a = hg - 0.3, b = hd + 0.3, h0 = M.h + 0.02, h1 = M.h + 1.05;
+    poly([[a, 0.45, h0], [b, 0.45, h0], [b, -2.75, h1], [a, -2.75, h1]], "#BE6E4F", "#8E4B34");
+    for (var q = a + 0.15; q < b; q += 0.27) ligne([q, 0.45, h0], [q, -2.75, h1], "#8E4B34", 0.7);
   }
   var xs = [], ys = [];
   formes.forEach(function (o) { o.p.forEach(function (q) { xs.push(q[0]); ys.push(q[1]); }); });
   var mx = Math.min.apply(null, xs), Mx = Math.max.apply(null, xs), my = Math.min.apply(null, ys), My = Math.max.apply(null, ys);
-  var k = Math.min(324 / (Mx - mx), 224 / (My - my)), ox = 170 - (mx + Mx) / 2 * k, oy = 120 - (my + My) / 2 * k;
-  return '<svg viewBox="0 0 340 240" role="img" aria-label="Vue en 3D de la pièce">' + formes.map(function (o) {
+  var hv = M ? 275 : 240, k = Math.min(328 / (Mx - mx), (hv - 14) / (My - my)), ox = 170 - (mx + Mx) / 2 * k, oy = hv / 2 - (my + My) / 2 * k;
+  return '<svg viewBox="0 0 340 ' + hv + '" role="img" aria-label="Vue en 3D de la pièce">' + formes.map(function (o) {
     var pts = o.p.map(function (q) { return (ox + q[0] * k).toFixed(1) + "," + (oy + q[1] * k).toFixed(1); }).join(" ");
     return '<' + (o.fond === "none" ? "polyline" : "polygon") + ' points="' + pts + '" fill="' + o.fond + '" stroke="' + o.trait + '" stroke-width="' + o.ep + '" stroke-linejoin="round"/>';
   }).join("") + '</svg>';
@@ -487,15 +667,18 @@ function ico(n, t) {
   }[n];
   return '<svg width="' + (t || 28) + '" height="' + (t || 28) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">' + d + '</svg>';
 }
-function alertes() { var p = problemes(); return p.length ? '<div class="alerte">' + p.join("<br>") + '</div>' : ""; }
+function alertes() {
+  var p = problemes(), c = conseils();
+  return (p.length ? '<div class="alerte">' + p.join("<br>") + '</div>' : "") + (c.length ? '<div class="conseil">' + c.join("<br>") + '</div>' : "");
+}
 function qte(x) { return dec(x.q) + " " + (x.q <= 1 && /s$/.test(x.unite) ? x.unite.slice(0, -1) : x.unite); }
 
 var ECRANS = {};
 ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
-  var L = materiel();
+  var L = materiel(), hauteurs = D.H === D.Hf ? "hauteur " + m(D.H) + " m" : "toit " + m(D.H) + " → " + m(D.Hf) + " m";
   z.innerHTML = (D.saisi ? "" : '<button type="button" class="exemple" data-aller="cotes"><b>Mesures d\'exemple.</b> Touchez ici pour saisir les vôtres ›</button>') + alertes() +
     '<div class="scene"><div id="vue"></div><div class="commandes"><button type="button" data-angle="-40">Gauche</button><button type="button" data-angle="0">Face</button><button type="button" data-angle="40">Droite</button><button type="button" id="toit3d">Voir dedans</button></div></div>' +
-    '<div class="bandeau"><span>' + m(D.A) + " × " + m(D.B) + " m · <b>" + dec(surface(), 1) + ' m²</b><small>prix indicatif, sans la pose</small></span><span class="total">≈ ' + eur(total(L)) + '</span></div>' +
+    '<div class="bandeau"><span>' + m(D.A) + " × " + m(D.B) + " m · <b>" + dec(surface(), 1) + ' m²</b><small>' + hauteurs + '</small><small>prix indicatif, sans la pose</small></span><span class="total">≈ ' + eur(total(L)) + '</span></div>' +
     '<div class="tuiles">' +
     [["photos", "photo", "Photos", "…"], ["cotes", "regle", "Cotes", "modifier"], ["plan", "plan", "Plan 2D", "avec les cotes"], ["mairie", "mairie", "Mairie", "démarches"]].map(function (t) {
       return '<button type="button" class="tuile" data-aller="' + t[0] + '">' + ico(t[1]) + '<span><b>' + t[2] + '</b><span id="s-' + t[0] + '">' + t[3] + '</span></span></button>';
@@ -506,6 +689,7 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
   listePhotos().then(function (p) { var e = $("#s-photos"); if (e) e.textContent = p.length ? p.length + (p.length > 1 ? " photos" : " photo") : "ajouter"; }, function () {});
 } };
 
+function textePente() { return D.toit || D.Hf > D.H ? "" : "Pente du toit : " + dec(pente() * 100, 1) + " %"; }
 ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
   function choix(nom, valeurs, actuel) {
     return '<div class="choix" role="group">' + valeurs.map(function (v) { return '<button type="button" data-choix="' + nom + '" data-val="' + v[0] + '" aria-pressed="' + (String(actuel) === String(v[0])) + '">' + v[1] + '</button>'; }).join("") + '</div>';
@@ -513,11 +697,15 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
   function champ(libelle, cle, val, min, max) {
     return '<label class="champ"><span>' + libelle + '</span><span class="unite"><input type="text" inputmode="decimal" autocomplete="off" data-cle="' + cle + '" data-min="' + min + '" data-max="' + max + '" value="' + m(val) + '">m</span></label>';
   }
+  var M = D.maison;
   z.innerHTML = '<div id="alertes">' + alertes() + '</div><div class="carte dessin" id="apercu">' + planSVG() + '</div>' +
-    '<div class="carte"><h2>La terrasse</h2>' + champ("<b>A</b> · Largeur (le long de la maison)", "A", D.A, 0.5, 20) + champ("<b>B</b> · Profondeur", "B", D.B, 0.5, 15) + champ("<b>H</b> · Hauteur des murs", "H", D.H, 1.8, 4) +
+    '<div class="carte"><h2>La nouvelle pièce</h2>' + champ("<b>A</b> · Longueur (le long de la maison)", "A", D.A, 0.5, 20) + champ("<b>B</b> · Largeur (depuis la maison)", "B", D.B, 0.5, 15) +
+    champ("<b>H1</b> · Hauteur contre la maison", "H", D.H, 1.8, 4) + champ("<b>H2</b> · Hauteur devant, côté baie", "Hf", D.Hf, 1.8, 4) +
+    '<p class="note" id="pente">' + textePente() + '</p>' +
     '<p class="question">La terrasse a déjà un toit ?</p>' + choix("toit", [[true, "Oui"], [false, "Non, à faire"]], D.toit) +
     '<p class="question">Refaire le sol ?</p>' + choix("sol", [[true, "Oui"], [false, "Non"]], D.sol) + '</div>' +
     '<div class="carte"><h2>Les murs</h2>' + choix("murs", Object.keys(MATIERES).map(function (k) { return [k, MATIERES[k]]; }), D.murs) +
+    (D.murs === "bois" ? '<p class="question">Finition dehors</p>' + choix("fini", [["enduit", "Enduit comme la maison"], ["bardage", "Bardage bois"]], D.fini) : "") +
     (D.murs === "parpaing" ? '<p class="note">Le parpaing est lourd : faites vérifier la dalle et les fondations.</p>' : "") +
     ["g", "f", "d"].map(function (k) { return '<p class="question">' + MURS[k] + '</p>' + choix("fermer." + k, [[true, "À fermer"], [false, "Mur déjà là"]], D.fermer[k]); }).join("") + '</div>' +
     '<div class="carte"><h2>Les ouvertures</h2>' + D.ouvertures.map(function (o) {
@@ -527,17 +715,30 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
         champ(o.mur === "f" ? "Distance depuis le coin gauche" : "Distance depuis la maison", "o." + o.id + ".pos", o.pos, 0, 20) +
         (o.type === "fenetre" ? champ("Bas de la fenêtre, depuis le sol", "o." + o.id + ".allege", o.allege, 0, 3) : "") + '</div>';
     }).join("") +
-    '<div class="choix">' + Object.keys(TYPES).map(function (k) { return '<button type="button" data-ajouter="' + k + '">+ ' + TYPES[k] + '</button>'; }).join("") + '</div></div>' +
+    '<div class="choix grille">' + Object.keys(TYPES).map(function (k) { return '<button type="button" data-ajouter="' + k + '">+ ' + TYPES[k] + '</button>'; }).join("") + '</div></div>' +
+    '<div class="carte"><h2>La maison derrière</h2><p class="question">La dessiner sur le plan et la 3D ?</p>' + choix("maison", [[true, "Oui"], [false, "Non"]], M.visible) +
+    (M.visible ? champ("Largeur de la façade", "m.l", M.l, 1, 30) + champ("Hauteur de la façade", "m.h", M.h, 2, 12) + champ("Du coin gauche de la maison à la pièce", "m.dec", M.dec, 0, 20) +
+      M.ouv.map(function (o, i) {
+        return '<div class="ouv"><div class="ouv-tete"><b>' + (o.type === "porte" ? "Porte" : "Fenêtre") + ' de la maison</b><button type="button" class="petit" data-retirer-m="' + i + '">Retirer</button></div>' +
+          champ("Depuis le coin gauche de la maison", "mo." + i + ".pos", o.pos, 0, 30) + champ("Largeur", "mo." + i + ".l", o.l, 0.3, 6) + champ("Hauteur", "mo." + i + ".h", o.h, 0.3, 4) +
+          champ("Bas, depuis le sol", "mo." + i + ".allege", o.allege, 0, 10) + '</div>';
+      }).join("") + '<div class="choix grille"><button type="button" data-ajouter-m="fenetre">+ Fenêtre maison</button><button type="button" data-ajouter-m="porte">+ Porte maison</button></div>' : "") + '</div>' +
     '<button type="button" class="bouton" data-aller="accueil">Terminé</button><p class="note">Tout est enregistré au fur et à mesure, sur ce téléphone.</p>';
   z.querySelectorAll("input[data-cle]").forEach(function (i) {
-    function cible() { var p = i.dataset.cle.split("."); return p[0] === "o" ? [D.ouvertures.filter(function (o) { return o.id === +p[1]; })[0], p[2]] : [D, p[0]]; }
+    function cible() {
+      var p = i.dataset.cle.split(".");
+      if (p[0] === "o") return [D.ouvertures.filter(function (o) { return o.id === +p[1]; })[0], p[2]];
+      if (p[0] === "m") return [D.maison, p[1]];
+      if (p[0] === "mo") return [D.maison.ouv[+p[1]], p[2]];
+      return [D, p[0]];
+    }
     i.addEventListener("focus", function () { i.select(); });
     i.addEventListener("input", function () {
       var v = lire(i.value), ok = v >= +i.dataset.min && v <= +i.dataset.max;
       i.classList.toggle("faux", !ok);
       if (!ok) return;
       var c = cible(); c[0][c[1]] = Math.round(v * 100) / 100; D.saisi = true; sauver();
-      $("#apercu").innerHTML = planSVG(); $("#alertes").innerHTML = alertes();
+      $("#apercu").innerHTML = planSVG(); $("#alertes").innerHTML = alertes(); $("#pente").textContent = textePente();
     });
     i.addEventListener("change", function () {
       if (i.classList.contains("faux")) dire("Entrez une mesure en mètres, entre " + dec(+i.dataset.min) + " et " + dec(+i.dataset.max) + " (exemple : 3,20).");
@@ -552,12 +753,18 @@ function actionCotes(b) {
     var p = b.dataset.choix.split("."), v = b.dataset.val, val = v === "true" ? true : v === "false" ? false : v;
     if (p[0] === "fermer") D.fermer[p[1]] = val;
     else if (p[0] === "mur") D.ouvertures.forEach(function (o) { if (o.id === +p[1]) o.mur = val; });
+    else if (p[0] === "maison") D.maison.visible = val;
     else D[p[0]] = val;
   } else if (b.dataset.retirer) {
     if (!confirm("Retirer cette ouverture ?")) return;
     D.ouvertures = D.ouvertures.filter(function (o) { return o.id !== +b.dataset.retirer; });
+  } else if (b.dataset.retirerM) {
+    if (!confirm("Retirer cette ouverture de la maison ?")) return;
+    D.maison.ouv.splice(+b.dataset.retirerM, 1);
+  } else if (b.dataset.ajouterM) {
+    D.maison.ouv.push(b.dataset.ajouterM === "porte" ? { type: "porte", pos: 0.2, l: 0.83, h: 2.05, allege: 0 } : { type: "fenetre", pos: 0.2, l: 0.8, h: 1.1, allege: 0.9 });
   } else {
-    var t = b.dataset.ajouter, l = t === "baie" ? 2.15 : t === "porte" ? 0.9 : 1;
+    var t = b.dataset.ajouter, l = t === "baie" ? 2.15 : t === "fenetre" ? 1 : 0.9;
     var mur = ["f", "d", "g"].filter(function (k) { return D.fermer[k]; })[0] || "f";
     /* première place libre sur un des murs à fermer */
     var place = null;
@@ -567,8 +774,8 @@ function actionCotes(b) {
         if (!ouvertures().some(function (o) { return o.mur === k && x < o.pos + o.l && o.pos < x + l; })) { place = [k, x]; return; }
     });
     if (!place) { place = [mur, 0]; dire("Pas de place libre : ajustez la largeur ou la distance."); }
-    D.ouvertures.push({ id: D.ouvertures.reduce(function (n, o) { return Math.max(n, o.id); }, 0) + 1, type: t, mur: place[0], pos: place[1], l: l,
-      h: t === "fenetre" ? 1 : Math.min(2.15, D.H), allege: t === "fenetre" ? 0.95 : 0 });
+    var h = t === "fenetre" ? 1 : Math.min(2.15, Math.floor(hautMax({ mur: place[0], pos: place[1], l: l }) * 20) / 20);
+    D.ouvertures.push({ id: D.ouvertures.reduce(function (n, o) { return Math.max(n, o.id); }, 0) + 1, type: t, mur: place[0], pos: place[1], l: l, h: h, allege: t === "fenetre" ? 0.95 : 0 });
   }
   D.saisi = true; sauver();
   var y = window.scrollY; rendre(); window.scrollTo(0, y);
@@ -663,6 +870,8 @@ ECRANS.mairie = { titre: "Mairie et démarches", faire: function (z) {
     ["limite", "Vérifier la distance avec le voisin : sans règle particulière, en limite de propriété ou à 3 m au moins."],
     ["copro", "En copropriété : obtenir l'accord de l'assemblée générale."],
     ["dalle", "Faire vérifier par un professionnel que la terrasse peut porter les murs."],
+    ["risques", "Demander si le terrain est en zone à risques (chutes de pierres, glissement, inondation)."],
+    ["cables", "Vérifier qu'aucun câble (électricité, téléphone) ne gêne le futur toit."],
     ["dossier", "Déposer le dossier en mairie et attendre la réponse avant de commencer."],
     ["taxe", "Prévoir la taxe d'aménagement (et la taxe d'archéologie préventive)."]
   ];
@@ -676,7 +885,7 @@ ECRANS.mairie = { titre: "Mairie et démarches", faire: function (z) {
 /* ===================== Partage, image, impression ===================== */
 function texteListe() {
   var L = materiel();
-  return "Terrasse à fermer : " + m(D.A) + " × " + m(D.B) + " m, hauteur " + m(D.H) + " m (" + MATIERES[D.murs] + ")\n\n" +
+  return "Terrasse à fermer : " + m(D.A) + " × " + m(D.B) + " m, hauteur " + m(D.H) + " m contre la maison, " + m(D.Hf) + " m devant (" + MATIERES[D.murs] + ")\n\n" +
     L.map(function (x) { return "- " + x.nom + " : " + qte(x) + " (" + eur(x.total) + ")"; }).join("\n") + "\n\nTotal indicatif, sans la pose : " + eur(total(L));
 }
 function partager() {
@@ -689,8 +898,9 @@ function partager() {
 }
 function preparerImpression() {
   var L = materiel(), faits = ["f", "g", "d"].filter(function (k) { return D.fermer[k]; });
-  $("#impression").innerHTML = '<h1>Ma terrasse fermée</h1><p>' + m(D.A) + " × " + m(D.B) + " m · " + dec(surface(), 1) + " m² · hauteur " + m(D.H) + " m · " + MATIERES[D.murs] + " · le " + new Date().toLocaleDateString("fr-FR") + '</p>' +
+  $("#impression").innerHTML = '<h1>Ma terrasse fermée</h1><p>' + m(D.A) + " × " + m(D.B) + " m · " + dec(surface(), 1) + " m² · hauteur " + m(D.H) + " m contre la maison, " + m(D.Hf) + " m devant · " + MATIERES[D.murs] + " · le " + new Date().toLocaleDateString("fr-FR") + '</p>' +
     (problemes().length ? '<p><b>À corriger :</b> ' + problemes().join(" ") + '</p>' : "") +
+    (conseils().length ? '<p><b>À faire valider :</b> ' + conseils().join(" ") + '</p>' : "") +
     '<div class="grand">' + planSVG() + '</div><div class="faces">' + faits.map(faceSVG).join("") + '</div>' +
     '<div class="liste"><h1>Liste du matériel</h1><table><tr><th>Article</th><th>Quantité</th><th>Prix l\'unité</th><th>Total</th></tr>' +
     L.map(function (x) { return '<tr><td>' + x.nom + '</td><td>' + qte(x) + '</td><td>' + dec(x.pu) + ' €</td><td>' + eur(x.total) + '</td></tr>'; }).join("") +
@@ -719,7 +929,7 @@ function enImage() {
 
 /* ===================== Navigation ===================== */
 var courant;
-function nomEcran() { var n = location.hash.slice(1); return ECRANS[n] ? n : "accueil"; }
+function nomEcran() { var n = location.hash.slice(1); return Object.prototype.hasOwnProperty.call(ECRANS, n) ? n : "accueil"; }
 function rendre() {
   courant = nomEcran();
   $("#voile").hidden = true; libererAdresses();
@@ -734,20 +944,21 @@ function aller(n) {
     else { history.replaceState(null, "", location.pathname + location.search); rendre(); window.scrollTo(0, 0); }
   } else { profondeur++; location.hash = n; }
 }
-window.addEventListener("hashchange", function () { if (nomEcran() === "accueil") profondeur = 0; rendre(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", function () { importer(); if (nomEcran() === "accueil") profondeur = 0; rendre(); window.scrollTo(0, 0); });
 $("#retour").addEventListener("click", function () { aller("accueil"); });
 $("#ecran").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b) return;
   if (b.dataset.aller) aller(b.dataset.aller);
-  else if (b.dataset.choix || b.dataset.retirer || b.dataset.ajouter) actionCotes(b);
+  else if (b.dataset.choix || b.dataset.retirer || b.dataset.ajouter || b.dataset.retirerM || b.dataset.ajouterM) actionCotes(b);
 });
+importer();
 rendre();
 
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   try { navigator.serviceWorker.register("piece-en-plus-sw.js").catch(function () {}); } catch (e) {}
 }
 /* pour les essais automatiques */
-window.__piece = { materiel: materiel, total: total, donnees: function () { return D; }, problemes: problemes };
+window.__piece = { materiel: materiel, total: total, donnees: function () { return D; }, problemes: problemes, conseils: conseils };
 })();
 </script>
 <!-- MAJ:debut — pastille de mise à jour commune à toutes les applis (modèle : outils/pastille-maj.html, ne pas modifier ici à la main) -->
@@ -779,7 +990,7 @@ window.__piece = { materiel: materiel, total: total, donnees: function () { retu
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V1", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Première version : saisissez les cotes de la terrasse, l'appli dessine le plan coté et la vue 3D.", "Liste du matériel et prix indicatif (prix modifiables) en ossature bois, alu et vitres ou parpaing.", "Photos gardées sur le téléphone, repères pour la mairie, impression ou PDF."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V2", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Toit en pente (hauteur contre la maison et hauteur devant), porte vitrée, maison dessinée sur le plan et la 3D, finition enduit, projet chargeable par un lien.", "Première version : saisissez les cotes de la terrasse, l'appli dessine le plan coté et la vue 3D.", "Liste du matériel et prix indicatif (prix modifiables) en ossature bois, alu et vitres ou parpaing.", "Photos gardées sur le téléphone, repères pour la mairie, impression ou PDF."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

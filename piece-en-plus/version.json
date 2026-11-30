@@ -1,8 +1,9 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V1",
+ "version": "V2",
  "date": "30/11/2026",
  "nouveautes": [
+  "Toit en pente (hauteur contre la maison et hauteur devant), porte vitrée, maison dessinée sur le plan et la 3D, finition enduit, projet chargeable par un lien.",
   "Première version : saisissez les cotes de la terrasse, l'appli dessine le plan coté et la vue 3D.",
   "Liste du matériel et prix indicatif (prix modifiables) en ossature bois, alu et vitres ou parpaing.",
   "Photos gardées sur le téléphone, repères pour la mairie, impression ou PDF."
@@ -10,7 +11,7 @@
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v1"
+  "cache": "piece-en-plus-app-v2"
  },
  "fichiers": [
   "piece-en-plus.html"
