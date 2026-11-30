@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **préparer la fermeture d'une terrasse** afin d'en faire une pièce : on saisit les cotes, l'appli dessine le **plan coté** et la **vue 3D**, calcule la **liste du matériel** et un **prix indicatif** (sans la pose). Maquette choisie par Manuel : **C, « le dossier du projet »** (tout visible sur l'accueil). Structure (V5) : Manuel a choisi les trois maquettes (3D complète, montage pas à pas, mur par mur). Acier (V6) : Manuel voulait comparer bois et acier ; entre « gros tubes et panneaux » (A) et « même dessin que le bois, en profilés acier » (B), il a finalement choisi **B**, avec un **toit en bac acier isolé de 10 cm**. Pensée pour le téléphone.
-Version actuelle : **V7 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V8 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
@@ -10,7 +10,9 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 ## Fichiers (tous dans ce dossier)
 | Fichier | Rôle |
 |---|---|
-| `piece-en-plus.html` | L'appli entière (écrans, calculs, plan, 3D) |
+| `piece-en-plus.html` | L'appli entière (écrans, calculs, plan, dessins de repli) |
+| `piece-3d.js` | La 3D réaliste (three.js r187 inclus, licence MIT en tête), chargée à la demande et gardée pour le hors-ligne |
+| `outils-3d/vue3d.js`, `outils-3d/LISEZMOI.md` | Source lisible de `piece-3d.js` et façon de le reconstruire |
 | `piece-en-plus-manifest.webmanifest` | Nom, icônes, adresse de démarrage |
 | `piece-en-plus-sw.js` | Mode hors connexion. Contient le nom du cache (posé par `outils/poser-pastille.py`) |
 | `version.json` | Version et date lues par la pastille ↻ (voir CLAUDE.md) |
@@ -21,10 +23,10 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 2. Menu **⋮ → Installer l'application** (ou « Ajouter à l'écran d'accueil »).
 
 ## Ce que l'appli fait
-- **Accueil** : vue 3D (glisser pour tourner ; Gauche / Face / Droite / Voir dedans), avec en ossature bois ou acier le choix **Façade finie / Structure** (ossature en 3D et nombre de pièces par couleur), prix, carte **Bois ou acier ?** (les deux prix et le nombre de pièces ; un appui change la matière), tuiles Photos, Cotes, Plan 2D, Montage, Mur par mur, Mairie, extrait du matériel. Au premier lancement : mesures d'exemple génériques (4 × 3 m, toit 2,60 → 2,35 m), signalées par un bandeau.
+- **Accueil** : **3D réaliste** (V8) : **Façade finie** (enduit, tuiles, bac imitation tuile, gouttière, menuiseries anthracite, volets, ombres, jardin), **Structure** (en ossature bois ou acier : vraies pièces, couleurs des familles, cotes posées, touchez une pièce = son nom et sa longueur ; nombre de pièces par famille) et **Dedans** (à hauteur d'yeux, dos au mur opposé : Baie / Gauche / Droite / Côté maison, glisser pour regarder). Un doigt tourne, deux doigts zooment ; boutons Gauche / Face / Droite / Dessus. Sans WebGL : les anciens dessins (SVG et canvas) reviennent tout seuls ; prix, carte **Bois ou acier ?** (les deux prix et le nombre de pièces ; un appui change la matière), tuiles Photos, Cotes, Plan 2D, Montage, Mur par mur, Mairie, extrait du matériel. Au premier lancement : mesures d'exemple génériques (4 × 3 m, toit 2,60 → 2,35 m), signalées par un bandeau.
 - **Cotes** : longueur, largeur, **hauteur contre la maison et hauteur devant** (toit en pente, pourcentage affiché) ; toit déjà là ou à faire ; sol ; murs en ossature bois ou acier (finition enduit ou bardage), alu et vitres ou parpaing ; chaque côté « à fermer » ou « mur déjà là » ; ouvertures (baie, porte vitrée, porte, fenêtre) avec taille et position ; **la maison derrière** (façade, portes et fenêtres) dessinée ou non, pièce placée **à gauche, au centre ou à droite** vue de face (largeur de la maison cotée sur le plan et la façade). Signalements : ouvertures qui dépassent ou se chevauchent, devant plus haut que la maison, toit contre une fenêtre de la maison ; conseils : moins de 20 cm au-dessus d'une ouverture de façade, pente sous 5 %.
 - **Plan 2D** : vue de dessus + chaque mur à fermer vu de dehors, avec les cotes. Impression / PDF (plans page 1, matériel page 2) et enregistrement du plan en image.
-- **Montage pas à pas** (bois ou acier, choix en haut) : 6 étapes en 3D (bas des murs, montants, poutre et haut des murs, panneaux, toit en bac acier, finitions) ; une étape « chevrons » en plus seulement au-delà de 3,50 m de profondeur. La nouveauté en doré, gestes, avertissements, pièces à préparer. Avec un toit existant : 5 étapes, sans poutre ni toit.
+- **Montage pas à pas** (bois ou acier, choix en haut) : 6 étapes en 3D réaliste (pièces de l'étape en doré, touchez une pièce pour son nom) (bas des murs, montants, poutre et haut des murs, panneaux, toit en bac acier, finitions) ; une étape « chevrons » en plus seulement au-delà de 3,50 m de profondeur. La nouveauté en doré, gestes, avertissements, pièces à préparer. Avec un toit existant : 5 étapes, sans poutre ni toit.
 - **Mur par mur** (bois ou acier) : chaque mur à fermer dessiné à plat vu de dehors, montants numérotés, distances (depuis la maison, ou le coin gauche pour la façade) et longueurs de coupe, autres pièces du mur.
 - **Le matériel expliqué** (V7, maquettes B + A choisies : Manuel n'est pas du métier) : onglets Murs, Toit, Sol, Ouvertures ; dessin en couches (murs bois ou acier, sol) ou toit vu de côté, numéros à toucher ; **une fiche par article** avec dessin, « C'est quoi ? », « À quoi ça sert ? », « Au magasin, demandez », quantité et prix du projet, conseil de pose, lien « Voir des photos sur internet » (recherche d'images, il faut internet), Précédent / Suivant. Accès : tuile large de l'accueil et bouton de l'écran Matériel. Textes simplifiés : ils ne remplacent pas les notices.
 - **Matériel** : quantités et prix à l'unité **modifiables**, total, partage de la liste.
@@ -62,7 +64,8 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 Non relevés (estimés) : OSB 12 mm, tasseaux, visserie, lambourde, chevrons, étanchéité, fixations, plinthes, bardage, alu, parpaing, porte pleine, fenêtres. Repère « clé en main » : extension ossature bois 1 200 à 2 500 €/m² ([source](https://simulateur-prix-construction-maison.fr/extension-maison/)).
 
 ## Côté technique (pour Claude)
-- Aucune bibliothèque. Plan et façade finie : SVG dessinés dans le code (faces peintes de l'arrière vers l'avant). Structure : `ossature()` fabrique les pièces (blocs à 8 sommets, avec étape de montage), `rendu()` les dessine sur un canvas avec un tampon de profondeur ; dessin allégé pendant qu'on tourne. Lacet limité à ±75°.
+- **Vue 3D (V8)** : `piece-3d.js` = `outils-3d/vue3d.js` + three.js r187 assemblés avec esbuild (voir `outils-3d/LISEZMOI.md`) ; textures dessinées dans le code (aucune image), ombres, rendu seulement quand on bouge. L'appli le charge à la demande (`charger3D`), lui passe `donnees3D()` (cotes, ouvertures ajustées, maison, pièces de `ossature()` avec couleur de famille et nom) et le libère en changeant d'écran (`fermer3D`, un seul contexte WebGL). Repère : x façade, y vers l'avant, z haut → three.js (x, z, y). La maison est dessinée avec 8 m de profondeur et un toit à deux pentes à 32 % (simple décor). Si WebGL ou le fichier manque : dessins de repli ci-dessous.
+- Dessins de repli (et Plan) sans bibliothèque. Plan et façade finie : SVG dessinés dans le code (faces peintes de l'arrière vers l'avant). Structure : `ossature()` fabrique les pièces (blocs à 8 sommets, avec étape de montage), `rendu()` les dessine sur un canvas avec un tampon de profondeur ; dessin allégé pendant qu'on tourne. Lacet limité à ±75°.
 - Bois et acier (`D.murs`) partagent la géométrie : seules changent couleurs, noms, prix (`bois.*` / `acier.*`) et gestes. Chevrons et plafond en plâtre seulement si le toit est à faire et `B > PORTEE_BAC` (3,50 m).
 - Règles de l'ossature dessinée (**principe, pas une étude**) : sections 45 × 145, montants tous les 60 cm, jambages doublés au-delà de 1,20 m d'ouverture, façade avec poutre (hauteur dessinée 12 à 30 cm selon la place) si le toit est à faire, côtés avec double lisse haute en pente, chevrons (le cas échéant) comme dans le matériel, lambourdes tous les 40 cm avec deux planches de rive. Les longueurs de coupe sont théoriques : à vérifier sur place.
 - Calculs dans `materiel()`. Règles de départ : montants tous les 60 cm + 2 par ouverture (aucun au milieu des ouvertures de plus de 1,20 m), longueur selon la plus grande hauteur, un panneau et une plaque de plus au-delà de 2,50 m, côtés en trapèze, marge de 10 % sur les surfaces, poteaux alu tous les 1,20 m, 10 parpaings par m² + 5 %.
@@ -72,6 +75,7 @@ Non relevés (estimés) : OSB 12 mm, tasseaux, visserie, lambourde, chevrons, é
 - `window.__piece` (fiches, lignesDe, planFiches, resume, ossature, materiel, total, donnees, problemes, conseils) sert aux essais automatiques.
 
 ## Historique
+- 30/11/2026 · V8 : 3D réaliste (three.js en local) : façade finie, structure (toucher une pièce), vue de l'intérieur ; montage pas à pas en 3D ; anciens dessins gardés en repli.
 - 30/11/2026 · V7 : « Le matériel expliqué » (dessins en couches et une fiche par article, bois, acier, alu, parpaing, toit, sol, ouvertures).
 - 30/11/2026 · V6 : ossature acier (même dessin que le bois) avec comparaison des prix ; toit en bac acier isolé de 10 cm, chevrons et plafond retirés jusqu'à 3,50 m de profondeur (bois comme acier).
 - 30/11/2026 · V5 : structure en bois en 3D sur l'accueil, écrans Montage pas à pas et Mur par mur, lambourdes de plancher ajoutées au matériel (elles manquaient).

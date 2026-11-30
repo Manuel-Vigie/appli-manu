@@ -13,7 +13,7 @@ La marche à suivre pour Claude est dans **CLAUDE.md** ; les outils communs dans
 | Suivi GitHub (place restante en pourcentage et bouton Nettoyer ; ne modifie rien) | https://manuel-vigie.github.io/appli-manu/suivi-github/suivi-github.html | [JOURNAL](suivi-github/JOURNAL.md) |
 | Congés (compteurs de jours restants, calendrier, liste ; données sur le téléphone seulement) | https://manuel-vigie.github.io/appli-manu/conges/conges.html | [JOURNAL](conges/JOURNAL.md) |
 | Mon chalet (courses et matériel pour la maison de montagne : armoire 3D à tiroirs, une liste à cocher dans chaque tiroir ; données sur le téléphone seulement) | https://manuel-vigie.github.io/appli-manu/chalet/chalet.html | [JOURNAL](chalet/JOURNAL.md) |
-| Ma pièce en plus (fermer une terrasse : cotes, plan coté, vue 3D, structure en bois ou en acier et montage pas à pas, liste du matériel expliquée article par article, prix indicatif, repères mairie ; données sur le téléphone seulement) | https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html | [JOURNAL](piece-en-plus/JOURNAL.md) |
+| Ma pièce en plus (fermer une terrasse : cotes, plan coté, 3D réaliste (dehors, structure, dedans), structure en bois ou en acier et montage pas à pas, liste du matériel expliquée article par article, prix indicatif, repères mairie ; données sur le téléphone seulement) | https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html | [JOURNAL](piece-en-plus/JOURNAL.md) |
 
 ## Règles
 - Un dossier par appli, noms sans espaces ni accents, adresse du type `…/NOM/NOM.html`.

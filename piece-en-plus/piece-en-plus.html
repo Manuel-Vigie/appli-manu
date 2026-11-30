@@ -40,7 +40,11 @@
   .tuile b{display:block;font-family:Georgia,"Noto Serif",serif;font-size:15px}
   .tuile span span{font-size:12px;color:var(--gris)}
   .scene{background:#EAF1F5;border:1px solid var(--bord);border-radius:12px;margin:0 0 10px;overflow:hidden}
-  .scene #vue{touch-action:pan-y;cursor:grab;user-select:none}
+  .scene #vue{touch-action:pan-y;cursor:grab;user-select:none;position:relative}
+  .etiq3d{position:absolute;left:8px;top:8px;max-width:calc(100% - 16px);background:rgba(21,49,92,.94);color:#fff;border-radius:9px;border-bottom:2px solid var(--dore);padding:6px 10px;font-size:13.5px;font-weight:600;pointer-events:none}
+  .cote3d{position:absolute;transform:translate(-50%,-50%);background:#fff6db;border:1px solid var(--dore);color:#5f4a0c;border-radius:6px;padding:1px 6px;font:700 11.5px/1.4 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+  .charge3d{display:flex;align-items:center;justify-content:center;min-height:240px;color:var(--gris);font-size:13.5px}
+  .aide3d{font-size:12.5px;color:#4a4940;text-align:center;margin:0 8px 9px}.aide3d b{color:var(--marine)}
   .scene svg,.dessin svg{display:block;width:100%;height:auto;max-height:70vh;margin:0 auto}
   .scene canvas{display:block;margin:0 auto;touch-action:pan-y;cursor:grab;user-select:none}
   .bascule{display:flex;margin:8px 8px 4px;border:1.5px solid var(--marine);border-radius:10px;overflow:hidden}
@@ -663,7 +667,7 @@ function brancher3D() {
   function dessiner() {
     z.innerHTML = scene3D();
     document.querySelectorAll("[data-angle]").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.angle === lacet()); });
-    var t = $("#toit3d"); t.setAttribute("aria-pressed", !vue.toit); t.textContent = vue.toit ? "Voir dedans" : "Remettre le toit";
+    var t = $("#toit3d"); if (t) { t.setAttribute("aria-pressed", !vue.toit); t.textContent = vue.toit ? "Voir dedans" : "Remettre le toit"; }
   }
   var d = null;
   z.addEventListener("pointerdown", function (e) { d = { x: e.clientX, y: e.clientY, l: lacet(), h: vue.haut }; z.setPointerCapture(e.pointerId); });
@@ -675,9 +679,58 @@ function brancher3D() {
   });
   ["pointerup", "pointercancel"].forEach(function (n) { z.addEventListener(n, function () { d = null; }); });
   document.querySelectorAll("[data-angle]").forEach(function (b) { b.addEventListener("click", function () { vue.lacet = +b.dataset.angle; vue.haut = 24; dessiner(); }); });
-  $("#toit3d").addEventListener("click", function () { vue.toit = !vue.toit; if (!vue.toit) vue.haut = Math.max(vue.haut, 48); else vue.haut = 24; dessiner(); });
+  if ($("#toit3d")) $("#toit3d").addEventListener("click", function () { vue.toit = !vue.toit; if (!vue.toit) vue.haut = Math.max(vue.haut, 48); else vue.haut = 24; dessiner(); });
   dessiner();
 }
+
+/* ===================== Vue 3D réaliste : piece-3d.js (three.js), chargée à la demande, gardée pour le hors-ligne =====================
+   Si le téléphone ne sait pas l'afficher (pas de WebGL, fichier absent), on garde les dessins ci-dessus. */
+var vue3d = null, etat3d = { charge: false, echec: false, attente: [] };
+var webgl = null;
+function aWebGL() {
+  if (webgl === null) try { var c = document.createElement("canvas"); webgl = !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch (e) { webgl = false; }
+  return webgl;
+}
+function charger3D(fini) {
+  if (window.Piece3D) { fini(true); return; }
+  if (etat3d.echec || !aWebGL()) { fini(false); return; }
+  etat3d.attente.push(fini);
+  if (etat3d.charge) return;
+  etat3d.charge = true;
+  function fin(ok) { etat3d.charge = false; if (!ok) etat3d.echec = true; var a = etat3d.attente; etat3d.attente = []; a.forEach(function (f) { f(ok && !!window.Piece3D); }); }
+  var e = document.createElement("script"); e.src = "piece-3d.js";
+  e.onload = function () { fin(true); }; e.onerror = function () { fin(false); };
+  document.head.appendChild(e);
+}
+function fermer3D() { if (vue3d) { try { vue3d.detruire(); } catch (e) {} vue3d = null; } }
+function donnees3D(plus) {
+  return Object.assign({ A: D.A, B: D.B, H: D.H, Hf: D.Hf, fermer: D.fermer, toit: D.toit, sol: D.sol, murs: D.murs, fini: D.fini, maison: D.maison,
+    ouvertures: ouvertures(), acier: enAcier() }, plus || {});
+}
+/* monte la 3D dans el ; siEchec() redonne le dessin de repli */
+function monter3D(el, d, options, siEchec) {
+  charger3D(function (ok) {
+    if (!el.isConnected) return;
+    if (!ok) { siEchec(); return; }
+    fermer3D();
+    try { vue3d = Piece3D.monter(el, d, options); } catch (e) { vue3d = null; etat3d.echec = true; siEchec(); }
+  });
+}
+var NOMS_PIECES = { basse: "Lisse basse traitée", montant: "Montant", jambage: "Montant d'ouverture", haute: "Lisse haute", linteau: "Linteau", potelet: "Petit montant",
+  poutre: "Poutre du devant", lambourde: "Appui contre la maison", chevron: "Chevron", solive: "Lambourde du plancher", osb: "Panneau OSB", couverture: "Bac acier isolé",
+  gouttiere: "Gouttière", cadre: "Cadre de menuiserie", verre: "Vitrage" };
+var NOMS_ACIER = { basse: "Rail du bas", montant: "Montant acier", jambage: "Montant acier d'ouverture", haute: "Rail du haut", poutre: "Poutre acier du devant", lambourde: "Profilé contre la maison", chevron: "Chevron acier" };
+function piecesStructure(P, neuves) {
+  return P.map(function (q) {
+    var f = familles().filter(function (x) { return x[0] === famille(q); })[0];
+    return { v: q.v, t: q.t, couleur: f ? f[2] : null, nom: (enAcier() && NOMS_ACIER[q.t]) || NOMS_PIECES[q.t] || "", neuve: !!(neuves && neuves(q)) };
+  });
+}
+function cotesStructure(cote) {
+  var x = cote < 0 ? -0.2 : D.A + 0.2;
+  return [{ p: [D.A / 2, D.B + 0.45, 0], t: m(D.A) + " m" }, { p: [x, D.B / 2, 0], t: m(D.B) + " m" }, { p: [x, 0, D.H + 0.12], t: m(D.H) + " m" }, { p: [x, D.B, D.Hf + 0.12], t: m(D.Hf) + " m" }];
+}
+window.addEventListener("resize", function () { if (vue3d && vue3d.taille) vue3d.taille(); });
 
 /* ===================== Structure (bois ou acier, même dessin) : géométrie ===================== */
 /* Mètres. x le long de la façade, y de la maison vers l'avant, z vers le haut. e = étape de montage (1 à 7).
@@ -1042,17 +1095,29 @@ function ecranMontage(z) {
   z.innerHTML = alertes() + barreMatiere() + '<div class="pas">' + E.map(function (x, i) {
       return '<button type="button" data-etape="' + i + '" aria-label="Étape ' + (i + 1) + ' : ' + x.titre + '"' + (i === etape ? ' aria-current="step"' : "") + '><i class="' + (i < etape ? "faite" : i === etape ? "ici" : "") + '"></i></button>';
     }).join("") + '</div>' +
-    '<div class="scene"><div><canvas id="structure" role="img" aria-label="Étape ' + (etape + 1) + ' en 3D"></canvas></div>' + COMMANDES_ANGLE + '<p class="note dedans">En doré : ce qu\'on pose à cette étape. Glissez pour tourner.</p></div>' +
+    '<div class="scene"><div id="vue"></div>' + COMMANDES_ANGLE + '<p class="note dedans" id="aide3d">En doré : ce qu\'on pose à cette étape. Glissez pour tourner.</p></div>' +
     '<div class="carte"><h2>Étape ' + (etape + 1) + ' sur ' + E.length + ' : ' + q.titre.toLowerCase() + '</h2><ol class="gestes">' + q.faire.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ol></div>' +
     (q.attention ? '<div class="conseil">' + q.attention + '</div>' : "") +
     (liste ? '<div class="carte"><h2>À préparer</h2>' + liste + '</div>' : "") +
     '<div class="deux"><button type="button" class="bouton clair" data-etape="' + (etape - 1) + '"' + (etape ? "" : " disabled") + '>Précédent</button>' +
     (etape < E.length - 1 ? '<button type="button" class="bouton" data-etape="' + (etape + 1) + '">Suivant</button>' : '<button type="button" class="bouton" data-aller="accueil">Terminé</button>') + '</div>' +
     '<p class="note">Dessin de principe pour préparer le chantier : il ne remplace pas l\'étude d\'un professionnel.</p>';
-  brancherStructure($("#structure"), P.filter(function (x) { return x.e <= q.e; }).map(function (x) {
-    var neuve = x.e === q.e;
-    return { v: x.v, fond: neuve ? "#F0B92B" : x.t === "verre" ? "#9FCBE0" : enAcier() ? "#C3CFDA" : "#DCCBA8", trait: neuve ? "#5b3f00" : enAcier() ? "#4a5a6a" : "#7a6a4c" };
-  }), q.e === 1);
+  var vueM = $("#vue"), posees = P.filter(function (x) { return x.e <= q.e; });
+  function ancien() {
+    vueM.innerHTML = '<canvas id="structure" role="img" aria-label="Étape ' + (etape + 1) + ' en 3D"></canvas>';
+    brancherStructure($("#structure"), posees.map(function (x) {
+      var neuve = x.e === q.e;
+      return { v: x.v, fond: neuve ? "#F0B92B" : x.t === "verre" ? "#9FCBE0" : enAcier() ? "#C3CFDA" : "#DCCBA8", trait: neuve ? "#5b3f00" : enAcier() ? "#4a5a6a" : "#7a6a4c" };
+    }), q.e === 1);
+  }
+  if (!aWebGL() || etat3d.echec) ancien();
+  else {
+    if (!window.Piece3D) vueM.innerHTML = '<div class="charge3d">Préparation de la 3D…</div>';
+    $("#aide3d").innerHTML = "En doré : ce qu'on pose à cette étape. <b>Un doigt</b> : tourner · <b>deux doigts</b> : zoomer · <b>touchez</b> une pièce pour son nom.";
+    monter3D(vueM, donnees3D({ structure: piecesStructure(posees, function (x) { return x.e === q.e; }), voirOsb: true }),
+      { mode: "structure", angle: lacet() * 1.3, haut: 24, cotes: cotesStructure(lacet()).slice(0, q.e === 1 ? 2 : 4) }, function () { $("#aide3d").textContent = "En doré : ce qu'on pose à cette étape. Glissez pour tourner."; ancien(); });
+    z.querySelectorAll("[data-angle]").forEach(function (b) { b.addEventListener("click", function () { if (vue3d) { vue.lacet = +b.dataset.angle; vue3d.regarder(+b.dataset.angle * 1.1, 22); } }); });
+  }
   z.querySelectorAll("[data-etape]").forEach(function (b) { b.addEventListener("click", function () { etape = +b.dataset.etape; rendre(); window.scrollTo(0, 0); }); });
 }
 
@@ -1529,18 +1594,17 @@ function qte(x) { return dec(x.q) + " " + (x.q <= 1 && /s$/.test(x.unite) ? x.un
 var ECRANS = {};
 var modeVue = "facade";
 ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
-  var oss = enOssature(), structure = oss && modeVue === "structure", P = structure ? ossature() : [];
+  var oss = enOssature(); if (modeVue === "structure" && !oss) modeVue = "facade";
+  var structure = modeVue === "structure", P = structure ? ossature() : [];
   var L = materiel(), hauteurs = D.H === D.Hf ? "hauteur " + m(D.H) + " m" : "toit " + m(D.H) + " → " + m(D.Hf) + " m";
   z.innerHTML = (D.saisi ? "" : '<button type="button" class="exemple" data-aller="cotes"><b>Mesures d\'exemple.</b> Touchez ici pour saisir les vôtres ›</button>') + alertes() +
-    '<div class="scene">' + (oss ? '<div class="bascule" role="group" aria-label="Ce qu\'on voit">' + [["facade", "Façade finie"], ["structure", "Structure"]].map(function (v) {
+    '<div class="scene"><div class="bascule" role="group" aria-label="Ce qu\'on voit">' + [["facade", "Façade finie"], oss ? ["structure", "Structure"] : null, ["dedans", "Dedans"]].filter(Boolean).map(function (v) {
         return '<button type="button" data-mode="' + v[0] + '" aria-pressed="' + (modeVue === v[0]) + '">' + v[1] + '</button>';
-      }).join("") + '</div>' : "") +
-    (structure ? '<div><canvas id="structure" role="img" aria-label="Structure en ' + (enAcier() ? "acier" : "bois") + ' en 3D"></canvas></div>' + COMMANDES_ANGLE + '</div>' +
-      '<div class="carte"><h2>Les pièces de la structure</h2>' + familles().map(function (f) {
+      }).join("") + '</div><div id="vue"></div><div class="commandes" id="commandes3d"></div><p class="aide3d" id="aide3d"></p></div>' +
+    (structure ? '<div class="carte"><h2>Les pièces de la structure</h2>' + familles().map(function (f) {
         var n = P.filter(function (q) { return famille(q) === f[0]; }).length;
         return n ? '<div class="leg"><i style="background:' + f[2] + '"></i>' + f[1] + '<b>' + n + '</b></div>' : "";
-      }).join("") + '<p class="note">Dessin de principe. ' + aCalculer() + '</p></div>'
-    : '<div id="vue"></div><div class="commandes"><button type="button" data-angle="-40">Gauche</button><button type="button" data-angle="0">Face</button><button type="button" data-angle="40">Droite</button><button type="button" id="toit3d">Voir dedans</button></div></div>') +
+      }).join("") + '<p class="note">Dessin de principe. ' + aCalculer() + '</p></div>' : "") +
     '<div class="bandeau"><span>' + m(D.A) + " × " + m(D.B) + " m · <b>" + dec(surface(), 1) + ' m²</b><small>' + hauteurs + '</small><small>prix indicatif, sans la pose</small></span><span class="total">≈ ' + eur(total(L)) + '</span></div>' +
     (oss ? '<div class="carte"><h2>Bois ou acier ?</h2><div class="choix compare" role="group" aria-label="Matière de la structure">' + [["bois", "Bois"], ["acier", "Acier"]].map(function (v) {
         var x = resume(v[0]);
@@ -1553,13 +1617,43 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
     }).join("") + '</div>' +
     '<div class="carte"><h2>Matériel (extrait)</h2>' + L.slice(0, 4).map(function (x) { return '<div class="ligne"><span>' + x.nom + '</span><b>' + qte(x) + '</b></div>'; }).join("") +
     '<button type="button" class="lien" data-aller="materiel">Voir toute la liste ›</button></div>';
-  if (structure) brancherStructure($("#structure"), P.filter(function (q) { return q.e <= 4 || q.t === "solive"; }).map(function (q) {
-    return { v: q.v, fond: couleurFamille(q), trait: traitStructure() };
-  }));
-  else brancher3D();
+  brancherAccueil(P);
   z.querySelectorAll("[data-mode]").forEach(function (b) { b.addEventListener("click", function () { modeVue = b.dataset.mode; rendre(); }); });
   listePhotos().then(function (p) { var e = $("#s-photos"); if (e) e.textContent = p.length ? p.length + (p.length > 1 ? " photos" : " photo") : "ajouter"; }, function () {});
 } };
+
+/* la vue de l'accueil : la 3D réaliste, ou le dessin de repli */
+function brancherAccueil(P) {
+  var z = $("#vue"), mode = modeVue, dedans = mode === "dedans", st = mode === "structure", cmd = $("#commandes3d"), aide = $("#aide3d");
+  var pieces = P.filter(function (q) { return q.e <= 4 || q.t === "solive"; });
+  function ancien() {
+    if (st) {
+      cmd.innerHTML = COMMANDES_ANGLE.replace(/^<div class="commandes">|<\/div>$/g, "");
+      aide.textContent = "Glissez pour tourner.";
+      z.innerHTML = '<canvas id="structure" role="img" aria-label="Structure en ' + (enAcier() ? "acier" : "bois") + ' en 3D"></canvas>';
+      brancherStructure($("#structure"), pieces.map(function (q) { return { v: q.v, fond: couleurFamille(q), trait: traitStructure() }; }));
+    } else {
+      cmd.innerHTML = '<button type="button" data-angle="-40">Gauche</button><button type="button" data-angle="0">Face</button><button type="button" data-angle="40">Droite</button>';
+      aide.textContent = dedans ? "Vue sans le toit. Glissez pour tourner." : "Glissez pour tourner.";
+      vue.toit = !dedans; vue.haut = dedans ? 52 : 24;
+      brancher3D();
+    }
+  }
+  if (!aWebGL() || etat3d.echec) { ancien(); return; }
+  var boutons = dedans ? [["Baie", 0], ["Gauche", -90], ["Droite", 90], ["Côté maison", 180]] : [["Gauche", -40, 20], ["Face", 0, 14], ["Droite", 40, 20], ["Dessus", lacet() < 0 ? -25 : 25, 62]];
+  cmd.innerHTML = boutons.map(function (b, i) { return '<button type="button" data-vue3d="' + i + '">' + b[0] + '</button>'; }).join("");
+  aide.innerHTML = dedans ? "<b>Glissez</b> pour regarder autour de vous." : "<b>Un doigt</b> : tourner · <b>deux doigts</b> : zoomer" + (st ? " · <b>touchez</b> une pièce." : ".");
+  if (!window.Piece3D) { var avant = vue.toit; vue.toit = !dedans; z.innerHTML = st ? '<div class="charge3d">Préparation de la 3D…</div>' : scene3D(); vue.toit = avant; }
+  cmd.querySelectorAll("[data-vue3d]").forEach(function (e) {
+    e.addEventListener("click", function () {
+      var b = boutons[+e.dataset.vue3d]; if (!vue3d) return;
+      cmd.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === e); });
+      if (dedans) vue3d.regarderDedans(b[1]); else vue3d.regarder(b[1], b[2]);
+    });
+  });
+  monter3D(z, donnees3D({ structure: st ? piecesStructure(pieces) : null }),
+    { mode: mode, angle: dedans ? 0 : lacet() * 1.3, haut: st ? 24 : 16, oeil: 0.5, cotes: st ? cotesStructure(lacet()) : [] }, ancien);
+}
 
 function ecart(p) { return Math.max(0, Math.round((p === "g" ? 0 : p === "c" ? (D.maison.l - D.A) / 2 : D.maison.l - D.A) * 100) / 100); }
 function placeActuelle() { return ["d", "g", "c"].filter(function (p) { return Math.abs(D.maison.dec - ecart(p)) < 0.006; })[0] || ""; }
@@ -1819,7 +1913,7 @@ var courant;
 function nomEcran() { var n = location.hash.slice(1); return Object.prototype.hasOwnProperty.call(ECRANS, n) ? n : "accueil"; }
 function rendre() {
   courant = nomEcran();
-  $("#voile").hidden = true; libererAdresses();
+  $("#voile").hidden = true; libererAdresses(); fermer3D();
   $("#titre").textContent = ECRANS[courant].titre;
   $("#retour").hidden = courant === "accueil";
   ECRANS[courant].faire($("#ecran"));
@@ -1878,7 +1972,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V7", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["« Le matériel expliqué » : des dessins en couches et une fiche par article (c'est quoi, à quoi ça sert, quoi demander au magasin).", "Choix bois ou acier avec les deux prix, montage et longueurs en acier. Toit en bac acier isolé de 10 cm : plus de chevrons jusqu'à 3,50 m.", "Structure en bois en 3D, montage pas à pas, dessins mur par mur avec les longueurs à couper. Lambourdes du plancher ajoutées au matériel.", "La vue 3D de l'accueil montre le bout de maison qui dépasse à côté de la pièce."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V8", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Nouvelle 3D réaliste : on tourne la maison au doigt et on zoome, on voit la structure (touchez une pièce pour son nom) et l'intérieur de la pièce. Montage pas à pas en 3D.", "« Le matériel expliqué » : des dessins en couches et une fiche par article (c'est quoi, à quoi ça sert, quoi demander au magasin).", "Choix bois ou acier avec les deux prix, montage et longueurs en acier. Toit en bac acier isolé de 10 cm : plus de chevrons jusqu'à 3,50 m.", "Structure en bois en 3D, montage pas à pas, dessins mur par mur avec les longueurs à couper. Lambourdes du plancher ajoutées au matériel."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V7",
+ "version": "V8",
  "date": "30/11/2026",
  "nouveautes": [
+  "Nouvelle 3D réaliste : on tourne la maison au doigt et on zoome, on voit la structure (touchez une pièce pour son nom) et l'intérieur de la pièce. Montage pas à pas en 3D.",
   "« Le matériel expliqué » : des dessins en couches et une fiche par article (c'est quoi, à quoi ça sert, quoi demander au magasin).",
   "Choix bois ou acier avec les deux prix, montage et longueurs en acier. Toit en bac acier isolé de 10 cm : plus de chevrons jusqu'à 3,50 m.",
-  "Structure en bois en 3D, montage pas à pas, dessins mur par mur avec les longueurs à couper. Lambourdes du plancher ajoutées au matériel.",
-  "La vue 3D de l'accueil montre le bout de maison qui dépasse à côté de la pièce."
+  "Structure en bois en 3D, montage pas à pas, dessins mur par mur avec les longueurs à couper. Lambourdes du plancher ajoutées au matériel."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v7"
+  "cache": "piece-en-plus-app-v8"
  },
  "fichiers": [
   "piece-en-plus.html"

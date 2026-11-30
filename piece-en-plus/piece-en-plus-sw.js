@@ -1,8 +1,8 @@
 // Ma pièce en plus : met en cache l'enveloppe de l'appli. Cotes et photos restent dans le téléphone, jamais ici.
-const CACHE = 'piece-en-plus-app-v7';
+const CACHE = 'piece-en-plus-app-v8';
 const FILES = ['./piece-en-plus.html', './piece-en-plus-manifest.webmanifest',
   './piece-en-plus-icon-192.png', './piece-en-plus-icon-512.png', './piece-en-plus-icon-masque-512.png',
-  './piece-en-plus-apple-touch-icon.png'];
+  './piece-en-plus-apple-touch-icon.png', './piece-3d.js'];
 const DOSSIER = new URL('./', self.location).pathname;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
