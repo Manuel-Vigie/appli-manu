@@ -261,7 +261,8 @@ function conseils() {
 }
 
 /* ===================== Liste du matériel ===================== */
-/* Prix de départ indicatifs (€ TTC), modifiables dans l'écran Matériel. */
+/* Prix de départ en € TTC, relevés en ligne le 30/11/2026 pour les principaux postes (détail et sources : JOURNAL.md),
+   estimés pour les petites fournitures. Modifiables dans l'écran Matériel. */
 function materiel() {
   var L = [], os = ouvertures(), H = D.H, Hf = D.Hf, Hm = Math.max(H, Hf), A = D.A, B = D.B;
   function add(groupe, cle, nom, q, unite, pu) {
@@ -284,18 +285,18 @@ function materiel() {
     add(G, "bois.montant." + lm, "Montants bois 45 × 145 (" + m(lm) + " m)", somme(function (x) {
       var vides = x.o.reduce(function (s, o) { return s + (o.l > 1.2 ? Math.floor(o.l / 0.6 + 1e-9) - 1 : 0); }, 0);
       return Math.max(2, haut(x.L / 0.6) + 1 + 2 * x.o.length - vides);
-    }), "pièces", lm === 2.5 ? 9 : lm === 3 ? 11 : 15);
-    add(G, "bois.assise", "Lisse basse traitée (4 m)", haut(long / 4), "pièces", 22);
+    }), "pièces", lm === 2.5 ? 17 : lm === 3 ? 20 : 26);
+    add(G, "bois.assise", "Lisse basse traitée (4 m)", haut(long / 4), "pièces", 30);
     var traverses = os.reduce(function (s, x) { return s + x.l * (x.type === "fenetre" ? 2 : 1); }, 0);
-    add(G, "bois.lisse", "Lisses hautes et traverses (4 m)", haut((2 * long + traverses) / 4), "pièces", 15);
+    add(G, "bois.lisse", "Lisses hautes et traverses (4 m)", haut((2 * long + traverses) / 4), "pièces", 25);
     add(G, "bois.osb", "Panneaux OSB 12 mm (2,50 × 1,25)", haut(net * 1.1 / 3.125) + enPlus, "panneaux", 22);
     add(G, "bois.pluie", "Pare-pluie", haut(brut * 1.1), "m²", 2);
-    add(G, "bois.isolant", "Isolant 145 mm", haut(net * 1.1), "m²", 9);
-    add(G, "bois.vapeur", "Pare-vapeur", haut(net * 1.15), "m²", 1.5);
+    add(G, "bois.isolant", "Isolant 145 mm", haut(net * 1.1), "m²", 16);
+    add(G, "bois.vapeur", "Pare-vapeur", haut(net * 1.15), "m²", 2);
     add(G, "bois.tasseau", "Tasseaux", haut(somme(function (x) { return (haut(x.L / 0.6) + 1) * x.hm; })), "m", 1);
-    if (D.fini === "enduit") add(G, "bois.enduit", "Support d'enduit et enduit extérieur", haut(net * 1.1), "m²", 45);
+    if (D.fini === "enduit") add(G, "bois.enduit", "Support d'enduit et enduit extérieur", haut(net * 1.1), "m²", 50);
     else add(G, "bois.bardage", "Bardage extérieur", haut(net * 1.1), "m²", 28);
-    add(G, "bois.platre", "Plaques de plâtre (2,50 × 1,20)", haut(net * 1.1 / 3) + enPlus, "plaques", 10);
+    add(G, "bois.platre", "Plaques de plâtre (2,50 × 1,20)", haut(net * 1.1 / 3) + enPlus, "plaques", 8);
     add(G, "bois.divers", "Vis, équerres, bandes, joints", haut(brut), "m² de mur", 6);
   } else if (murs.length && D.murs === "alu") {
     var poteaux = somme(function (x) { return haut(x.L / 1.2) + 1; }) - angles;
@@ -322,7 +323,7 @@ function materiel() {
     add(G, "par.divers", "Colle, ancrages, finitions", haut(brut), "m² de mur", 5);
   }
   /* [prix au m², prix plancher, arrondi] */
-  var taux = { baie: [230, 400, 10], portev: [360, 400, 10], porte: [250, 200, 10], fenetre: [300, 120, 10] };
+  var taux = { baie: [230, 400, 10], portev: [263, 400, 10], porte: [250, 200, 10], fenetre: [300, 120, 10] };
   os.forEach(function (o) {
     var cle = "ouv." + o.type + "." + o.l.toFixed(2) + "x" + o.h.toFixed(2), deja = L.filter(function (x) { return x.cle === cle; })[0];
     if (deja) { deja.q++; deja.total = deja.q * deja.pu; return; }
@@ -331,19 +332,21 @@ function materiel() {
   });
   if (!D.toit) {
     var T = "Toit", p = Math.max(0, pente()), lc = Math.round(Math.hypot(B + 0.2, (B + 0.2) * p) * 100) / 100, lg = Math.round((A + 0.2) * 100) / 100;
-    add(T, "toit.poutre." + lg.toFixed(2), "Poutre sur le devant (" + m(lg) + " m), section à calculer", 1, "pièces", Math.round(lg * 3.5) * 10);
+    add(T, "toit.poutre." + lg.toFixed(2), "Poutre sur le devant (" + m(lg) + " m), section à calculer", 1, "pièces", Math.round(lg * 4) * 10);
     add(T, "toit.lambourde." + lg.toFixed(2), "Lambourde contre la maison (" + m(lg) + " m)", 1, "pièces", Math.round(lg) * 10);
-    add(T, "toit.chevron." + lc.toFixed(2), "Chevrons de " + m(lc) + " m", haut(A / 0.6) + 1, "pièces", Math.round(lc * 6));
-    add(T, "toit.panneau", "Panneaux de toiture isolés", haut1(lg * lc * 1.05), "m²", 45);
-    add(T, "toit.gouttiere", "Gouttière et descente", haut(A + 0.2), "m", 18);
+    add(T, "toit.chevron." + lc.toFixed(2), "Chevrons de " + m(lc) + " m, section à calculer", haut(A / 0.6) + 1, "pièces", Math.round(lc * 6));
+    add(T, "toit.panneau", "Panneaux de toiture isolés", haut1(lg * lc * 1.05), "m²", 60);
+    add(T, "toit.gouttiere", "Gouttière et descente", haut(A + 0.2), "m", 22);
     add(T, "toit.solin", "Étanchéité contre la maison", haut(A + 0.2), "m", 12);
-    add(T, "toit.plafond", "Plafond : plaques de plâtre", haut(A * B * 1.1 / 3), "plaques", 10);
+    add(T, "toit.plafond", "Plafond : plaques de plâtre", haut(A * B * 1.1 / 3), "plaques", 8);
     add(T, "toit.divers", "Fixations de toiture", haut(A * B), "m²", 5);
   }
   if (D.sol) {
     var passages = os.reduce(function (s, x) { return s + (x.type === "fenetre" ? 0 : x.l); }, 0);
-    add("Sol", "sol.revetement", "Revêtement de sol", haut1(A * B * 1.1), "m²", 25);
-    add("Sol", "sol.souscouche", "Sous-couche isolante", haut1(A * B * 1.1), "m²", 3);
+    add("Sol", "sol.plancher", "Plancher : dalles OSB 18 mm", haut1(A * B * 1.1), "m²", 10);
+    add("Sol", "sol.isolant", "Isolant sous le plancher", haut1(A * B * 1.1), "m²", 16);
+    add("Sol", "sol.revetement", "Revêtement de sol stratifié", haut1(A * B * 1.1), "m²", 13);
+    add("Sol", "sol.souscouche", "Sous-couche", haut1(A * B * 1.1), "m²", 1);
     add("Sol", "sol.plinthe", "Plinthes", haut(2 * (A + B) - passages), "m", 4);
   }
   return L;
@@ -480,6 +483,12 @@ function faceSVG(mur) {
     g += '<rect x="' + X(-0.1) + '" y="' + Z(Math.max(Hh, Hf) + EP) + '" width="' + (A + 0.2) * s + '" height="' + (Math.max(Hh, Hf) + EP - Hf) * s + '" fill="' + toitC + '" stroke="#5b3a2c"/>';
     os.forEach(function (o) { g += ouverture(o); });
     g += cotesBas() + coteV(Z(Hf), Z(0), X(g0) - 10, m(Hf) + " m", true);
+    if (M) {
+      var rang = y1 + (os.length ? 18 : 22);
+      if (-hg > 0.01) g += coteH(X(hg), X(0), rang, m(-hg));
+      if (hd - A > 0.01) g += coteH(X(A), X(hd), rang, m(hd - A));
+      g += coteH(X(hg), X(hd), y1 + (os.length ? 74 : 50), "maison " + m(M.l) + " m", true);
+    }
     var xr = X(d0) + 6;
     function repere(z, texte, sous) {
       return '<path d="M' + X(0) + ' ' + Z(z) + 'H' + xr + '" stroke="#5f4a0c" stroke-dasharray="5 3" fill="none"/><text x="' + (xr + 3) + '" y="' + (Z(z) - 1) + '" font-weight="700" fill="#5f4a0c">' + texte + '</text><text x="' + (xr + 3) + '" y="' + (Z(z) + 10) + '" font-size="9" fill="#5f4a0c">' + sous + '</text>';
@@ -507,7 +516,7 @@ function faceSVG(mur) {
     if (!D.toit) g += '<text x="180" y="31" text-anchor="middle" font-size="10" fill="#5f4a0c">pente du toit ' + dec(p * 100, 1) + ' %</text>';
   }
   var titre = MURS[mur] + (mur === "f" ? "" : mur === "d" ? " (maison à droite)" : " (maison à gauche)");
-  var tot = y1 + 62;
+  var tot = y1 + (M ? 90 : 62);
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + tot.toFixed(0) + '" ' + POLICE + ' font-size="11" role="img" aria-label="' + MURS[mur] + ' vue de face"><text x="180" y="15" text-anchor="middle" font-size="13" font-weight="700" fill="#15315C">' + titre + '</text>' + g + '</svg>';
 }
 
@@ -689,6 +698,8 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
   listePhotos().then(function (p) { var e = $("#s-photos"); if (e) e.textContent = p.length ? p.length + (p.length > 1 ? " photos" : " photo") : "ajouter"; }, function () {});
 } };
 
+function ecart(p) { return Math.max(0, Math.round((p === "g" ? 0 : p === "c" ? (D.maison.l - D.A) / 2 : D.maison.l - D.A) * 100) / 100); }
+function placeActuelle() { return ["d", "g", "c"].filter(function (p) { return Math.abs(D.maison.dec - ecart(p)) < 0.006; })[0] || ""; }
 function textePente() { return D.toit || D.Hf > D.H ? "" : "Pente du toit : " + dec(pente() * 100, 1) + " %"; }
 ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
   function choix(nom, valeurs, actuel) {
@@ -717,7 +728,9 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
     }).join("") +
     '<div class="choix grille">' + Object.keys(TYPES).map(function (k) { return '<button type="button" data-ajouter="' + k + '">+ ' + TYPES[k] + '</button>'; }).join("") + '</div></div>' +
     '<div class="carte"><h2>La maison derrière</h2><p class="question">La dessiner sur le plan et la 3D ?</p>' + choix("maison", [[true, "Oui"], [false, "Non"]], M.visible) +
-    (M.visible ? champ("Largeur de la façade", "m.l", M.l, 1, 30) + champ("Hauteur de la façade", "m.h", M.h, 2, 12) + champ("Du coin gauche de la maison à la pièce", "m.dec", M.dec, 0, 20) +
+    (M.visible ? champ("Largeur de la façade", "m.l", M.l, 1, 30) + champ("Hauteur de la façade", "m.h", M.h, 2, 12) +
+      '<p class="question">Place de la pièce, vue de face</p>' + choix("place", [["g", "À gauche"], ["c", "Au centre"], ["d", "À droite"]], placeActuelle()) +
+      champ("Du coin gauche de la maison à la pièce", "m.dec", M.dec, 0, 20) +
       M.ouv.map(function (o, i) {
         return '<div class="ouv"><div class="ouv-tete"><b>' + (o.type === "porte" ? "Porte" : "Fenêtre") + ' de la maison</b><button type="button" class="petit" data-retirer-m="' + i + '">Retirer</button></div>' +
           champ("Depuis le coin gauche de la maison", "mo." + i + ".pos", o.pos, 0, 30) + champ("Largeur", "mo." + i + ".l", o.l, 0.3, 6) + champ("Hauteur", "mo." + i + ".h", o.h, 0.3, 4) +
@@ -739,6 +752,7 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
       if (!ok) return;
       var c = cible(); c[0][c[1]] = Math.round(v * 100) / 100; D.saisi = true; sauver();
       $("#apercu").innerHTML = planSVG(); $("#alertes").innerHTML = alertes(); $("#pente").textContent = textePente();
+      z.querySelectorAll("[data-choix=place]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.val === placeActuelle()); });
     });
     i.addEventListener("change", function () {
       if (i.classList.contains("faux")) dire("Entrez une mesure en mètres, entre " + dec(+i.dataset.min) + " et " + dec(+i.dataset.max) + " (exemple : 3,20).");
@@ -754,6 +768,7 @@ function actionCotes(b) {
     if (p[0] === "fermer") D.fermer[p[1]] = val;
     else if (p[0] === "mur") D.ouvertures.forEach(function (o) { if (o.id === +p[1]) o.mur = val; });
     else if (p[0] === "maison") D.maison.visible = val;
+    else if (p[0] === "place") D.maison.dec = ecart(val);
     else D[p[0]] = val;
   } else if (b.dataset.retirer) {
     if (!confirm("Retirer cette ouverture ?")) return;
@@ -794,7 +809,8 @@ ECRANS.materiel = { titre: "Le matériel", faire: function (z) {
   var L = materiel(), groupes = [];
   L.forEach(function (x) { if (groupes.indexOf(x.groupe) < 0) groupes.push(x.groupe); });
   z.innerHTML = alertes() + '<div class="bandeau"><span>' + MATIERES[D.murs] + '<small>prix indicatif, sans la pose</small></span><span class="total" id="total">≈ ' + eur(total(L)) + '</span></div>' +
-    '<p class="note">Les quantités comprennent une petite marge pour les chutes. Les prix de départ sont des ordres de grandeur : remplacez-les par ceux de votre magasin.</p>' +
+    '<p class="note">Prix relevés en ligne le 30/11/2026 pour les gros postes, estimés pour les petites fournitures : remplacez-les par ceux de votre magasin. Les quantités comprennent une petite marge pour les chutes.</p>' +
+    '<p class="conseil">' + NON_COMPRIS + '</p>' +
     groupes.map(function (g) {
       return '<div class="carte"><h2>' + g + '</h2>' + L.map(function (x, i) {
         return x.groupe !== g ? "" : '<div class="article"><div class="haut"><span>' + x.nom + '</span><b>' + qte(x) + '</b></div>' +
@@ -883,6 +899,7 @@ ECRANS.mairie = { titre: "Mairie et démarches", faire: function (z) {
 } };
 
 /* ===================== Partage, image, impression ===================== */
+var NON_COMPRIS = "Non compris : pose, étude et renfort de la terrasse, électricité, chauffage, peinture, outillage, livraison.";
 function texteListe() {
   var L = materiel();
   return "Terrasse à fermer : " + m(D.A) + " × " + m(D.B) + " m, hauteur " + m(D.H) + " m contre la maison, " + m(D.Hf) + " m devant (" + MATIERES[D.murs] + ")\n\n" +
@@ -905,7 +922,7 @@ function preparerImpression() {
     '<div class="liste"><h1>Liste du matériel</h1><table><tr><th>Article</th><th>Quantité</th><th>Prix l\'unité</th><th>Total</th></tr>' +
     L.map(function (x) { return '<tr><td>' + x.nom + '</td><td>' + qte(x) + '</td><td>' + dec(x.pu) + ' €</td><td>' + eur(x.total) + '</td></tr>'; }).join("") +
     '<tr><th>Total indicatif, sans la pose</th><th></th><th></th><th>' + eur(total(L)) + '</th></tr></table>' +
-    '<p>Prix et quantités indicatifs, à confirmer en magasin. Ce document ne remplace pas l\'étude d\'un professionnel.</p></div>';
+    '<p>Prix relevés en ligne le 30/11/2026 ou estimés, et quantités : à confirmer en magasin. ' + NON_COMPRIS + ' Ce document ne remplace pas l\'étude d\'un professionnel.</p></div>';
 }
 function imprimer() { preparerImpression(); window.print(); }
 window.addEventListener("beforeprint", preparerImpression);
@@ -990,7 +1007,7 @@ window.__piece = { materiel: materiel, total: total, donnees: function () { retu
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V2", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Toit en pente (hauteur contre la maison et hauteur devant), porte vitrée, maison dessinée sur le plan et la 3D, finition enduit, projet chargeable par un lien.", "Première version : saisissez les cotes de la terrasse, l'appli dessine le plan coté et la vue 3D.", "Liste du matériel et prix indicatif (prix modifiables) en ossature bois, alu et vitres ou parpaing.", "Photos gardées sur le téléphone, repères pour la mairie, impression ou PDF."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V3", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Prix relevés en ligne, plancher isolé ajouté, pièce à placer à gauche, au centre ou à droite, largeur de la maison cotée sur la façade.", "Toit en pente (hauteur contre la maison et hauteur devant), porte vitrée, maison dessinée sur le plan et la 3D, finition enduit, projet chargeable par un lien.", "Première version : saisissez les cotes de la terrasse, l'appli dessine le plan coté et la vue 3D.", "Liste du matériel et prix indicatif (prix modifiables) en ossature bois, alu et vitres ou parpaing."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

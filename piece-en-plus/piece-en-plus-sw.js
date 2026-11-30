@@ -1,5 +1,5 @@
 // Ma pièce en plus : met en cache l'enveloppe de l'appli. Cotes et photos restent dans le téléphone, jamais ici.
-const CACHE = 'piece-en-plus-app-v2';
+const CACHE = 'piece-en-plus-app-v3';
 const FILES = ['./piece-en-plus.html', './piece-en-plus-manifest.webmanifest',
   './piece-en-plus-icon-192.png', './piece-en-plus-icon-512.png', './piece-en-plus-icon-masque-512.png',
   './piece-en-plus-apple-touch-icon.png'];

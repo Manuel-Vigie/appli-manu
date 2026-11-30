@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **préparer la fermeture d'une terrasse** afin d'en faire une pièce : on saisit les cotes, l'appli dessine le **plan coté** et la **vue 3D**, calcule la **liste du matériel** et un **prix indicatif** (sans la pose). Maquette choisie par Manuel : **C, « le dossier du projet »** (tout visible sur l'accueil). Pensée pour le téléphone.
-Version actuelle : **V2 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V3 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
@@ -12,7 +12,7 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 |---|---|
 | `piece-en-plus.html` | L'appli entière (écrans, calculs, plan, 3D) |
 | `piece-en-plus-manifest.webmanifest` | Nom, icônes, adresse de démarrage |
-| `piece-en-plus-sw.js` | Mode hors connexion. Contient `CACHE = 'piece-en-plus-app-v2'` |
+| `piece-en-plus-sw.js` | Mode hors connexion. Contient `CACHE = 'piece-en-plus-app-v3'` |
 | `version.json` | Version et date lues par la pastille ↻ (voir CLAUDE.md) |
 | `piece-en-plus-icon-*.png`, `-apple-touch-icon.png` | Icônes |
 
@@ -22,7 +22,7 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 
 ## Ce que l'appli fait
 - **Accueil** : vue 3D (glisser pour tourner ; Gauche / Face / Droite / Voir dedans), prix, tuiles Photos, Cotes, Plan 2D, Mairie, extrait du matériel. Au premier lancement : mesures d'exemple génériques (4 × 3 m, toit 2,60 → 2,35 m), signalées par un bandeau.
-- **Cotes** : longueur, largeur, **hauteur contre la maison et hauteur devant** (toit en pente, pourcentage affiché) ; toit déjà là ou à faire ; sol ; murs en ossature bois (finition enduit ou bardage), alu et vitres ou parpaing ; chaque côté « à fermer » ou « mur déjà là » ; ouvertures (baie, porte vitrée, porte, fenêtre) avec taille et position ; **la maison derrière** (façade, portes et fenêtres) dessinée ou non. Signalements : ouvertures qui dépassent ou se chevauchent, devant plus haut que la maison, toit contre une fenêtre de la maison ; conseils : moins de 20 cm au-dessus d'une ouverture de façade, pente sous 5 %.
+- **Cotes** : longueur, largeur, **hauteur contre la maison et hauteur devant** (toit en pente, pourcentage affiché) ; toit déjà là ou à faire ; sol ; murs en ossature bois (finition enduit ou bardage), alu et vitres ou parpaing ; chaque côté « à fermer » ou « mur déjà là » ; ouvertures (baie, porte vitrée, porte, fenêtre) avec taille et position ; **la maison derrière** (façade, portes et fenêtres) dessinée ou non, pièce placée **à gauche, au centre ou à droite** vue de face (largeur de la maison cotée sur le plan et la façade). Signalements : ouvertures qui dépassent ou se chevauchent, devant plus haut que la maison, toit contre une fenêtre de la maison ; conseils : moins de 20 cm au-dessus d'une ouverture de façade, pente sous 5 %.
 - **Plan 2D** : vue de dessus + chaque mur à fermer vu de dehors, avec les cotes. Impression / PDF (plans page 1, matériel page 2) et enregistrement du plan en image.
 - **Matériel** : quantités et prix à l'unité **modifiables**, total, partage de la liste.
 - **Photos** : appareil photo ou galerie, réduites à 1600 px. Simple aide-mémoire : **l'appli ne mesure rien sur les photos**.
@@ -34,13 +34,33 @@ https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
 ## Où sont les données
 **Uniquement dans le téléphone** : `localStorage` (clé `piece-en-plus-v1` : cotes, ouvertures, prix modifiés, cases cochées) et IndexedDB `piece-en-plus` (photos). Rien n'est envoyé en ligne ni stocké dans ce dépôt public. Vider les données de Chrome efface tout. Pas encore de sauvegarde, et un seul projet à la fois.
 
+## Prix relevés (en ligne, le 30/11/2026, TTC, à rafraîchir si on les redemande)
+| Poste | Relevé | Prix dans l'appli | Source |
+|---|---|---|---|
+| Porte-fenêtre alu anthracite 215 × 90 | 509 € | 263 €/m² (510 €) | [Leroy Merlin](https://www.leroymerlin.fr/produits/porte-fenetre-alu-essentiel-h-215xl-90-cm-1-vt-tirant-gauche-gris-anthracite-83512112.html) |
+| Baie alu 3 vantaux 4,00 × 2,15 | pas de prix affiché pour cette taille ; env. 2 000 à 3 500 € (estimation) | 290 €/m² (2 500 €) | [Leroy Merlin](https://www.leroymerlin.fr/produits/menuiserie/baie-vitree/baie-vitree-coulissante/baie-vitree-aluminium/baie-vitree-240-x-215-p.html), [Brico-Fenêtre](https://www.brico-fenetre.com/fr_FR/p/baie-coulissante-alu-gamme-titans-3-vantaux-3-rails) |
+| Montant 45 × 145, 3 m / 4 m | 18,90 à 20,90 € / 25 € | 20 € / 26 € | [Bricoman](https://www.bricoman.fr/gros-oeuvre/charpentes-ossatures-bois-et-accessoires/ossatures-bois/bois-ossature-classe-2/montant-ossature-bois-45x145-p.html), [Tecnomat](https://www.tecnomat.fr/produits/bois-ossature-sec-long-3-m-45x145-mm-classe-2-sapin-traite-834806.html) |
+| Lisse traitée classe 4 | 22,90 € les 3 m | 30 € les 4 m (déduit) | [Tecnomat](https://www.tecnomat.fr/produits/bois-ossature-sec-long-3-m-45x145-mm-classe-4-pin-traite-889910.html) |
+| Isolant fibre de bois 145 mm | 15,93 €/m² | 16 € | [Brico Dépôt](https://www.bricodepot.fr/p/3434550684491/lot-de-4-panneaux-d-isolant-en-fibres-de-bois-r-3-80-1220-x-575-mm-ep-145-mm) |
+| Pare-pluie / pare-vapeur | 1,59 / 2 €/m² | 2 / 2 € | [Brico Dépôt](https://www.bricodepot.fr/p/3434551864007/ecran-sous-toiture-et-pare-pluie-sop-ecran-et-hpv-r2-50-x-1-5-m), [Castorama](https://www.castorama.fr/pare-vapeur-soprema-20-x-1-5-m-vendu-au-rouleau-/3434550720335_CAFR.prd) |
+| Enduit sur ossature bois (matériaux) | 30 à 75 €/m² | 50 € | [Cobemat](http://www.cobemat.fr/enduire-sur-du-bois) |
+| Plaque BA13 2,50 × 1,20 | 7,95 € | 8 € | [Brico Dépôt](https://www.bricodepot.fr/p/3334160411374/plaque-de-platre-ba13-250-cm-x-120-cm-epaisseur-1-25-cm-bords-amincis) |
+| Poutre lamellé-collé 120 × 320, 6 m | 226,85 € (section à calculer) | env. 40 €/m de long | [Prix de gros](https://www.prix-de-gros.com/fr/p/poutre-120-x-320-mm-x-6-m-lamelle-colle/r/plc120320600) |
+| Panneau de toit isolé imitation tuile 60-80 mm | 60 à 85 €/m² | 60 € | [Savegaia](https://savegaia.fr/panneau-sandwich-toiture-imitation-tuile/), [Isotuiles](https://isotuiles.fr/blogs/conseils-pratiques/prix-toiture-panneaux-sandwich-m2) |
+| Gouttière anthracite (profil 4 m, descente, raccords) | 19,90 € le profil | 22 €/m (ensemble estimé) | [Brico Dépôt](https://www.bricodepot.fr/p/8011031257884/profil-de-gouttiere-demi-ronde-pvc-gris-anthracite-developpe-25-4-metres) |
+| Dalle OSB de plancher 18 mm | 10,17 €/m² | 10 € | [Castorama](https://www.castorama.fr/dalle-osb3-plancher-250x-62-5cm-ep-18mm-vendu-au-panneau-/5450454466627_CAFR.prd) |
+| Stratifié AC4 / sous-couche | 12,90 / 1 €/m² | 13 / 1 € | [Brico Dépôt](https://www.bricodepot.fr/p/5063022038418/sous-couche-2-mm-20-m-l-2000cm-x-l-100cm) |
+
+Non relevés (estimés) : OSB 12 mm, tasseaux, visserie, lambourde, chevrons, étanchéité, fixations, plinthes, bardage, alu, parpaing, porte pleine, fenêtres. Repère « clé en main » : extension ossature bois 1 200 à 2 500 €/m² ([source](https://simulateur-prix-construction-maison.fr/extension-maison/)).
+
 ## Côté technique (pour Claude)
 - Aucune bibliothèque : plan et 3D sont des SVG dessinés dans le code (3D : projection maison, faces peintes de l'arrière vers l'avant, valable pour une pièce rectangulaire vue de devant, lacet limité à ±75°).
 - Calculs dans `materiel()`. Règles de départ : montants tous les 60 cm + 2 par ouverture (aucun au milieu des ouvertures de plus de 1,20 m), longueur selon la plus grande hauteur, un panneau et une plaque de plus au-delà de 2,50 m, côtés en trapèze, marge de 10 % sur les surfaces, poteaux alu tous les 1,20 m, 10 parpaings par m² + 5 %.
-- **Les prix de départ sont des ordres de grandeur écrits dans le code, non relevés en magasin.** Les quantités sont une estimation, pas une étude (structure, poutre, fondations, étanchéité et isolation réglementaire non calculées).
+- Prix de départ : voir « Prix relevés » ci-dessous ; les petites fournitures restent estimées. Sol refait = plancher OSB + isolant + stratifié + sous-couche + plinthes. Les quantités sont une estimation, pas une étude (structure, poutre, fondations, étanchéité et isolation réglementaire non calculées).
 - Les mesures enregistrées avec la V1 sont reprises (même clé) : hauteur devant = ancienne hauteur, bardage, maison non dessinée.
 - `window.__piece` (materiel, total, donnees, problemes, conseils) sert aux essais automatiques.
 
 ## Historique
+- 30/11/2026 · V3 : prix relevés en ligne, plancher isolé, place de la pièce (gauche, centre, droite), largeur de la maison cotée sur la façade, liste des postes non compris.
 - 30/11/2026 · V2 : toit en pente (deux hauteurs), porte vitrée, grande baie, finition enduit, maison dessinée sur le plan, les vues et la 3D, conseils, projet chargeable par un lien.
 - 30/11/2026 · V1 : première version (maquette C).
