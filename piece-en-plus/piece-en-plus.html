@@ -229,6 +229,7 @@ var DEPART = {
     { type: "fenetre", pos: 0.9, l: 0.9, h: 1.1, allege: 3.4 },
     { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
   ] },
+  decor: "plat", rocher: "d", toitMaison: "tuiles",
   prix: {}, coches: {}, achetes: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
@@ -274,6 +275,7 @@ function nettoyer(r) {
     fermer: { g: f.g !== false, f: f.f !== false, d: f.d !== false },
     toit: r.toit === true, sol: r.sol !== false,
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: parmi(r.fini, ["enduit", "bardage"], "enduit"),
+    decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"),
     ouvertures: liste(r.ouvertures).map(function (o, i) {
       return { id: i + 1, type: parmi(o.type, Object.keys(TYPES), "fenetre"), mur: parmi(o.mur, ["g", "f", "d"], "f"),
         l: nb(o.l, 0.3, 20, 1), h: nb(o.h, 0.3, 4, 1), pos: nb(o.pos, 0, 20, 0), allege: nb(o.allege, 0, 3, 0) };
@@ -769,6 +771,7 @@ function charger3D(fini) {
 function fermer3D() { if (vue3d) { try { vue3d.detruire(); } catch (e) {} vue3d = null; } }
 function donnees3D(plus) {
   return Object.assign({ A: D.A, B: D.B, H: D.H, Hf: D.Hf, fermer: D.fermer, toit: D.toit, sol: D.sol, murs: D.murs, fini: D.fini, maison: D.maison,
+    decor: D.decor, rocher: D.rocher, toitMaison: D.toitMaison,
     ouvertures: ouvertures(), acier: enAcier() }, plus || {});
 }
 /* monte la 3D dans el ; siEchec() redonne le dessin de repli */
@@ -2180,11 +2183,15 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
     (M.visible ? champ("Largeur de la façade", "m.l", M.l, 1, 30) + champ("Hauteur de la façade", "m.h", M.h, 2, 12) +
       '<p class="question">Place de la pièce, vue de face</p>' + choix("place", [["g", "À gauche"], ["c", "Au centre"], ["d", "À droite"]], placeActuelle()) +
       champ("Du coin gauche de la maison à la pièce", "m.dec", M.dec, 0, 20) +
+      '<p class="question">Toit de la maison (pour la 3D)</p>' + choix("toitMaison", [["tuiles", "Tuiles"], ["tole", "Tôle ondulée"]], D.toitMaison) +
       M.ouv.map(function (o, i) {
         return '<div class="ouv"><div class="ouv-tete"><b>' + (o.type === "porte" ? "Porte" : "Fenêtre") + ' de la maison</b><button type="button" class="petit" data-retirer-m="' + i + '">Retirer</button></div>' +
           champ("Depuis le coin gauche de la maison", "mo." + i + ".pos", o.pos, 0, 30) + champ("Largeur", "mo." + i + ".l", o.l, 0.3, 6) + champ("Hauteur", "mo." + i + ".h", o.h, 0.3, 4) +
           champ("Bas, depuis le sol", "mo." + i + ".allege", o.allege, 0, 10) + '</div>';
       }).join("") + '<div class="choix grille"><button type="button" data-ajouter-m="fenetre">+ Fenêtre maison</button><button type="button" data-ajouter-m="porte">+ Porte maison</button></div>' : "") + '</div>' +
+    '<div class="carte"><h2>Autour de la maison</h2><p class="question">Le terrain (pour la 3D)</p>' + choix("decor", [["plat", "Plat, avec pelouse"], ["montagne", "En montagne"]], D.decor) +
+      (D.decor === "montagne" ? '<p class="question">Le rocher, vu de face</p>' + choix("rocher", [["g", "À gauche"], ["d", "À droite"]], D.rocher) +
+        '<p class="note">En montagne, la pièce prend toute la terrasse. De l\'autre côté du rocher : un palier, l\'escalier qui descend au jardin et des arbres. Sous la pièce, devant : un mur de pierres.</p>' : "") + '</div>' +
     '<button type="button" class="bouton" data-aller="accueil">Terminé</button><p class="note">Tout est enregistré au fur et à mesure, sur ce téléphone.</p>';
   z.querySelectorAll("input[data-cle]").forEach(function (i) {
     function cible() {
@@ -2436,7 +2443,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V9", "date": "30/11/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Fiche d'achat pour chaque article (taille, épaisseur, qualité, poids, vis à prendre avec leur diamètre) et liste de courses par rayon, à cocher, à montrer au vendeur. Accueil en 5 étapes.", "Nouvelle 3D réaliste : on tourne la maison au doigt et on zoome, on voit la structure (touchez une pièce pour son nom) et l'intérieur de la pièce. Montage pas à pas en 3D.", "« Le matériel expliqué » : des dessins en couches et une fiche par article (c'est quoi, à quoi ça sert, quoi demander au magasin).", "Choix bois ou acier avec les deux prix, montage et longueurs en acier. Toit en bac acier isolé de 10 cm : plus de chevrons jusqu'à 3,50 m."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V10", "date": "01/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D en montagne : rocher d'un côté (la maison encastrée), jardin, escalier et arbres de l'autre ; la pièce prend toute la terrasse. Toit de la maison en tuiles ou en tôle. Réglages dans « Les cotes ».", "Fiche d'achat pour chaque article (taille, épaisseur, qualité, poids, vis à prendre avec leur diamètre) et liste de courses par rayon, à cocher, à montrer au vendeur. Accueil en 5 étapes.", "Nouvelle 3D réaliste : on tourne la maison au doigt et on zoome, on voit la structure (touchez une pièce pour son nom) et l'intérieur de la pièce. Montage pas à pas en 3D.", "« Le matériel expliqué » : des dessins en couches et une fiche par article (c'est quoi, à quoi ça sert, quoi demander au magasin)."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

@@ -100,6 +100,41 @@ var DESSINS_TEX = {
     x.fillStyle = c ? "#22406B" : "#808080"; x.fillRect(0, 0, w, h);
     for (var y = 0; y < h; y += 12) { x.fillStyle = c ? "#16304F" : "#404040"; x.fillRect(0, y, w, 3); x.fillStyle = c ? "#3A5C8A" : "#b0b0b0"; x.fillRect(0, y + 3, w, 2); }
   }); },
+  grain: function (c) { return toile(256, 256, function (x, w, h) {
+    x.fillStyle = c ? "#D9D6CF" : "#808080"; x.fillRect(0, 0, w, h);
+    grain(x, w, h, 12000, c ? ["#C4C0B6", "#E8E5DE", "#B5B0A5", "#CFCBC2", "#F0EEE8", "#A8A398"] : ["#5a5a5a", "#a8a8a8", "#707070", "#999"], 1.8, 13);
+    if (c) { x.globalAlpha = 0.25; var r = hasard(17); for (var i = 0; i < 40; i++) { x.strokeStyle = r() > 0.5 ? "#8F8A80" : "#ffffff"; x.lineWidth = 0.6 + r(); x.beginPath(); var px = r() * w, py = r() * h; x.moveTo(px, py); x.lineTo(px + (r() - 0.5) * 60, py + r() * 50); x.stroke(); } x.globalAlpha = 1; }
+  }); },
+  lames: function (c) { return toile(256, 256, function (x, w, h) {
+    var r = hasard(23), lb = 256 * 0.145;
+    for (var i = 0; i * lb < w; i++) {
+      x.fillStyle = c ? ["#7A5236", "#845A3B", "#6F4A31", "#8A6142", "#76503A"][Math.floor(r() * 5)] : "#a0a0a0"; x.fillRect(i * lb, 0, lb, h);
+      if (c) { x.strokeStyle = "rgba(50,30,15,.25)"; for (var l = 0; l < 4; l++) { x.beginPath(); var px = i * lb + 4 + r() * (lb - 8); x.moveTo(px, 0); for (var y = 0; y <= h; y += 32) x.lineTo(px + Math.sin(y / 40 + l) * 1.5, y); x.stroke(); } }
+      x.fillStyle = c ? "#2E1E12" : "#303030"; x.fillRect(i * lb, 0, 2, h);
+      var cut = r() * h; x.fillRect(i * lb, cut, lb, 1.5);
+    }
+  }); },
+  pierres: function (c) { return toile(256, 256, function (x, w, h) {
+    x.fillStyle = c ? "#A99D88" : "#404040"; x.fillRect(0, 0, w, h);
+    var r = hasard(31), y = 0;
+    while (y < h) {
+      var hh = 26 + r() * 22, px = -r() * 30;
+      while (px < w) {
+        var ww = 34 + r() * 46;
+        x.fillStyle = c ? ["#CBBFA6", "#BFB196", "#D6CCB7", "#B3A68C", "#C9B79A", "#A9A08E"][Math.floor(r() * 6)] : ["#b0b0b0", "#c8c8c8", "#d8d8d8"][Math.floor(r() * 3)];
+        x.beginPath(); if (x.roundRect) x.roundRect(px + 2, y + 2, ww - 4, hh - 4, 7); else x.rect(px + 2, y + 2, ww - 4, hh - 4); x.fill();
+        px += ww;
+      }
+      y += hh;
+    }
+    if (c) grain(x, w, h, 3000, ["rgba(90,80,65,.35)", "rgba(255,255,255,.25)"], 1.5, 3);
+  }); },
+  ondule: function (c) { return toile(64, 8, function (x, w, h) {
+    var g = x.createLinearGradient(0, 0, w, 0);
+    if (c) { g.addColorStop(0, "#5E2C1C"); g.addColorStop(0.3, "#8A4530"); g.addColorStop(0.5, "#A35B42"); g.addColorStop(0.7, "#8A4530"); g.addColorStop(1, "#5E2C1C"); }
+    else { g.addColorStop(0, "#303030"); g.addColorStop(0.5, "#e0e0e0"); g.addColorStop(1, "#303030"); }
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }); },
   ciel: function () { return toile(4, 256, function (x, w, h) {
     var g = x.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#5D93D0"); g.addColorStop(0.45, "#A9C9EA"); g.addColorStop(0.5, "#E8EEF0"); g.addColorStop(0.52, "#A7A68E"); g.addColorStop(1, "#6F6E58");
@@ -136,9 +171,16 @@ function matieres(acier) {
     tronc: new MeshStandardMaterial({ color: 0x6B5844, roughness: 1 }),
     feuilles: new MeshStandardMaterial({ color: 0x7A8A58, roughness: 0.95 }),
     haie: new MeshStandardMaterial({ color: 0x4E6B35, roughness: 1, flatShading: true }),
+    feuillesV: new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
     pierre: new MeshStandardMaterial({ color: 0xE6DDCB, roughness: 0.9 }),
     existant: relief("enduit", [1, 1], 0xC9C3B6, { roughness: 0.95 }),
     porte: relief("bois", [1, 1], 0x8A6A4A, { roughness: 0.7, bumpScale: 0.6 }),
+    terrain: new MeshStandardMaterial({ vertexColors: true, map: texture("grain", [0.5, 0.5], true), bumpMap: texture("grain", [0.5, 0.5], false), bumpScale: 2, roughness: 0.97 }),
+    roche: new MeshStandardMaterial({ vertexColors: true, map: texture("grain", [0.7, 0.7], true), bumpMap: texture("grain", [0.7, 0.7], false), bumpScale: 4, roughness: 0.92 }),
+    lames: relief("lames", [1, 1], 0xffffff, { roughness: 0.8, bumpScale: 1 }),
+    pierres: relief("pierres", [0.8, 0.8], 0xffffff, { roughness: 0.95, bumpScale: 2.5 }),
+    fer: new MeshStandardMaterial({ color: 0x23272C, roughness: 0.45, metalness: 0.6 }),
+    tole: new MeshStandardMaterial({ map: texture("ondule", [6, 1], true), bumpMap: texture("ondule", [6, 1], false), bumpScale: 4, roughness: 0.5, metalness: 0.3 }),
     toitExistant: new MeshStandardMaterial({ color: 0x6D7685, roughness: 0.6, metalness: 0.3 })
   };
 }
@@ -159,22 +201,151 @@ function boite(lx, ly, lz, mat, x, y, z, ombre) {
   m.position.set(x, y, z); m.castShadow = ombre !== false; m.receiveShadow = true; return m;
 }
 
+/* ---------- relief : petit bruit doux, toujours le même ---------- */
+function bruit2(x, z) {
+  function h(i, j) { var s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
+  var i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  var a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), e = h(i + 1, j + 1);
+  return (a + (b - a) * ux + (c - a) * uz + (a - b - c + e) * ux * uz) * 2 - 1;
+}
+function fbm(x, z) { return bruit2(x, z) * 0.55 + bruit2(x * 2.1 + 5.3, z * 2.1) * 0.3 + bruit2(x * 4.3, z * 4.3 + 9.1) * 0.15; }
+function adoucir(a, b, t) { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); }
+
 /* ---------- construction de la scène ---------- */
 function construire(d, mat) {
   var A = d.A, B = d.B, H = d.H, Hf = d.Hf, M = d.maison && d.maison.visible ? d.maison : null, EPT = 0.1, EPM = 0.2;
   var tout = new Group(), murs = new Group(), toit = new Group(), dedans = new Group(), structure = new Group(), maison = new Group(), decor = new Group();
   tout.add(murs, toit, dedans, structure, maison, decor);
+  var troncsG = [], feuillesG = [];
   function hauteur(k, u) { return k === "f" ? Hf : H + (Hf - H) * u / B; }
   var pente = Math.max(0, (H - Hf) / B);
 
-  /* sol : pelouse, terrasse */
+  /* sol : pelouse plate, ou flanc de montagne (jardin d'un côté, rocher de l'autre) */
   var hg = M ? -M.dec : 0, hd = M ? M.l - M.dec : A;
-  var gazon = new Mesh(uvMetres(new PlaneGeometry(60, 60).rotateX(-Math.PI / 2), 1), mat.herbe);
-  gazon.material.map.repeat.set(1 / 3, 1 / 3); gazon.material.bumpMap.repeat.set(1 / 3, 1 / 3);
-  gazon.position.set(A / 2, -0.12, 6); gazon.receiveShadow = true; decor.add(gazon);
   var tg = Math.min(-0.6, hg - 0.2), td = Math.max(A + 0.6, hd + 0.2), tp = B + 1.4;
-  var dal = boite(td - tg, 0.12, tp, mat.dalle, (tg + td) / 2, -0.06, tp / 2, false); decor.add(dal);
-  [[tg - 0.03, td + 0.03, tp + 0.03]].forEach(function (b) { decor.add(boite(b[1] - b[0], 0.14, 0.06, mat.pierre, (b[0] + b[1]) / 2, -0.05, b[2], false)); });
+  var montagne = d.decor === "montagne", cr = d.rocher === "g" ? "g" : "d", PROF = M ? 8 : 0.3;
+  if (montagne) { tg = 0; td = A; tp = B; }
+  var hauteurSol = function () { return -0.12; };
+  if (!montagne) {
+    var gazon = new Mesh(uvMetres(new PlaneGeometry(60, 60).rotateX(-Math.PI / 2), 1), mat.herbe);
+    gazon.material.map.repeat.set(1 / 3, 1 / 3); gazon.material.bumpMap.repeat.set(1 / 3, 1 / 3);
+    gazon.position.set(A / 2, -0.12, 6); gazon.receiveShadow = true; decor.add(gazon);
+    var dal = boite(td - tg, 0.12, tp, mat.dalle, (tg + td) / 2, -0.06, tp / 2, false); decor.add(dal);
+    [[tg - 0.03, td + 0.03, tp + 0.03]].forEach(function (b) { decor.add(boite(b[1] - b[0], 0.14, 0.06, mat.pierre, (b[0] + b[1]) / 2, -0.05, b[2], false)); });
+  } else hauteurSol = montagneSol();
+
+  function montagneSol() {
+    /* s : distance au-delà du mur de la maison, côté rocher (négatif côté jardin) */
+    function cote(x) { return cr === "d" ? x - Math.max(hd, A) : Math.min(hg, 0) - x; }
+    /* côté jardin : le palier en pierre à côté de la pièce, et l'escalier qui descend au jardin du bas */
+    var sg = cr === "d" ? -1 : 1, eG = cr === "d" ? 0 : A, LP = 1.6, BAS = -1.2, NM = 7, GM = 0.28, MM = (0 - BAS) / NM;
+    function dansX(x, a, b) { var u = (x - eG) * sg; return u > a && u < b; }
+    function jardin(x, z, n) {
+      var h = -0.12 + n * 0.05;
+      if (z < -PROF) h += (-PROF - z) * 0.55 + n * 0.35;
+      if (z > tp + 0.25) h = (z < tp + 5 ? BAS + n * 0.12 : BAS - (z - tp - 5) * 0.45 + n * 0.3);
+      return h;
+    }
+    function rocher(s, z, n) {
+      var h = z >= 0 ? -0.15 - z * 0.3 + s * 0.42 + n * 0.45 : -0.15 + (-z) * 0.95 + s * 0.5 + n * 0.9;
+      if (h > 0.4) { var q = h / 1.05, f = q - Math.floor(q); h = (Math.floor(q) + 0.25 * f + 0.75 * adoucir(0.45, 0.95, f)) * 1.05; }
+      return Math.min(h, 14 + n);
+    }
+    function sol(x, z) {
+      var n = fbm(x * 0.33, z * 0.33), s = cote(x), w = adoucir(-0.3, 1.3, s), h = jardin(x, z, n) * (1 - w) + rocher(s, z, n) * w;
+      if (x > tg - 0.1 && x < td + 0.1 && z > -0.1 && z < tp + 0.1) h = Math.min(h, -0.2);
+      if (dansX(x, -0.1, LP + 0.1) && z > -0.1 && z < tp + 0.1) h = Math.min(h, -0.2);
+      if (dansX(x, 0.05, LP - 0.05) && z >= tp && z < tp + NM * GM + 0.3) h = Math.min(h, BAS - 0.05);
+      return h;
+    }
+    /* le terrain : une grille de 35 cm, couleur d'herbe ou de roche */
+    var x0 = (cr === "d" ? hg - 22 : hg - 18), x1 = (cr === "d" ? hd + 18 : hd + 22), z0 = -PROF - 28, z1 = tp + 20;
+    var nx = Math.round((x1 - x0) / 0.4), nz = Math.round((z1 - z0) / 0.4);
+    var g = new PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    var P = g.attributes.position, col = [], c = new Color(), herbe = new Color(0x6E8A3E), herbe2 = new Color(0x587631), roc = new Color(0x9C978C), roc2 = new Color(0x7E7A72), mousse = new Color(0x6F7A4A), terre = new Color(0x8A7556);
+    for (var i = 0; i < P.count; i++) {
+      var x = P.getX(i), z = P.getZ(i), y = sol(x, z), s = cote(x), w = adoucir(0.0, 1.0, s), n = fbm(x * 0.9 + 3, z * 0.9);
+      P.setY(i, y);
+      c.copy(herbe).lerp(herbe2, 0.5 + n * 0.5);
+      if (z > tp + 0.25 && w < 0.5) c.lerp(terre, 0.25 + 0.2 * n);
+      var cr2 = new Color().copy(roc).lerp(roc2, 0.5 + 0.5 * fbm(x * 0.6, z * 0.6 + 7));
+      if (n > 0.35) cr2.lerp(mousse, (n - 0.35) * 1.4);
+      c.lerp(cr2, w);
+      col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute("color", new Float32BufferAttribute(col, 3)); g.computeVertexNormals(); uvMetres(g, 1);
+    var terrain = new Mesh(g, mat.terrain); terrain.receiveShadow = true; decor.add(terrain);
+
+    /* les blocs de rocher, côté rocher */
+    var rr = hasard(77), blocs = [];
+    function bloc(x, y, z, t, ecrase) {
+      var gb = new IcosahedronGeometry(1, 3), pb = gb.attributes.position, v = new Vector3(), graine = rr() * 50;
+      for (var k = 0; k < pb.count; k++) { v.fromBufferAttribute(pb, k); var f = 1 + 0.28 * fbm(v.x * 1.3 + graine, v.z * 1.3 + v.y * 1.7) - 0.18 * Math.abs(bruit2(v.x * 3.1 + graine, v.y * 3.7 + v.z * 2.3)); pb.setXYZ(k, v.x * f, v.y * Math.max(-0.6, Math.min(0.75, v.y)) / (v.y || 1) * f, v.z * f); }
+      gb.scale(t * (0.9 + rr() * 0.5), t * (ecrase || 0.7), t * (0.9 + rr() * 0.5)); gb.rotateY(rr() * 6.28); gb.translate(x, y, z);
+      gb.computeVertexNormals(); uvMetres(gb, 1);
+      var teinte = new Color(0x9A958A).lerp(new Color(0x7A766E), rr()), cl = [];
+      for (k = 0; k < gb.attributes.position.count; k++) cl.push(teinte.r, teinte.g, teinte.b);
+      gb.setAttribute("color", new Float32BufferAttribute(cl, 3)); blocs.push(gb);
+    }
+    function versX(s) { return cr === "d" ? Math.max(hd, td - 0.6) + s : Math.min(hg, tg + 0.6) - s; }
+    /* contre la maison, à l'arrière : elle paraît encastrée */
+    for (var zz = -2.8; zz > -PROF - 4; zz -= 1.4) { var t1 = Math.min(1.2 + rr() * 1.0 + (-zz) * 0.07, -zz - 0.6), xb = versX(0.3 + rr() * 0.5); bloc(xb, sol(xb, zz) - t1 * 0.2, zz, t1, 0.8); }
+    /* la falaise et les rochers plus loin */
+    for (var k2 = 0; k2 < 46; k2++) {
+      var sb = 0.8 + rr() * 10, zb = -PROF - 8 + rr() * (tp + PROF + 14), xb2 = versX(sb);
+      var t2 = 0.7 + rr() * 1.6 + (zb < 0 ? (-zb) * 0.05 : 0);
+      if (zb + t2 * 1.3 > -0.4 && sb - t2 * 1.3 < 1.0) continue;
+      bloc(xb2, sol(xb2, zb) - t2 * 0.3, zb, t2, 0.55 + rr() * 0.4);
+    }
+    var mb = new Mesh(mergeGeometries(blocs), mat.roche); mb.castShadow = mb.receiveShadow = true; decor.add(mb);
+
+    /* la terrasse (sous la pièce), le mur de pierres dessous, le palier et l'escalier côté jardin */
+    var deck = boite(A, 0.12, B, mat.lames, A / 2, -0.06, B / 2, false); decor.add(deck);
+    var xa = cr === "d" ? x0 : -0.15, xb3 = cr === "d" ? A + 0.15 : x1;
+    var mf = boite(xb3 - xa, 2.8, 0.3, mat.pierres, (xa + xb3) / 2, -1.4, B - 0.1, false); decor.add(mf);
+    var xs = cr === "d" ? A : 0, ms = boite(0.3, 2.8, B, mat.pierres, xs, -1.4, B / 2, false); decor.add(ms);
+    var palier = boite(LP, 0.14, B + 0.05, mat.dalle, eG + sg * LP / 2, -0.07, (B + 0.05) / 2, false); palier.receiveShadow = true; decor.add(palier);
+    var marches = [], xm0 = eG + sg * 0.25, xm1 = eG + sg * (LP - 0.15);
+    for (var mi = 0; mi < NM; mi++) {
+      var yh = -MM * (mi + 1), za0 = B + 0.05 + mi * GM, gm = new BoxGeometry(Math.abs(xm1 - xm0), yh - (BAS - 0.5), GM + 0.02);
+      gm.translate((xm0 + xm1) / 2, (yh + BAS - 0.5) / 2, za0 + GM / 2); marches.push(gm);
+    }
+    var gesc = mergeGeometries(marches); uvMetres(gesc, 1); var esc = new Mesh(gesc, mat.pierre); esc.castShadow = esc.receiveShadow = true; decor.add(esc);
+    /* la main courante de l'escalier, en fer */
+    var fers = [], xr = xm1 + sg * 0.04;
+    for (mi = 0; mi <= NM; mi += 2) { var yp = -MM * Math.max(0, mi), zp = B + 0.05 + mi * GM - (mi ? GM / 2 : -0.05), gp = new BoxGeometry(0.03, 0.95, 0.03); gp.translate(xr, yp + 0.475, zp); fers.push(gp); }
+    var lr = Math.hypot(NM * GM, NM * MM), gr = new BoxGeometry(0.035, 0.04, lr); gr.rotateX(Math.atan2(NM * MM, NM * GM)); gr.translate(xr, 0.95 - NM * MM / 2, B + 0.05 + NM * GM / 2); fers.push(gr);
+    var fr = new Mesh(mergeGeometries(fers), mat.fer); fr.castShadow = true; decor.add(fr);
+
+    /* la végétation : jardin, pente devant, haut de la falaise */
+    function xj(t) { return cr === "d" ? tg - t : td + t; }
+    [[xj(2.6), -1.5, 1.15], [xj(4.8), 2.2, 1.3], [xj(3.4), -PROF - 2.5, 1.4], [xj(7), -PROF + 1, 1.2], [xj(3.6), tp + 3.6, 1.5], [xj(-1.5), tp + 10, 1.6], [xj(5.5), tp + 4.5, 1.4], [xj(-6.5), tp + 9, 1.3]]
+      .forEach(function (a) { arbre(a[0], a[1], a[2], sol(a[0], a[1])); });
+    var rv = hasard(5);
+    for (var b2 = 0; b2 < 14; b2++) { var sx = 3 + rv() * 9, zx = -PROF - 7 + rv() * 6, xx = versX(sx); arbre(xx, zx, 0.8 + rv() * 0.6, sol(xx, zx)); }
+    for (b2 = 0; b2 < 22; b2++) {
+      var bx = xj(LP + 0.5 + rv() * 8), bz = -PROF + rv() * (PROF + tp - 0.4);
+      boule(0.4 + rv() * 0.3, 1, bx, sol(bx, bz) + 0.25, bz, new Color(0x557236).offsetHSL(0, 0, (rv() - 0.5) * 0.08), 0.8 + rv() * 0.6);
+    }
+    for (b2 = 0; b2 < 18; b2++) {
+      var sx2 = 0.6 + rv() * 8, zx2 = -PROF - 6 + rv() * (PROF + 12), xx2 = versX(sx2); if (zx2 > -0.5 && sx2 < 2) continue;
+      boule(0.25 + rv() * 0.3, 1, xx2, sol(xx2, zx2) + 0.1, zx2, new Color(0x5F7240), 0.6);
+    }
+    /* la forêt sur la pente : derrière la maison et côté jardin */
+    for (b2 = 0; b2 < 70; b2++) {
+      var fx = xj(-4 + rv() * 20), fz = -PROF - 24 + rv() * (PROF + 24 + tp + 10);
+      if (adoucir(-0.3, 1.3, cote(fx)) > 0.35) continue;
+      if (fz > -PROF - 1.5 && fz < tp + NM * GM + 1 && (cr === "d" ? fx > tg - LP - 1.2 : fx < td + LP + 1.2)) continue;
+      arbre(fx, fz, 1.0 + rv() * 0.6, sol(fx, fz), 7);
+    }
+    /* au loin, les montagnes dans la brume */
+    var montsG = [];
+    [[-70, -60, 34, 26], [-25, -75, 40, 30], [30, -70, 36, 24], [75, -45, 30, 20], [-80, 5, 26, 16], [85, 10, 28, 18], [10, 80, 30, 12], [-50, 70, 26, 10]].forEach(function (a) {
+      var cg = new SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2); cg.scale(a[2], a[3], a[2] * 0.8); cg.translate(A / 2 + a[0], -8, a[1]); montsG.push(cg);
+    });
+    var monts = new Mesh(mergeGeometries(montsG), new MeshBasicMaterial({ color: 0xA9BDB8, fog: false })); decor.add(monts);
+    return sol;
+  }
 
   /* la maison : volume, fenêtres, volets, toit à deux pentes */
   if (M) {
@@ -183,12 +354,17 @@ function construire(d, mat) {
     maison.add(boite(L + 0.04, 0.35, prof + 0.04, mat.pierre, (x0 + x1) / 2, 0.06, -prof / 2, false));
     var debord = 0.45, montee = 0.32 * (prof / 2 + debord), ang = Math.atan2(montee, prof / 2 + debord), lp = Math.hypot(montee, prof / 2 + debord);
     [-1, 1].forEach(function (s) {
-      var pan = new Mesh(new BoxGeometry(L + 0.6, 0.1, lp), mat.tuiles);
-      uvMetres(pan.geometry, 1.1, false);
+      var pan = new Mesh(new BoxGeometry(L + 0.6, d.toitMaison === "tole" ? 0.05 : 0.1, lp), d.toitMaison === "tole" ? mat.tole : mat.tuiles);
+      uvMetres(pan.geometry, d.toitMaison === "tole" ? 1 : 1.1, false);
       pan.position.set((x0 + x1) / 2, mh + montee / 2 + 0.05, -prof / 2 + s * (prof / 2 + debord) / 2);
       pan.rotation.x = s * ang; pan.castShadow = pan.receiveShadow = true; maison.add(pan);
     });
-    var faitage = new Mesh(new CylinderGeometry(0.09, 0.09, L + 0.6, 12), mat.tuiles); faitage.rotation.z = Math.PI / 2; faitage.position.set((x0 + x1) / 2, mh + montee + 0.1, -prof / 2); maison.add(faitage);
+    var faitage = new Mesh(new CylinderGeometry(0.09, 0.09, L + 0.6, 12), d.toitMaison === "tole" ? new MeshStandardMaterial({ color: 0x6E3424, roughness: 0.5, metalness: 0.3 }) : mat.tuiles); faitage.rotation.z = Math.PI / 2; faitage.position.set((x0 + x1) / 2, mh + montee + 0.1, -prof / 2); maison.add(faitage);
+    if (d.toitMaison === "tole") {
+      var xc2 = d.rocher === "g" ? x0 + 0.35 : x1 - 0.35, ch = mh + montee + 1.0;
+      maison.add(boite(0.55, ch, 0.7, mat.enduit, xc2, ch / 2, -prof * 0.62));
+      maison.add(boite(0.65, 0.12, 0.8, new MeshStandardMaterial({ color: 0xA8452F, roughness: 0.8 }), xc2, ch + 0.06, -prof * 0.62));
+    }
     [x0, x1].forEach(function (x) {
       var s = new Shape(); s.moveTo(-prof / 2, 0); s.lineTo(prof / 2, 0); s.lineTo(0, montee); s.closePath();
       var pg = new Mesh(uvMetres(new ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), 1), mat.enduit);
@@ -311,16 +487,26 @@ function construire(d, mat) {
   }
 
   /* décor : olivier, haie */
-  function arbre(x, z, t) {
-    var g = new Group(), tr = new Mesh(new CylinderGeometry(0.09 * t, 0.16 * t, 1.6 * t, 8), mat.tronc); tr.position.y = 0.8 * t; tr.rotation.z = 0.08; tr.castShadow = true; g.add(tr);
-    var r = hasard(Math.round(x * 100 + z * 7) + 99);
-    for (var i = 0; i < 16; i++) { var f = new Mesh(new IcosahedronGeometry((0.32 + r() * 0.28) * t, 2), mat.feuilles); f.position.set((r() - 0.5) * 1.7 * t, (1.65 + r() * 1.0) * t, (r() - 0.5) * 1.5 * t); f.castShadow = true; g.add(f); }
-    g.position.set(x, -0.12, z); decor.add(g);
+  function boule(rayon, detail, x, y, z, teinte, sy) {
+    var f = new IcosahedronGeometry(rayon, detail); if (sy) f.scale(1, sy, 1); f.translate(x, y, z);
+    var cl = []; for (var k = 0; k < f.attributes.position.count; k++) cl.push(teinte.r, teinte.g, teinte.b);
+    f.setAttribute("color", new Float32BufferAttribute(cl, 3)); feuillesG.push(f);
   }
-  arbre(td + 3.6, B + 0.6, 1.2); arbre(tg - 3.2, B + 3.5, 1.05); arbre(tg - 4.5, -3, 1.3);
-  var r2 = hasard(42);
-  for (var hx = tg - 6; hx < td + 6; hx += 0.7) { var bu = new Mesh(new IcosahedronGeometry(0.55 + r2() * 0.15, 1), mat.haie); bu.position.set(hx, 0.35, -prof3() - 4); bu.scale.y = 1.4; bu.castShadow = true; decor.add(bu); }
+  /* un arbre : un tronc et des boules de feuillage ; nb petit = arbre lointain, plus simple */
+  function arbre(x, z, t, y0, nb) {
+    var y = y0 === undefined ? -0.12 : y0, r = hasard(Math.round(x * 100 + z * 7) + 99), tr = new CylinderGeometry(0.09 * t, 0.16 * t, 1.6 * t, 6);
+    tr.rotateZ(0.08); tr.translate(x, y + 0.8 * t, z); troncsG.push(tr);
+    var teinte = new Color(0x7A8A58).lerp(new Color(0x4F6A33), r());
+    for (var i = 0; i < (nb || 16); i++) boule((0.32 + r() * 0.28) * t * (nb ? 1.6 : 1), nb ? 1 : 2, x + (r() - 0.5) * (nb ? 1.3 : 1.7) * t, y + (nb ? 1.25 + r() * 1.1 : 1.65 + r() * 1.0) * t, z + (r() - 0.5) * (nb ? 1.2 : 1.5) * t, teinte.clone().offsetHSL(0, 0, (r() - 0.5) * 0.07));
+  }
+  if (!montagne) {
+    arbre(td + 3.6, B + 0.6, 1.2); arbre(tg - 3.2, B + 3.5, 1.05); arbre(tg - 4.5, -3, 1.3);
+    var r2 = hasard(42);
+    for (var hx = tg - 6; hx < td + 6; hx += 0.7) { var bu = new Mesh(new IcosahedronGeometry(0.55 + r2() * 0.15, 1), mat.haie); bu.position.set(hx, 0.35, -prof3() - 4); bu.scale.y = 1.4; bu.castShadow = true; decor.add(bu); }
+  }
   function prof3() { return M ? 8 : 2; }
+  if (troncsG.length) { var mt = new Mesh(mergeGeometries(troncsG), mat.tronc); mt.castShadow = true; decor.add(mt); }
+  if (feuillesG.length) { var mfe = new Mesh(mergeGeometries(feuillesG), mat.feuillesV); mfe.castShadow = true; mfe.receiveShadow = true; decor.add(mfe); }
 
   /* structure : pièces de l'ossature, bois ou acier ; une pièce = un objet, pour la toucher */
   if (d.structure && d.structure.length) {
@@ -362,7 +548,8 @@ function construire(d, mat) {
   }
   /* les ombres */
   tout.traverse(function (o) { if (o.isMesh && o.material === mat.vitre) { o.castShadow = false; o.renderOrder = 2; } });
-  return { tout: tout, murs: murs, toit: toit, dedans: dedans, structure: structure, maison: maison, decor: decor, centre: new Vector3(A / 2, Math.max(H, Hf) * 0.45, B / 2), cadre: M ? { c: new Vector3((Math.min(0, hg) + Math.max(A, hd)) / 2, (M.h + 1.6) * 0.42, B * 0.35 - 1), r: Math.max(Math.max(A, hd) - Math.min(0, hg), M.h + 1.6, B + 3) * 0.62 } : { c: new Vector3(A / 2, Math.max(H, Hf) * 0.45, B / 2), r: Math.max(A, B, H) * 0.7 } };
+  var cadreM = montagne && M ? { c: new Vector3((Math.min(0, hg) + Math.max(A, hd)) / 2 + (cr === "d" ? 1.2 : -1.2), (M.h + 1.6) * 0.5, B * 0.2 - 1.5), r: Math.max(Math.max(A, hd) - Math.min(0, hg), M.h + 1.6, B + 3) * 0.95 } : null;
+  return { cadreM: cadreM, tout: tout, murs: murs, toit: toit, dedans: dedans, structure: structure, maison: maison, decor: decor, centre: new Vector3(A / 2, Math.max(H, Hf) * 0.45, B / 2), cadre: M ? { c: new Vector3((Math.min(0, hg) + Math.max(A, hd)) / 2, (M.h + 1.6) * 0.42, B * 0.35 - 1), r: Math.max(Math.max(A, hd) - Math.min(0, hg), M.h + 1.6, B + 3) * 0.62 } : { c: new Vector3(A / 2, Math.max(H, Hf) * 0.45, B / 2), r: Math.max(A, B, H) * 0.7 } };
 }
 
 /* ---------- mise en route ---------- */
@@ -397,7 +584,7 @@ function monter(el, d, options) {
   function afficher() { rendu.render(scene, cam); }
   ctrl.addEventListener("change", afficher);
   function regarder(angle, haut, dist) {
-    var t = angle * Math.PI / 180, f = haut * Math.PI / 180, cc = s.cadre.c, D2 = dist || s.cadre.r / Math.tan(cam.fov / 2 * Math.PI / 180) / Math.min(1, cam.aspect) * 1.18;
+    var cad = (mode === "facade" && s.cadreM) || s.cadre, t = angle * Math.PI / 180, f = haut * Math.PI / 180, cc = cad.c, D2 = dist || cad.r / Math.tan(cam.fov / 2 * Math.PI / 180) / Math.min(1, cam.aspect) * 1.18;
     c = cc; ctrl.target.copy(c);
     cam.position.set(c.x + Math.sin(t) * Math.cos(f) * D2, c.y + Math.sin(f) * D2, c.z + Math.cos(t) * Math.cos(f) * D2);
     cam.lookAt(c); ctrl.update(); afficher();
