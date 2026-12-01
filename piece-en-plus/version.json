@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V11",
+ "version": "V12",
  "date": "01/12/2026",
  "nouveautes": [
+  "3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte.",
   "Correction : après une mise à jour, la nouvelle 3D se charge tout de suite (le téléphone gardait parfois l'ancienne).",
   "3D en montagne : rocher d'un côté (la maison encastrée), jardin, escalier et arbres de l'autre ; la pièce prend toute la terrasse. Toit de la maison en tuiles ou en tôle. Réglages dans « Les cotes ».",
-  "Fiche d'achat pour chaque article (taille, épaisseur, qualité, poids, vis à prendre avec leur diamètre) et liste de courses par rayon, à cocher, à montrer au vendeur. Accueil en 5 étapes.",
-  "Nouvelle 3D réaliste : on tourne la maison au doigt et on zoome, on voit la structure (touchez une pièce pour son nom) et l'intérieur de la pièce. Montage pas à pas en 3D."
+  "Fiche d'achat pour chaque article (taille, épaisseur, qualité, poids, vis à prendre avec leur diamètre) et liste de courses par rayon, à cocher, à montrer au vendeur. Accueil en 5 étapes."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v11"
+  "cache": "piece-en-plus-app-v12"
  },
  "fichiers": [
   "piece-en-plus.html"

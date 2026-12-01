@@ -642,6 +642,8 @@ var vue = { lacet: null, haut: 24, toit: true };
 function lacet() {
   if (vue.lacet !== null) return vue.lacet;
   var M = D.maison;
+  /* en montagne : on regarde du côté du rocher, où sont l'escalier et le chemin */
+  if (D.decor === "montagne") return D.rocher === "g" ? -24 : 24;
   return M.visible && M.dec > M.l - M.dec - D.A + 0.05 ? -24 : 24;
 }
 function scene3D() {
@@ -758,7 +760,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "7e8f077f";
+var VERSION_3D = "2fac0d17";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -2193,7 +2195,7 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
       }).join("") + '<div class="choix grille"><button type="button" data-ajouter-m="fenetre">+ Fenêtre maison</button><button type="button" data-ajouter-m="porte">+ Porte maison</button></div>' : "") + '</div>' +
     '<div class="carte"><h2>Autour de la maison</h2><p class="question">Le terrain (pour la 3D)</p>' + choix("decor", [["plat", "Plat, avec pelouse"], ["montagne", "En montagne"]], D.decor) +
       (D.decor === "montagne" ? '<p class="question">Le rocher, vu de face</p>' + choix("rocher", [["g", "À gauche"], ["d", "À droite"]], D.rocher) +
-        '<p class="note">En montagne, la pièce prend toute la terrasse. De l\'autre côté du rocher : un palier, l\'escalier qui descend au jardin et des arbres. Sous la pièce, devant : un mur de pierres.</p>' : "") + '</div>' +
+        '<p class="note">En montagne, la pièce prend toute la terrasse. Côté rocher : l\'escalier part de la porte, face à elle, et le chemin descend le long du rocher. Côté jardin : un petit palier devant la porte. Sous la pièce, devant : un mur de pierres.</p>' : "") + '</div>' +
     '<button type="button" class="bouton" data-aller="accueil">Terminé</button><p class="note">Tout est enregistré au fur et à mesure, sur ce téléphone.</p>';
   z.querySelectorAll("input[data-cle]").forEach(function (i) {
     function cible() {
@@ -2445,7 +2447,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V11", "date": "01/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Correction : après une mise à jour, la nouvelle 3D se charge tout de suite (le téléphone gardait parfois l'ancienne).", "3D en montagne : rocher d'un côté (la maison encastrée), jardin, escalier et arbres de l'autre ; la pièce prend toute la terrasse. Toit de la maison en tuiles ou en tôle. Réglages dans « Les cotes ».", "Fiche d'achat pour chaque article (taille, épaisseur, qualité, poids, vis à prendre avec leur diamètre) et liste de courses par rayon, à cocher, à montrer au vendeur. Accueil en 5 étapes.", "Nouvelle 3D réaliste : on tourne la maison au doigt et on zoome, on voit la structure (touchez une pièce pour son nom) et l'intérieur de la pièce. Montage pas à pas en 3D."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V12", "date": "01/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte.", "Correction : après une mise à jour, la nouvelle 3D se charge tout de suite (le téléphone gardait parfois l'ancienne).", "3D en montagne : rocher d'un côté (la maison encastrée), jardin, escalier et arbres de l'autre ; la pièce prend toute la terrasse. Toit de la maison en tuiles ou en tôle. Réglages dans « Les cotes ».", "Fiche d'achat pour chaque article (taille, épaisseur, qualité, poids, vis à prendre avec leur diamètre) et liste de courses par rayon, à cocher, à montrer au vendeur. Accueil en 5 étapes."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

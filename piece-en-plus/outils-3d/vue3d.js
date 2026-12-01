@@ -180,6 +180,7 @@ function matieres(acier) {
     lames: relief("lames", [1, 1], 0xffffff, { roughness: 0.8, bumpScale: 1 }),
     pierres: relief("pierres", [0.8, 0.8], 0xffffff, { roughness: 0.95, bumpScale: 2.5 }),
     fer: new MeshStandardMaterial({ color: 0x23272C, roughness: 0.45, metalness: 0.6 }),
+    marche: new MeshStandardMaterial({ color: 0x3E454E, roughness: 0.55, metalness: 0.35 }),
     tole: new MeshStandardMaterial({ map: texture("ondule", [6, 1], true), bumpMap: texture("ondule", [6, 1], false), bumpScale: 4, roughness: 0.5, metalness: 0.3 }),
     toitExistant: new MeshStandardMaterial({ color: 0x6D7685, roughness: 0.6, metalness: 0.3 })
   };
@@ -237,9 +238,16 @@ function construire(d, mat) {
   function montagneSol() {
     /* s : distance au-delà du mur de la maison, côté rocher (négatif côté jardin) */
     function cote(x) { return cr === "d" ? x - Math.max(hd, A) : Math.min(hg, 0) - x; }
-    /* côté jardin : le palier en pierre à côté de la pièce, et l'escalier qui descend au jardin du bas */
-    var sg = cr === "d" ? -1 : 1, eG = cr === "d" ? 0 : A, LP = 1.6, BAS = -1.2, NM = 7, GM = 0.28, MM = (0 - BAS) / NM;
-    function dansX(x, a, b) { var u = (x - eG) * sg; return u > a && u < b; }
+    var sg = cr === "d" ? -1 : 1, eG = cr === "d" ? 0 : A, LP = 1.6, BAS = -1.2, NM = 7, GM = 0.28;
+    /* côté rocher : l'escalier part de la porte et descend tout droit, face à la porte ; puis le chemin descend.
+       côté jardin : un petit palier devant la porte, de plain-pied avec le jardin. */
+    var sr = -sg, xR = cr === "d" ? A : 0, NE = 6, GE = 0.27, ME = (0 - BAS) / NE, LE = 1.0, FIN = NE * GE;
+    function porteDe(m) { return (d.ouvertures || []).filter(function (o) { return o.mur === m && /porte/.test(o.type); })[0]; }
+    var pR = porteDe(cr), pJ = porteDe(cr === "d" ? "g" : "d");
+    var zc = pR ? Math.min(B - LE / 2 - 0.05, Math.max(LE / 2 + 0.05, pR.pos + pR.l / 2)) : B / 2, zd0 = zc - LE / 2, zd1 = zc + LE / 2;
+    var zj0 = pJ ? Math.max(0, pJ.pos - 0.2) : 0, zj1 = pJ ? Math.min(B, pJ.pos + pJ.l + 0.2) : 0, LJ = 1.2;
+    function chemin(s) { return s <= 0 ? -0.12 : s < FIN ? Math.max(BAS, -ME * s / GE) : BAS - (s - FIN) * 0.13; }
+    function dansBande(z, m) { return z > zd0 - m && z < zd1 + m; }
     function jardin(x, z, n) {
       var h = -0.12 + n * 0.05;
       if (z < -PROF) h += (-PROF - z) * 0.55 + n * 0.35;
@@ -251,11 +259,19 @@ function construire(d, mat) {
       if (h > 0.4) { var q = h / 1.05, f = q - Math.floor(q); h = (Math.floor(q) + 0.25 * f + 0.75 * adoucir(0.45, 0.95, f)) * 1.05; }
       return Math.min(h, 14 + n);
     }
+    function devantR(s, z, n) {
+      var h = chemin(Math.max(0, s)), a = zd0 - 0.3 - z, b = z - zd1 - 0.3;
+      if (a > 0) h += a * 1.5 + n * 0.45 * adoucir(0, 0.5, a);
+      if (b > 0) h -= b * 0.42 - n * 0.3 * adoucir(0, 1, b);
+      return h + n * 0.03;
+    }
     function sol(x, z) {
-      var n = fbm(x * 0.33, z * 0.33), s = cote(x), w = adoucir(-0.3, 1.3, s), h = jardin(x, z, n) * (1 - w) + rocher(s, z, n) * w;
+      var n = fbm(x * 0.33, z * 0.33), s = cote(x), t = adoucir(-1.2, -0.2, z);
+      var hr = rocher(s, z, n) * (1 - t) + devantR(s, z, n) * t, w = adoucir(-0.3, 1.3, s) * (1 - t) + adoucir(-0.5, 0.15, s) * t;
+      var h = jardin(x, z, n) * (1 - w) + hr * w;
       if (x > tg - 0.1 && x < td + 0.1 && z > -0.1 && z < tp + 0.1) h = Math.min(h, -0.2);
-      if (dansX(x, -0.1, LP + 0.1) && z > -0.1 && z < tp + 0.1) h = Math.min(h, -0.2);
-      if (dansX(x, 0.05, LP - 0.05) && z >= tp && z < tp + NM * GM + 0.3) h = Math.min(h, BAS - 0.05);
+      if (pJ && (x - eG) * sg > -0.1 && (x - eG) * sg < LJ + 0.1 && z > zj0 - 0.1 && z < zj1 + 0.1) h = Math.min(h, -0.16);
+      if (s > -0.2 && s < 10 && dansBande(z, 0.12)) h = s < FIN ? Math.min(h, chemin(s) - 0.12) : chemin(s) - 0.06;
       return h;
     }
     /* le terrain : une grille de 35 cm, couleur d'herbe ou de roche */
@@ -264,7 +280,8 @@ function construire(d, mat) {
     var g = new PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
     var P = g.attributes.position, col = [], c = new Color(), herbe = new Color(0x6E8A3E), herbe2 = new Color(0x587631), roc = new Color(0x9C978C), roc2 = new Color(0x7E7A72), mousse = new Color(0x6F7A4A), terre = new Color(0x8A7556);
     for (var i = 0; i < P.count; i++) {
-      var x = P.getX(i), z = P.getZ(i), y = sol(x, z), s = cote(x), w = adoucir(0.0, 1.0, s), n = fbm(x * 0.9 + 3, z * 0.9);
+      var x = P.getX(i), z = P.getZ(i), y = sol(x, z), s = cote(x), n = fbm(x * 0.9 + 3, z * 0.9), t = adoucir(-1.2, -0.2, z);
+      var w = adoucir(0.0, 1.0, s) * ((1 - t) + t * adoucir(0.1, 0.7, zd0 - 0.3 - z + (s > 6 ? (s - 6) * 0.15 : 0)));
       P.setY(i, y);
       c.copy(herbe).lerp(herbe2, 0.5 + n * 0.5);
       if (z > tp + 0.25 && w < 0.5) c.lerp(terre, 0.25 + 0.2 * n);
@@ -295,6 +312,7 @@ function construire(d, mat) {
       var sb = 0.8 + rr() * 10, zb = -PROF - 8 + rr() * (tp + PROF + 14), xb2 = versX(sb);
       var t2 = 0.7 + rr() * 1.6 + (zb < 0 ? (-zb) * 0.05 : 0);
       if (zb + t2 * 1.3 > -0.4 && sb - t2 * 1.3 < 1.0) continue;
+      if (zb + t2 * 1.2 > zd0 - 0.5 && sb < 12) continue;
       bloc(xb2, sol(xb2, zb) - t2 * 0.3, zb, t2, 0.55 + rr() * 0.4);
     }
     var mb = new Mesh(mergeGeometries(blocs), mat.roche); mb.castShadow = mb.receiveShadow = true; decor.add(mb);
@@ -304,18 +322,37 @@ function construire(d, mat) {
     var xa = cr === "d" ? x0 : -0.15, xb3 = cr === "d" ? A + 0.15 : x1;
     var mf = boite(xb3 - xa, 2.8, 0.3, mat.pierres, (xa + xb3) / 2, -1.4, B - 0.1, false); decor.add(mf);
     var xs = cr === "d" ? A : 0, ms = boite(0.3, 2.8, B, mat.pierres, xs, -1.4, B / 2, false); decor.add(ms);
-    var palier = boite(LP, 0.14, B + 0.05, mat.dalle, eG + sg * LP / 2, -0.07, (B + 0.05) / 2, false); palier.receiveShadow = true; decor.add(palier);
-    var marches = [], xm0 = eG + sg * 0.25, xm1 = eG + sg * (LP - 0.15);
-    for (var mi = 0; mi < NM; mi++) {
-      var yh = -MM * (mi + 1), za0 = B + 0.05 + mi * GM, gm = new BoxGeometry(Math.abs(xm1 - xm0), yh - (BAS - 0.5), GM + 0.02);
-      gm.translate((xm0 + xm1) / 2, (yh + BAS - 0.5) / 2, za0 + GM / 2); marches.push(gm);
+    /* côté jardin : le petit palier en pierre devant la porte */
+    if (pJ) { var palier = boite(LJ, 0.14, zj1 - zj0, mat.dalle, eG + sg * LJ / 2, -0.07, (zj0 + zj1) / 2, false); palier.receiveShadow = true; decor.add(palier); }
+    /* côté rocher : l'escalier face à la porte (limons en bois clair, marches grises ajourées, rampes noires) */
+    var fers = [], bois = [], mar = [];
+    function xs2(sv) { return xR + sr * sv; }
+    function poteau(x, z, y0, y1, ep) { var gp = new BoxGeometry(ep || 0.04, y1 - y0, ep || 0.04); gp.translate(x, (y0 + y1) / 2, z); fers.push(gp); }
+    function barre(xa, ya, za, xb, yb, zb, ep) {
+      var v = new Vector3(xb - xa, yb - ya, zb - za), gl = new BoxGeometry(ep, ep, v.length()); gl.lookAt(v); gl.translate((xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2); fers.push(gl);
     }
-    var gesc = mergeGeometries(marches); uvMetres(gesc, 1); var esc = new Mesh(gesc, mat.pierre); esc.castShadow = esc.receiveShadow = true; decor.add(esc);
-    /* la main courante de l'escalier, en fer */
-    var fers = [], xr = xm1 + sg * 0.04;
-    for (mi = 0; mi <= NM; mi += 2) { var yp = -MM * Math.max(0, mi), zp = B + 0.05 + mi * GM - (mi ? GM / 2 : -0.05), gp = new BoxGeometry(0.03, 0.95, 0.03); gp.translate(xr, yp + 0.475, zp); fers.push(gp); }
-    var lr = Math.hypot(NM * GM, NM * MM), gr = new BoxGeometry(0.035, 0.04, lr); gr.rotateX(Math.atan2(NM * MM, NM * GM)); gr.translate(xr, 0.95 - NM * MM / 2, B + 0.05 + NM * GM / 2); fers.push(gr);
-    var fr = new Mesh(mergeGeometries(fers), mat.fer); fr.castShadow = true; decor.add(fr);
+    [zd0, zd1].forEach(function (zl, i) {
+      var zz = zl + (i ? -0.03 : 0.03), lg = Math.hypot(FIN, -BAS) + 0.2, gl = new BoxGeometry(0.06, 0.26, lg);
+      gl.rotateX(Math.atan2(-BAS, FIN)); gl.rotateY(sr > 0 ? Math.PI / 2 : -Math.PI / 2); gl.translate(xs2(FIN / 2 - GE / 2), BAS / 2 - 0.02, zz); bois.push(gl);
+      /* rampe : poteaux, barreaux, main courante */
+      var zr = zl + (i ? 0.04 : -0.04), n = 14;
+      for (var k = 0; k <= n; k++) {
+        var sv = -0.02 + (FIN - 0.1) * k / n, yv = Math.max(BAS, -ME * (sv / GE + 0.5)) + 0.05;
+        if (k % 7 === 0) poteau(xs2(sv), zr, yv - 0.1, yv + 0.95, 0.045); else poteau(xs2(sv), zr, yv + 0.06, yv + 0.88, 0.018);
+      }
+      var y0 = 0.05, y1 = Math.max(BAS, -ME * ((FIN - 0.12) / GE + 0.5)) + 0.05;
+      barre(xs2(-0.02), y0 + 0.95, zr, xs2(FIN - 0.12), y1 + 0.95, zr, 0.045); barre(xs2(-0.02), y0 + 0.08, zr, xs2(FIN - 0.12), y1 + 0.08, zr, 0.03);
+    });
+    for (var k3 = 1; k3 < NE; k3++) { var gt = new BoxGeometry(GE + 0.03, 0.045, LE - 0.12); gt.translate(xs2((k3 - 0.5) * GE), -ME * k3 - 0.02, zc); mar.push(gt); }
+    var mb2 = new Mesh(mergeGeometries(bois), mat.bois); mb2.castShadow = mb2.receiveShadow = true; decor.add(mb2);
+    var mm2 = new Mesh(mergeGeometries(mar), mat.marche); mm2.castShadow = mm2.receiveShadow = true; decor.add(mm2);
+    var mf2 = new Mesh(mergeGeometries(fers), mat.fer); mf2.castShadow = true; decor.add(mf2);
+    /* le chemin qui descend, en dalles, au pied du rocher */
+    var nc = 40, gch = new PlaneGeometry(LE + 0.2, 9, 1, nc).rotateX(-Math.PI / 2), pc = gch.attributes.position;
+    /* (sens choisi pour que la face visible reste vers le haut, quel que soit le côté du rocher) */
+    for (var ic = 0; ic < pc.count; ic++) { var sv2 = FIN - 0.15 + (4.5 - pc.getZ(ic)); pc.setXYZ(ic, xs2(sv2), chemin(Math.max(FIN, sv2)) + 0.03, zc + sr * pc.getX(ic)); }
+    gch.computeVertexNormals(); uvMetres(gch, 1);
+    var mch = new Mesh(gch, mat.dalle); mch.receiveShadow = true; decor.add(mch);
 
     /* la végétation : jardin, pente devant, haut de la falaise */
     function xj(t) { return cr === "d" ? tg - t : td + t; }
@@ -328,7 +365,7 @@ function construire(d, mat) {
       boule(0.4 + rv() * 0.3, 1, bx, sol(bx, bz) + 0.25, bz, new Color(0x557236).offsetHSL(0, 0, (rv() - 0.5) * 0.08), 0.8 + rv() * 0.6);
     }
     for (b2 = 0; b2 < 18; b2++) {
-      var sx2 = 0.6 + rv() * 8, zx2 = -PROF - 6 + rv() * (PROF + 12), xx2 = versX(sx2); if (zx2 > -0.5 && sx2 < 2) continue;
+      var sx2 = 0.6 + rv() * 8, zx2 = -PROF - 6 + rv() * (PROF + 12), xx2 = versX(sx2); if (zx2 > -0.5 && sx2 < 2) continue; if (dansBande(zx2, 0.7) && sx2 < 10.5) continue;
       boule(0.25 + rv() * 0.3, 1, xx2, sol(xx2, zx2) + 0.1, zx2, new Color(0x5F7240), 0.6);
     }
     /* la forêt sur la pente : derrière la maison et côté jardin */
@@ -548,7 +585,8 @@ function construire(d, mat) {
   }
   /* les ombres */
   tout.traverse(function (o) { if (o.isMesh && o.material === mat.vitre) { o.castShadow = false; o.renderOrder = 2; } });
-  var cadreM = montagne && M ? { c: new Vector3((Math.min(0, hg) + Math.max(A, hd)) / 2 + (cr === "d" ? 1.2 : -1.2), (M.h + 1.6) * 0.5, B * 0.2 - 1.5), r: Math.max(Math.max(A, hd) - Math.min(0, hg), M.h + 1.6, B + 3) * 0.95 } : null;
+  /* en montagne : on recule et on décale vers le rocher, pour voir l'escalier et le chemin */
+  var cadreM = montagne && M ? { c: new Vector3((Math.min(0, hg) + Math.max(A, hd)) / 2 + (cr === "d" ? 1.6 : -1.6), (M.h + 1.6) * 0.42, B * 0.3 - 1.0), r: Math.max(Math.max(A, hd) - Math.min(0, hg), M.h + 1.6, B + 3) * 1.0 } : null;
   return { cadreM: cadreM, tout: tout, murs: murs, toit: toit, dedans: dedans, structure: structure, maison: maison, decor: decor, centre: new Vector3(A / 2, Math.max(H, Hf) * 0.45, B / 2), cadre: M ? { c: new Vector3((Math.min(0, hg) + Math.max(A, hd)) / 2, (M.h + 1.6) * 0.42, B * 0.35 - 1), r: Math.max(Math.max(A, hd) - Math.min(0, hg), M.h + 1.6, B + 3) * 0.62 } : { c: new Vector3(A / 2, Math.max(H, Hf) * 0.45, B / 2), r: Math.max(A, B, H) * 0.7 } };
 }
 
