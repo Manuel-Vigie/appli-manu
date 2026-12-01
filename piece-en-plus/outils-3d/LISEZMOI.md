@@ -12,3 +12,6 @@ npx esbuild vue3d.js --bundle --format=iife --minify --legal-comments=none --out
 
 puis remettre en tête de `piece-3d.js` le commentaire de licence MIT de three.js (voir l'en-tête actuel)
 et copier le fichier à côté de `piece-en-plus.html`.
+
+Puis mettre à jour `VERSION_3D` dans `piece-en-plus.html` avec l'empreinte du nouveau fichier :
+`sha1sum piece-3d.js | cut -c1-8`. Sans cela, un téléphone peut garder l'ancienne 3D quelques minutes.
