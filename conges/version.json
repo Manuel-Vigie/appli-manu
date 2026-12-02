@@ -1,17 +1,17 @@
 {
  "nom": "Congés",
- "version": "V23",
- "date": "30/11/2026",
+ "version": "V24",
+ "date": "02/12/2026",
  "nouveautes": [
+  "L'écran ne se met plus en veille tant que l'appli est ouverte.",
   "Nouveau bandeau sous le panneau principal : le total des jours à poser avant le 31 décembre, avec le détail par compteur (sans le CET).",
   "Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges.",
-  "Le calendrier prend le bleu turquoise du panneau principal : week-ends en blanc, jours de congé en couleurs lumineuses avec un liseré blanc.",
-  "Le calendrier change de couleur : fond lin beige, jours de congé et jours fériés en teintes douces, moins flashy."
+  "Le calendrier prend le bleu turquoise du panneau principal : week-ends en blanc, jours de congé en couleurs lumineuses avec un liseré blanc."
  ],
  "cache": "conges-app-",
  "sw": {
   "fichier": "conges-sw.js",
-  "cache": "conges-app-v23"
+  "cache": "conges-app-v24"
  },
  "fichiers": [
   "conges.html"

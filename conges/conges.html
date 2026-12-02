@@ -1199,6 +1199,25 @@
   }
   window.addEventListener("hashchange", ouvrirDepuisLien); /* lien touché alors que l'appli est déjà ouverte */
   if (!ouvrirDepuisLien() && !D.accueilFait) ouvrirReglages(true);
+
+  /* ---------- écran toujours allumé : pas de mise en veille tant que l'appli est ouverte ---------- */
+  var verrouEcran = null, verrouEnCours = false;
+  function garderEcran() {
+    if (!("wakeLock" in navigator) || document.hidden || verrouEcran || verrouEnCours) return;
+    verrouEnCours = true;
+    try {
+      navigator.wakeLock.request("screen").then(function (v) {
+        verrouEnCours = false; verrouEcran = v;
+        v.addEventListener("release", function () { verrouEcran = null; });
+      }).catch(function () { verrouEnCours = false; });
+    } catch (e) { verrouEnCours = false; }
+  }
+  /* le système lâche le verrou quand l'appli passe en arrière-plan : on le reprend au retour */
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) garderEcran(); });
+  /* si la demande du départ a été refusée, on réessaie au premier toucher */
+  ["touchstart", "click", "keydown"].forEach(function (n) { document.addEventListener(n, garderEcran, { passive: true }); });
+  garderEcran();
+
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     try { navigator.serviceWorker.register("conges-sw.js").catch(function () {}); } catch (e) {}
   }
@@ -1233,7 +1252,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V23", "date": "30/11/2026", "cache": "conges-app-", "nouveautes": ["Nouveau bandeau sous le panneau principal : le total des jours à poser avant le 31 décembre, avec le détail par compteur (sans le CET).", "Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges.", "Le calendrier prend le bleu turquoise du panneau principal : week-ends en blanc, jours de congé en couleurs lumineuses avec un liseré blanc.", "Le calendrier change de couleur : fond lin beige, jours de congé et jours fériés en teintes douces, moins flashy."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V24", "date": "02/12/2026", "cache": "conges-app-", "nouveautes": ["L'écran ne se met plus en veille tant que l'appli est ouverte.", "Nouveau bandeau sous le panneau principal : le total des jours à poser avant le 31 décembre, avec le détail par compteur (sans le CET).", "Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges.", "Le calendrier prend le bleu turquoise du panneau principal : week-ends en blanc, jours de congé en couleurs lumineuses avec un liseré blanc."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

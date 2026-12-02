@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **suivre mes congés** : combien de jours il reste (un anneau par compteur : congés payés, RTT…), le prochain congé en grand, un calendrier du mois et la liste de ce qui est posé. Pensée pour le téléphone, elle marche aussi sur PC.
-Version actuelle : **V23 · 30/11/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V24 · 02/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/conges/conges.html
@@ -12,7 +12,7 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 |---|---|
 | `conges.html` | L'appli entière |
 | `conges-manifest.webmanifest` | Nom, icônes, adresse de démarrage (`start_url`) |
-| `conges-sw.js` | Mode hors connexion : garde seulement l'enveloppe de l'appli. Contient `CACHE = 'conges-app-v12'` |
+| `conges-sw.js` | Mode hors connexion : garde seulement l'enveloppe de l'appli. Contient `CACHE = 'conges-app-v24'` |
 | `version.json` | Version et date lues par la pastille ↻ (voir CLAUDE.md) |
 | `conges-icon-192.png`, `-512.png`, `-masque-512.png`, `conges-apple-touch-icon.png` | Icônes (soleil sur la mer) |
 
@@ -72,3 +72,4 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 - 26/11/2026 — V21 : calendrier dans le même bleu turquoise que le panneau principal (maquette 16 choisie par Manuel) : week-ends en tuiles blanches à chiffres noirs, jours de congé dans la couleur « lumineuse » de leur compteur (calcul oklch, repli color-mix) avec liseré blanc, férié rose, aujourd'hui en double anneau, premier jour choisi en jaune soleil, pastilles de la légende dans les mêmes couleurs. Cache conges-app-v21.
 - 26/11/2026 — V22 : cases de congé du calendrier dans la couleur EXACTE du cercle de leur compteur (maquette 22 choisie par Manuel) ; seule une couleur trop proche du turquoise du fond (distance RVB < 80, classes pc/pc2) est éclaircie ; texte noir ou blanc choisi selon le contraste ; jours fériés en rouge plus franc (#e0454f, texte blanc). Cache conges-app-v22.
 - 30/11/2026 — V23 : bandeau « À poser avant le 31 décembre » sous le panneau principal (maquette A choisie par Manuel) : total des jours restants après ce qui est déjà posé (Congés annuels + RTT + Ancienneté, sans le CET) et détail par compteur avec sa couleur ; masqué pour une période passée ; dépassement affiché en rouge. Cache conges-app-v23.
+- 02/12/2026 — V24 : l'écran ne se met plus en veille tant que l'appli est ouverte (API Screen Wake Lock, reprise automatique au retour sur l'appli ; sans effet sur un navigateur qui ne la gère pas). Cache conges-app-v24.
