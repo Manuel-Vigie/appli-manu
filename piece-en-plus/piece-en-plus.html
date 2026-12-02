@@ -261,6 +261,16 @@
     #impression .pbar .bprix i{width:12mm}
     #impression .pbar .bbas{margin-top:4mm;font-size:10.5pt;border-radius:4mm;padding:4mm 5mm}
     #impression .pbar .bbas i{height:6mm}
+    /* 5 ou 6 pièces (bois) : 3 colonnes, pour tenir sur une page */
+    #impression .pbar .bgrille.b3{grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm}
+    #impression .pbar .b3 .bcarte{padding:2.5mm 3mm 3mm}
+    #impression .pbar .b3 .bdessin svg{height:24mm}
+    #impression .pbar .b3 .btete h3{font-size:11.5pt}
+    #impression .pbar .b3 .binfos{gap:2mm}#impression .pbar .b3 .binfos div{padding:1.2mm 2mm}
+    #impression .pbar .b3 .binfos b{font-size:12pt}
+    #impression .pbar .b3 ul{font-size:8.4pt;padding-left:3.8mm}
+    #impression .pbar .b3 .bprix{font-size:8.4pt;flex-direction:column;gap:2mm}
+    #impression .pbar .b3 .bprix i{width:16mm}
   }
 </style>
 </head>
@@ -1562,7 +1572,7 @@ function devisBarres() {
   var conseil = cartes.some(function (c) { return /poutre|lambourde/.test(c.x.cle); });
   return '<section class="pdev pbar"><div class="dtete"><div class="dsur">Demande de prix</div><h1>' + (acier ? "Barres d'acier" : "Bois de structure") + ' pour une ossature</h1></div>' +
     '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour ' + (acier ? "les barres ci-dessous, en <b>acier galvanisé</b>" : "les pièces de bois ci-dessous") + ', livraison comprise ? C\'est pour l\'ossature d\'une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m' + (D.toit ? "" : ", avec un toit en bac acier") + '. Merci.</p>' +
-    '<div class="bgrille">' + html + '</div>' +
+    '<div class="bgrille' + (cartes.length > 4 ? " b3" : "") + '">' + html + '</div>' +
     '<div class="bbas"><div>Total<i></i></div><div>Livraison<i></i></div><div>Délai<i></i></div></div>' +
     '<p class="dnote">Quantités comptées avec les chutes.' + (conseil ? " Pour la poutre et l'appui contre la maison, merci de me conseiller la section (le toit fait " + m(D.B) + " m de profondeur)." : "") + '</p>' +
     '<div class="dpied"><span>Demande de prix · ' + (acier ? "barres d'acier" : "bois de structure") + ' · ' + new Date().toLocaleDateString("fr-FR") + '</span><span>Dessins de principe</span></div></section>';
@@ -2785,7 +2795,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V20", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["« Pour un devis » : une page simple « Prix des barres », avec le dessin, la longueur et le nombre de chaque barre, à enregistrer en PDF. Le plan complet reste à côté.", "Nouveau : « Plan de l'ossature pour un devis » sur l'accueil. Plan, coupe, toit, chaque mur avec les pièces à couper et la liste des pièces, à enregistrer en PDF.", "Le lien de modification sait aussi changer un réglage (toit de la maison, décor, rocher, ravin, murs).", "3D : le toit de la maison en bac acier est maintenant identique à celui de l'extension (même panneau, même couleur)."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V21", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["« Prix du bois » : la demande de prix en bois tient maintenant sur une seule page (3 colonnes).", "« Pour un devis » : une page simple « Prix des barres », avec le dessin, la longueur et le nombre de chaque barre, à enregistrer en PDF. Le plan complet reste à côté.", "Nouveau : « Plan de l'ossature pour un devis » sur l'accueil. Plan, coupe, toit, chaque mur avec les pièces à couper et la liste des pièces, à enregistrer en PDF.", "Le lien de modification sait aussi changer un réglage (toit de la maison, décor, rocher, ravin, murs)."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

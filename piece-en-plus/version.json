@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V20",
+ "version": "V21",
  "date": "02/12/2026",
  "nouveautes": [
+  "« Prix du bois » : la demande de prix en bois tient maintenant sur une seule page (3 colonnes).",
   "« Pour un devis » : une page simple « Prix des barres », avec le dessin, la longueur et le nombre de chaque barre, à enregistrer en PDF. Le plan complet reste à côté.",
   "Nouveau : « Plan de l'ossature pour un devis » sur l'accueil. Plan, coupe, toit, chaque mur avec les pièces à couper et la liste des pièces, à enregistrer en PDF.",
-  "Le lien de modification sait aussi changer un réglage (toit de la maison, décor, rocher, ravin, murs).",
-  "3D : le toit de la maison en bac acier est maintenant identique à celui de l'extension (même panneau, même couleur)."
+  "Le lien de modification sait aussi changer un réglage (toit de la maison, décor, rocher, ravin, murs)."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v20"
+  "cache": "piece-en-plus-app-v21"
  },
  "fichiers": [
   "piece-en-plus.html"
