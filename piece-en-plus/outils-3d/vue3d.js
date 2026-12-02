@@ -129,12 +129,6 @@ var DESSINS_TEX = {
     }
     if (c) grain(x, w, h, 3000, ["rgba(90,80,65,.35)", "rgba(255,255,255,.25)"], 1.5, 3);
   }); },
-  ondule: function (c) { return toile(64, 8, function (x, w, h) {
-    var g = x.createLinearGradient(0, 0, w, 0);
-    if (c) { g.addColorStop(0, "#5E2C1C"); g.addColorStop(0.3, "#8A4530"); g.addColorStop(0.5, "#A35B42"); g.addColorStop(0.7, "#8A4530"); g.addColorStop(1, "#5E2C1C"); }
-    else { g.addColorStop(0, "#303030"); g.addColorStop(0.5, "#e0e0e0"); g.addColorStop(1, "#303030"); }
-    x.fillStyle = g; x.fillRect(0, 0, w, h);
-  }); },
   ciel: function () { return toile(4, 256, function (x, w, h) {
     var g = x.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#5D93D0"); g.addColorStop(0.45, "#A9C9EA"); g.addColorStop(0.5, "#E8EEF0"); g.addColorStop(0.52, "#A7A68E"); g.addColorStop(1, "#6F6E58");
@@ -181,7 +175,6 @@ function matieres(acier) {
     pierres: relief("pierres", [0.8, 0.8], 0xffffff, { roughness: 0.95, bumpScale: 2.5 }),
     fer: new MeshStandardMaterial({ color: 0x23272C, roughness: 0.45, metalness: 0.6 }),
     marche: new MeshStandardMaterial({ color: 0x3E454E, roughness: 0.55, metalness: 0.35 }),
-    tole: new MeshStandardMaterial({ map: texture("ondule", [6, 1], true), bumpMap: texture("ondule", [6, 1], false), bumpScale: 4, roughness: 0.5, metalness: 0.3 }),
     toitExistant: new MeshStandardMaterial({ color: 0x6D7685, roughness: 0.6, metalness: 0.3 })
   };
 }
@@ -425,19 +418,43 @@ function construire(d, mat) {
     return sol;
   }
 
+  /* panneau de bac acier imitation tuile, à plat : x de x0r à x1r, z de 0 à lc, y vers le haut */
+  function geoBacTuile(x0r, x1r, lc) {
+    var pasX = 0.25, pasS = 0.35, mont = 0.032, marche = 0.02, nx = Math.ceil((x1r - x0r) / 0.025), ss = [0];
+    for (var s = pasS; s < lc - 0.001; s += pasS) ss.push(s - 0.0015, s);
+    ss.push(lc);
+    var pos = [], idx = [];
+    for (var i = 0; i <= nx; i++) {
+      var x = x0r + (x1r - x0r) * i / nx, onde = mont * (0.5 - 0.5 * Math.cos(2 * Math.PI * (x - x0r) / pasX));
+      ss.forEach(function (s, j) { var fr = (s % pasS) / pasS; if (j > 0 && j % 2 === 1) fr = 1; pos.push(x, onde + marche * fr, s); });
+    }
+    var nj = ss.length;
+    for (i = 0; i < nx; i++) for (var j = 0; j < nj - 1; j++) { var a = i * nj + j, b = a + nj; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    var g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+
   /* la maison : volume, fenêtres, volets, toit à deux pentes */
   if (M) {
     var prof = 8, mh = M.h, x0 = hg, x1 = hd, L = x1 - x0;
     var corps = new Mesh(uvMetres(new BoxGeometry(L, mh, prof), 1), mat.enduit); corps.position.set((x0 + x1) / 2, mh / 2, -prof / 2); corps.castShadow = corps.receiveShadow = true; maison.add(corps);
     maison.add(boite(L + 0.04, 0.35, prof + 0.04, mat.pierre, (x0 + x1) / 2, 0.06, -prof / 2, false));
     var debord = 0.45, montee = 0.32 * (prof / 2 + debord), ang = Math.atan2(montee, prof / 2 + debord), lp = Math.hypot(montee, prof / 2 + debord);
+    /* toit en bac acier : le même panneau imitation tuile que la pièce (demande du 02/12/2026) */
+    var bacM = d.toitMaison === "tole";
+    if (bacM) {
+      [-1, 1].forEach(function (s) {
+        var pb = new Mesh(geoBacTuile(-(L + 0.6) / 2, (L + 0.6) / 2, lp), mat.bac); pb.rotation.order = "YXZ"; pb.rotation.set(ang, s > 0 ? 0 : Math.PI, 0);
+        pb.position.set((x0 + x1) / 2, mh + montee + 0.06, -prof / 2); pb.castShadow = pb.receiveShadow = true; maison.add(pb);
+      });
+    }
     [-1, 1].forEach(function (s) {
-      var pan = new Mesh(new BoxGeometry(L + 0.6, d.toitMaison === "tole" ? 0.05 : 0.1, lp), d.toitMaison === "tole" ? mat.tole : mat.tuiles);
-      uvMetres(pan.geometry, d.toitMaison === "tole" ? 1 : 1.1, false);
+      var pan = new Mesh(new BoxGeometry(L + 0.6, bacM ? 0.05 : 0.1, lp), bacM ? mat.bac : mat.tuiles);
+      uvMetres(pan.geometry, bacM ? 1 : 1.1, false);
       pan.position.set((x0 + x1) / 2, mh + montee / 2 + 0.05, -prof / 2 + s * (prof / 2 + debord) / 2);
       pan.rotation.x = s * ang; pan.castShadow = pan.receiveShadow = true; maison.add(pan);
     });
-    var faitage = new Mesh(new CylinderGeometry(0.09, 0.09, L + 0.6, 12), d.toitMaison === "tole" ? new MeshStandardMaterial({ color: 0x6E3424, roughness: 0.5, metalness: 0.3 }) : mat.tuiles); faitage.rotation.z = Math.PI / 2; faitage.position.set((x0 + x1) / 2, mh + montee + 0.1, -prof / 2); maison.add(faitage);
+    var faitage = new Mesh(new CylinderGeometry(0.09, 0.09, L + 0.6, 12), bacM ? new MeshStandardMaterial({ color: 0x8E4428, roughness: 0.5, metalness: 0.3 }) : mat.tuiles); faitage.rotation.z = Math.PI / 2; faitage.position.set((x0 + x1) / 2, mh + montee + 0.1, -prof / 2); maison.add(faitage);
     if (d.toitMaison === "tole") {
       var xc2 = d.rocher === "g" ? x0 + 0.35 : x1 - 0.35, ch = mh + montee + 1.0;
       maison.add(boite(0.55, ch, 0.7, mat.enduit, xc2, ch / 2, -prof * 0.62));
