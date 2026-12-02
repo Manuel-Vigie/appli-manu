@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V15",
+ "version": "V16",
  "date": "02/12/2026",
  "nouveautes": [
+  "Lien de modification : Claude peut vous envoyer un lien qui change seulement quelques mesures (portes, fenêtres…) de votre projet, après votre accord.",
   "3D : un vide (ravin) devant la terrasse. Le sol s'arrête au bord de la pièce et tombe d'une dizaine de mètres. Réglage « Un vide (ravin) » dans « Les cotes ».",
   "Matériel remis à zéro : seulement la structure (bois ou acier), la baie, les portes et le toit en bac acier isolé 10 cm. Le reste sera ajouté au fur et à mesure.",
-  "Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste.",
-  "3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte."
+  "Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v15"
+  "cache": "piece-en-plus-app-v16"
  },
  "fichiers": [
   "piece-en-plus.html"

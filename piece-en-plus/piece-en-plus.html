@@ -286,7 +286,49 @@ function nettoyer(r) {
       }) }
   };
 }
+/* Lien de modification (#modifier=…) : quelques changements précis appliqués au projet du téléphone,
+   sans rien remplacer d'autre. JSON { o: [ … ] } :
+   { f: "ouv", type, mur, pos?, l?, h?, allege? }  : règle les ouvertures de ce type sur ce mur ;
+   { f: "ajout", type, mur, pos, l, h, allege }      : ajoute une ouverture (pas deux fois au même endroit). */
+var COTE_MUR = { g: "à gauche", f: "en façade", d: "à droite" };
+function modifier() {
+  var r = /^#modifier=([A-Za-z0-9_-]*)/.exec(location.hash);
+  if (!r) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  var ops;
+  try {
+    var b = r[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (b.length % 4) b += "=";
+    ops = JSON.parse(atob(b)).o;
+    if (!Array.isArray(ops) || !ops.length) throw new Error("modif");
+  } catch (e) { dire("Ce lien de modification est incomplet : touchez-le de nouveau en entier."); return true; }
+  var c = JSON.parse(JSON.stringify(D)), faits = [];
+  function dist(o) { return m(o.pos) + (o.mur === "f" ? " m du coin gauche" : " m de la maison"); }
+  function num(v, a, z) { return typeof v === "number" && isFinite(v) && v >= a && v <= z; }
+  ops.forEach(function (op) {
+    if (!op || !TYPES[op.type] || !COTE_MUR[op.mur]) return;
+    if (op.f === "ouv") {
+      c.ouvertures.forEach(function (o) {
+        if (o.type !== op.type || o.mur !== op.mur) return;
+        var avant = JSON.stringify(o);
+        if (num(op.pos, 0, 20)) o.pos = op.pos; if (num(op.l, 0.3, 20)) o.l = op.l; if (num(op.h, 0.3, 4)) o.h = op.h; if (num(op.allege, 0, 3)) o.allege = op.allege;
+        if (JSON.stringify(o) !== avant) faits.push(TYPES[o.type] + " " + COTE_MUR[o.mur] + " : à " + dist(o));
+      });
+    } else if (op.f === "ajout" && num(op.pos, 0, 20) && num(op.l, 0.3, 20) && num(op.h, 0.3, 4)) {
+      var deja = c.ouvertures.some(function (o) { return o.type === op.type && o.mur === op.mur && Math.abs(o.pos - op.pos) < 0.05; });
+      if (deja) return;
+      var o = { type: op.type, mur: op.mur, pos: op.pos, l: op.l, h: op.h, allege: num(op.allege, 0, 3) ? op.allege : 0 };
+      c.ouvertures.push(o);
+      faits.push(TYPES[o.type] + " ajoutée " + COTE_MUR[o.mur] + " : " + m(o.l) + " × " + m(o.h) + " m, à " + dist(o) + (o.type === "fenetre" ? ", bas à " + m(o.allege) + " m du sol" : ""));
+    }
+  });
+  if (!faits.length) { dire("Ces changements sont déjà faits sur ce téléphone."); return true; }
+  if (!confirm("Faire ces changements sur votre projet ?\n\n• " + faits.join("\n• ") + "\n\nLe reste ne change pas.")) return true;
+  Object.assign(D, nettoyer(c), { saisi: true }); sauver(); dire("Changements faits : regardez le plan et la 3D.");
+  return true;
+}
 function importer() {
+  if (modifier()) return;
   var r = /^#projet=([A-Za-z0-9_-]*)/.exec(location.hash);
   if (!r) return;
   history.replaceState(null, "", location.pathname + location.search);
@@ -2464,7 +2506,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V15", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D : un vide (ravin) devant la terrasse. Le sol s'arrête au bord de la pièce et tombe d'une dizaine de mètres. Réglage « Un vide (ravin) » dans « Les cotes ».", "Matériel remis à zéro : seulement la structure (bois ou acier), la baie, les portes et le toit en bac acier isolé 10 cm. Le reste sera ajouté au fur et à mesure.", "Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste.", "3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V16", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Lien de modification : Claude peut vous envoyer un lien qui change seulement quelques mesures (portes, fenêtres…) de votre projet, après votre accord.", "3D : un vide (ravin) devant la terrasse. Le sol s'arrête au bord de la pièce et tombe d'une dizaine de mètres. Réglage « Un vide (ravin) » dans « Les cotes ».", "Matériel remis à zéro : seulement la structure (bois ou acier), la baie, les portes et le toit en bac acier isolé 10 cm. Le reste sera ajouté au fur et à mesure.", "Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
