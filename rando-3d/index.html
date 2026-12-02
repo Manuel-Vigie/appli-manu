@@ -5101,7 +5101,7 @@ Promise.race([document.fonts?document.fonts.ready:Promise.resolve(),new Promise(
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Replay Rando 3D", "version": "V102", "date": "26/10/2026", "cache": "rr3d-v", "nouveautes": ["Points d'eau ajoutés : ronds bleus E1, E2… sur la carte du rapport et sur la carte à imprimer, et une liste dans le rapport (kilomètre, type, distance du chemin, altitude). Ils viennent d'OpenStreetMap, à moins de 150 m du chemin : à vérifier, une source peut être à sec.", "Sur les cartes du rapport et sur la carte à imprimer, le parcours est maintenant en bleu marine (plus facile à distinguer des traits rouges de la carte IGN).", "« 🗺️ Carte à imprimer » tient maintenant sur UNE seule feuille A4 : tout le parcours, le plus détaillé possible, avec les tentes numérotées et leur liste (km, altitude) en bas de la feuille.", "Nouveau bouton « 🗺️ Carte à imprimer » dans le rapport : un PDF A4 avec la carte IGN au maximum de détails (zoom 16, jusqu'à 6 pages), le parcours en rouge, les kilomètres, les emplacements de tente numérotés, et une liste des emplacements avec altitude et coordonnées GPS."]};
+window.MAJ_APPLI={"nom": "Replay Rando 3D", "version": "V103", "date": "02/12/2026", "cache": "rr3d-v", "nouveautes": ["Boutons en relief (effet 3D) : ils ont une tranche sombre dessous, un reflet dessus, et ils s'enfoncent quand on les touche.", "Points d'eau ajoutés : ronds bleus E1, E2… sur la carte du rapport et sur la carte à imprimer, et une liste dans le rapport (kilomètre, type, distance du chemin, altitude). Ils viennent d'OpenStreetMap, à moins de 150 m du chemin : à vérifier, une source peut être à sec.", "Sur les cartes du rapport et sur la carte à imprimer, le parcours est maintenant en bleu marine (plus facile à distinguer des traits rouges de la carte IGN).", "« 🗺️ Carte à imprimer » tient maintenant sur UNE seule feuille A4 : tout le parcours, le plus détaillé possible, avec les tentes numérotées et leur liste (km, altitude) en bas de la feuille."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
@@ -5170,5 +5170,24 @@ window.MAJ_APPLI={"nom": "Replay Rando 3D", "version": "V102", "date": "26/10/20
   if(document.body) poser(); else document.addEventListener("DOMContentLoaded",poser);
   document.addEventListener("visibilitychange",function(){ if(!document.hidden) verifier(false); });
 })();
+
+// ---- boutons en relief (effet 3D) : dégradé lumineux, tranche sombre dessous, enfoncement au toucher ----
+{const st=document.createElement('style');st.id='btn3d';st.textContent=`
+.btn.btn{background-image:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.14) 48%,rgba(0,0,0,.07) 100%);border:1px solid rgba(0,0,0,.28);border-bottom-color:rgba(0,0,0,.4);border-radius:10px;
+ box-shadow:0 4px 0 rgba(0,0,0,.30),0 7px 10px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -2px 3px rgba(0,0,0,.08);
+ transform:translateY(0);transition:transform .07s ease,box-shadow .07s ease,filter .15s;text-shadow:0 1px 0 rgba(255,255,255,.35);-webkit-tap-highlight-color:transparent;margin-bottom:4px}
+.btn.btn.primary{background-image:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.06) 50%,rgba(0,0,0,.16) 100%);border-color:rgba(0,0,0,.25);border-bottom-color:rgba(0,0,0,.45);text-shadow:0 -1px 0 rgba(0,0,0,.3);
+ box-shadow:0 4px 0 rgba(0,0,0,.42),0 7px 10px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 3px rgba(0,0,0,.15)}
+.btn.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3),0 2px 4px rgba(0,0,0,.2),inset 0 2px 5px rgba(0,0,0,.25)}
+.btn.btn:disabled{box-shadow:0 2px 0 rgba(0,0,0,.18);filter:saturate(.6)}
+.rec-bar .btn.btn{text-shadow:0 -1px 0 rgba(0,0,0,.4)}
+.icon-btn.icon-btn{background-image:radial-gradient(circle at 35% 25%,rgba(255,255,255,.75),rgba(255,255,255,.1) 55%,rgba(0,0,0,.08));border:1px solid rgba(0,0,0,.28);box-shadow:0 4px 0 rgba(0,0,0,.30),0 7px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.8);transition:transform .07s,box-shadow .07s;margin-bottom:4px;-webkit-tap-highlight-color:transparent}
+.icon-btn.icon-btn.play{background-image:radial-gradient(circle at 35% 25%,rgba(255,255,255,.45),rgba(255,255,255,.05) 55%,rgba(0,0,0,.18));box-shadow:0 5px 0 rgba(0,0,0,.42),0 8px 12px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.5)}
+.icon-btn.icon-btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3),0 2px 4px rgba(0,0,0,.2),inset 0 2px 5px rgba(0,0,0,.25)}
+.seg{border-radius:10px;box-shadow:0 3px 0 rgba(0,0,0,.26),0 5px 8px rgba(0,0,0,.18);margin-bottom:3px}
+.seg button{background-image:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%,rgba(0,0,0,.06));transition:box-shadow .07s}
+.seg button[aria-pressed="true"]{background-image:linear-gradient(180deg,rgba(0,0,0,.22),rgba(0,0,0,0) 70%);box-shadow:inset 0 3px 6px rgba(0,0,0,.45)}
+@media (prefers-reduced-motion:reduce){.btn.btn{transition:none}}
+`;document.head.appendChild(st)}
 </script>
 <!-- MAJ:fin -->
