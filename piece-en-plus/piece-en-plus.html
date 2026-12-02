@@ -198,6 +198,20 @@
   .pdev table.dt th{background:var(--marine);color:#fff;text-align:left;padding:5px 6px;font-weight:700}
   .pdev table.dt td{padding:4px 6px;border-bottom:1px solid #E3DDCF;vertical-align:top;text-align:left}
   .pdev .num{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:50%;background:var(--marine);color:#fff;text-align:center;font-size:11px;font-weight:700}
+  .pbar .bintro{font-size:14px;line-height:1.45;margin:0 0 10px}
+  .pbar .bgrille{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  .pbar .bcarte{border:1px solid #E2D8BE;border-radius:12px;padding:10px}
+  .pbar .bdessin{background:#F6F4EE;border-radius:10px;padding:2px}.pbar .bdessin svg{height:120px}
+  .pbar .btete{display:flex;align-items:center;gap:8px;margin:8px 0 6px}.pbar .btete h3{margin:0}
+  .pbar .bn{width:26px;height:26px;border-radius:50%;background:var(--marine);color:var(--dore);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+  .pbar .binfos{display:flex;gap:8px;margin:0 0 6px}.pbar .binfos div{flex:1;background:#EEF2F7;border-radius:8px;padding:5px 9px}
+  .pbar .binfos small{display:block;color:#5A6372;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}.pbar .binfos b{font-size:19px;color:var(--marine)}
+  .pbar .binfos .bor{background:#FBF3DC}.pbar .binfos .bor b{color:#7A5B10}
+  .pbar ul{margin:0 0 8px;padding-left:18px;line-height:1.45}
+  .pbar .bprix{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-weight:700;color:var(--marine);border-top:1px solid #E3DDCF;padding-top:7px}
+  .pbar .bprix i,.pbar .bbas i{display:inline-block;width:56px;border-bottom:1px dotted #8A8F99;margin:0 3px}
+  .pbar .bbas{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0 4px;border:1px solid #E4D6AE;background:#FBF7EC;border-radius:10px;padding:9px 11px;font-weight:700;color:var(--marine)}
+  .pbar .bbas i{display:block;width:auto;height:22px;margin:0}
   .pdev .dpied{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;color:#8A8F99;font-size:11px;border-top:1px solid #E3DDCF;padding-top:5px;margin-top:8px}
   @media print{
     @page{size:A4;margin:12mm}
@@ -233,6 +247,20 @@
     #impression .pdev .num{width:5mm;height:5mm;line-height:5mm;font-size:7.5pt}
     #impression .pdev .dnote{font-size:8.6pt}
     #impression .pdev .dpied{position:absolute;left:0;right:0;bottom:0;font-size:7.6pt;padding-top:1.5mm;margin:0}
+    #impression .pdev.pbar{height:auto;overflow:visible}
+    #impression .pbar .dpied{position:static;margin-top:4mm}
+    #impression .pbar .bintro{font-size:10.2pt;margin-bottom:4mm}
+    #impression .pbar .bgrille{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4mm}
+    #impression .pbar .bcarte{break-inside:avoid;border-radius:4mm;padding:3mm 4mm 4mm}
+    #impression .pbar .bdessin svg{height:29mm}
+    #impression .pbar .btete h3{font-size:14pt}
+    #impression .pbar .bn{width:7mm;height:7mm;font-size:10pt}
+    #impression .pbar .binfos small{font-size:7.5pt}#impression .pbar .binfos b{font-size:15pt}
+    #impression .pbar ul{font-size:9.4pt;line-height:1.38;margin-bottom:2.5mm}
+    #impression .pbar .bprix{font-size:9.6pt;white-space:nowrap;flex-wrap:nowrap}
+    #impression .pbar .bprix i{width:12mm}
+    #impression .pbar .bbas{margin-top:4mm;font-size:10.5pt;border-radius:4mm;padding:4mm 5mm}
+    #impression .pbar .bbas i{height:6mm}
   }
 </style>
 </head>
@@ -1502,12 +1530,53 @@ function devisPages() {
     return '<section class="pdev"><div class="dtete">' + p[0] + '</div>' + p[1] + '<div class="dpied"><span>' + titre + ' · plan pour devis · ' + date + '</span><span>Dessin de principe : mesures à vérifier sur place · page ' + (i + 1) + ' / ' + pages.length + '</span></div></section>';
   }).join("");
 }
+/* ---- la demande de prix simple : les barres de la structure, avec leur dessin (V20) ---- */
+var devisMode = "barres";
+function devisBarres() {
+  var acier = enAcier(), S = materiel().filter(function (x) { return CLE_OSSATURE.test(x.cle) && !/\.divers$/.test(x.cle); });
+  var cartes = [];
+  S.forEach(function (x) {
+    var f = ficheDeLigne(x); if (!f) return;
+    var a = achatDe(f, x), lg = "", puces = [f.court.replace(/\.$/, "")];
+    a.specs.forEach(function (s) {
+      if (s[0] === "longueur") { lg = s[2]; return; }
+      if (s[0] === "poids") return;
+      var v = s[2] === "à calculer" ? "à me conseiller" : s[2], n = s[3] === "à faire calculer" ? "à me conseiller" : s[3];
+      puces.push(s[1] + " : <b>" + v + "</b>" + (n ? " (" + n + ")" : ""));
+    });
+    if (acier) puces.push("Acier galvanisé");
+    /* même profil, même longueur : une seule carte (ex. rails du bas + rails du haut) */
+    var cle = a.ligne.split(" · ").slice(0, 2).join(" · "), deja = acier && cartes.filter(function (c) { return c.cle === cle && /^acier\.(assise|lisse)/.test(x.cle) && /^acier\.(assise|lisse)/.test(c.x.cle); })[0];
+    if (deja) { deja.n += a.q; deja.nom = "Rails"; return; }
+    cartes.push({ cle: cle, x: x, f: f, nom: f.nom.replace(/ en (acier|bois)$/, ""), lg: lg, n: a.q, puces: puces });
+  });
+  var mot = acier ? "barre" : "pièce", baie = D.ouvertures.filter(function (o) { return o.mur === "f"; }).sort(function (a, b) { return b.l - a.l; })[0];
+  var html = cartes.map(function (c, i) {
+    if (/poutre/.test(c.x.cle) && baie) c.puces[0] = "Porte le toit au-dessus de la " + TYPES[baie.type].toLowerCase() + " de " + m(baie.l) + " m";
+    return '<div class="bcarte"><div class="bdessin">' + cadreDessin(c.f.dessin(), c.nom, "0 0 312 178") + '</div>' +
+      '<div class="btete"><span class="bn">' + (i + 1) + '</span><h3>' + c.nom + '</h3></div>' +
+      '<div class="binfos">' + (c.lg ? '<div><small>Longueur</small><b>' + c.lg + '</b></div>' : "") + '<div class="bor"><small>Nombre</small><b>' + c.n + " " + mot + (c.n > 1 ? "s" : "") + '</b></div></div>' +
+      '<ul>' + c.puces.map(function (p) { return '<li>' + p + '</li>'; }).join("") + '</ul>' +
+      '<div class="bprix"><span>Prix l' + (acier ? "a barre" : "a pièce") + ' : <i></i> €</span><span>Total : <i></i> €</span></div></div>';
+  }).join("");
+  var conseil = cartes.some(function (c) { return /poutre|lambourde/.test(c.x.cle); });
+  return '<section class="pdev pbar"><div class="dtete"><div class="dsur">Demande de prix</div><h1>' + (acier ? "Barres d'acier" : "Bois de structure") + ' pour une ossature</h1></div>' +
+    '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour ' + (acier ? "les barres ci-dessous, en <b>acier galvanisé</b>" : "les pièces de bois ci-dessous") + ', livraison comprise ? C\'est pour l\'ossature d\'une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m' + (D.toit ? "" : ", avec un toit en bac acier") + '. Merci.</p>' +
+    '<div class="bgrille">' + html + '</div>' +
+    '<div class="bbas"><div>Total<i></i></div><div>Livraison<i></i></div><div>Délai<i></i></div></div>' +
+    '<p class="dnote">Quantités comptées avec les chutes.' + (conseil ? " Pour la poutre et l'appui contre la maison, merci de me conseiller la section (le toit fait " + m(D.B) + " m de profondeur)." : "") + '</p>' +
+    '<div class="dpied"><span>Demande de prix · ' + (acier ? "barres d'acier" : "bois de structure") + ' · ' + new Date().toLocaleDateString("fr-FR") + '</span><span>Dessins de principe</span></div></section>';
+}
 function ecranDevis(z) {
   if (!enOssature()) { z.innerHTML = SANS_BOIS; return; }
-  z.innerHTML = alertes() + '<div class="carte"><p style="margin-top:0">Le plan de votre ossature, avec les pièces à couper et la liste des pièces, à envoyer pour <b>un devis</b>. Il suit vos mesures : refaites-le après chaque changement.</p>' +
+  var barres = devisMode === "barres";
+  z.innerHTML = alertes() + '<div class="choix" role="group" aria-label="Quel document" style="margin:0 0 10px">' +
+    [["barres", enAcier() ? "Prix des barres" : "Prix du bois"], ["plan", "Plan complet"]].map(function (v) { return '<button type="button" data-devis="' + v[0] + '" aria-pressed="' + (devisMode === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
+    '<div class="carte"><p style="margin-top:0">' + (barres ? "Une page simple, avec le dessin de chaque " + (enAcier() ? "barre" : "pièce") + ", pour demander un prix au vendeur." : "Le plan de votre ossature, avec les pièces à couper et la liste des pièces, à envoyer pour <b>un devis</b>.") + ' Il suit vos mesures : refaites-le après chaque changement.</p>' +
     '<button type="button" class="bouton" id="pdfDevis">Enregistrer en PDF</button><p class="note">Dans la fenêtre qui s\'ouvre, choisissez « Enregistrer au format PDF », puis envoyez le fichier par mail ou par message.</p></div>' +
-    '<div class="devis-ecran">' + devisPages() + '</div>';
+    '<div class="devis-ecran">' + (barres ? devisBarres() : devisPages()) + '</div>';
   $("#pdfDevis").addEventListener("click", function () { preparerImpression(); window.print(); });
+  z.querySelectorAll("[data-devis]").forEach(function (b) { b.addEventListener("click", function () { devisMode = b.dataset.devis; rendre(); }); });
 }
 
 /* ===================== Le matériel expliqué : dessins ===================== */
@@ -2362,7 +2431,7 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
     '<div class="outils">' + [["photos", "photo", "Photos"], ["murs", "ossature", "Mur par mur"], ["mairie", "mairie", "Mairie"]].map(function (o) {
       return '<button type="button" class="outil" data-aller="' + o[0] + '"><span class="oi">' + icone(o[1], 24) + '</span><span id="s-' + o[0] + '">' + o[2] + '</span></button>';
     }).join("") + '<button type="button" class="outil" id="partagerAcc"><span class="oi">' + icone("partage", 24) + '</span>Envoyer la liste</button></div>' +
-    (enOssature() ? '<button type="button" class="bouton clair devis-acc" data-aller="devis">' + icone("ossature", 22) + '<span>Plan de l\'ossature pour un devis</span></button>' : "");
+    (enOssature() ? '<button type="button" class="bouton clair devis-acc" data-aller="devis">' + icone("ossature", 22) + '<span>Pour un devis : prix et plan</span></button>' : "");
   brancherAccueil(P);
   z.querySelectorAll("[data-mode]").forEach(function (b) { b.addEventListener("click", function () { modeVue = b.dataset.mode; rendre(); }); });
   $("#partagerAcc").addEventListener("click", partager);
@@ -2615,7 +2684,7 @@ function partager() {
   else copier();
 }
 function preparerImpression() {
-  if (nomEcran() === "devis" && enOssature()) { $("#impression").innerHTML = devisPages(); return; }
+  if (nomEcran() === "devis" && enOssature()) { $("#impression").innerHTML = devisMode === "barres" ? devisBarres() : devisPages(); return; }
   var L = materiel(), faits = ["f", "g", "d"].filter(function (k) { return D.fermer[k]; });
   $("#impression").innerHTML = '<h1>Ma terrasse fermée</h1><p>' + m(D.A) + " × " + m(D.B) + " m · " + dec(surface(), 1) + " m² · hauteur " + m(D.H) + " m contre la maison, " + m(D.Hf) + " m devant · " + MATIERES[D.murs] + " · le " + new Date().toLocaleDateString("fr-FR") + '</p>' +
     (problemes().length ? '<p><b>À corriger :</b> ' + problemes().join(" ") + '</p>' : "") +
@@ -2716,7 +2785,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V19", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Nouveau : « Plan de l'ossature pour un devis » sur l'accueil. Plan, coupe, toit, chaque mur avec les pièces à couper et la liste des pièces, à enregistrer en PDF.", "Le lien de modification sait aussi changer un réglage (toit de la maison, décor, rocher, ravin, murs).", "3D : le toit de la maison en bac acier est maintenant identique à celui de l'extension (même panneau, même couleur).", "Lien de modification : Claude peut vous envoyer un lien qui change seulement quelques mesures (portes, fenêtres…) de votre projet, après votre accord."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V20", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["« Pour un devis » : une page simple « Prix des barres », avec le dessin, la longueur et le nombre de chaque barre, à enregistrer en PDF. Le plan complet reste à côté.", "Nouveau : « Plan de l'ossature pour un devis » sur l'accueil. Plan, coupe, toit, chaque mur avec les pièces à couper et la liste des pièces, à enregistrer en PDF.", "Le lien de modification sait aussi changer un réglage (toit de la maison, décor, rocher, ravin, murs).", "3D : le toit de la maison en bac acier est maintenant identique à celui de l'extension (même panneau, même couleur)."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
