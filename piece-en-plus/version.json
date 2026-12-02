@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V13",
- "date": "01/12/2026",
+ "version": "V14",
+ "date": "02/12/2026",
  "nouveautes": [
+  "Matériel remis à zéro : seulement la structure (bois ou acier), la baie, les portes et le toit en bac acier isolé 10 cm. Le reste sera ajouté au fur et à mesure.",
   "Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste.",
   "3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte.",
-  "Correction : après une mise à jour, la nouvelle 3D se charge tout de suite (le téléphone gardait parfois l'ancienne).",
-  "3D en montagne : rocher d'un côté (la maison encastrée), jardin, escalier et arbres de l'autre ; la pièce prend toute la terrasse. Toit de la maison en tuiles ou en tôle. Réglages dans « Les cotes »."
+  "Correction : après une mise à jour, la nouvelle 3D se charge tout de suite (le téléphone gardait parfois l'ancienne)."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v13"
+  "cache": "piece-en-plus-app-v14"
  },
  "fichiers": [
   "piece-en-plus.html"

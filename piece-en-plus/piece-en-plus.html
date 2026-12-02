@@ -229,7 +229,7 @@ var DEPART = {
     { type: "fenetre", pos: 0.9, l: 0.9, h: 1.1, allege: 3.4 },
     { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
   ] },
-  decor: "plat", rocher: "d", toitMaison: "tuiles", chiffre: "tout",
+  decor: "plat", rocher: "d", toitMaison: "tuiles",
   prix: {}, coches: {}, achetes: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
@@ -275,7 +275,6 @@ function nettoyer(r) {
     fermer: { g: f.g !== false, f: f.f !== false, d: f.d !== false },
     toit: r.toit === true, sol: r.sol !== false,
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: parmi(r.fini, ["enduit", "bardage"], "enduit"),
-    chiffre: parmi(r.chiffre, ["tout", "structure"], "tout"),
     decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"),
     ouvertures: liste(r.ouvertures).map(function (o, i) {
       return { id: i + 1, type: parmi(o.type, Object.keys(TYPES), "fenetre"), mur: parmi(o.mur, ["g", "f", "d"], "f"),
@@ -375,17 +374,15 @@ function conseils() {
 /* ===================== Liste du matériel ===================== */
 /* Prix de départ en € TTC, relevés en ligne le 30/11/2026 pour les principaux postes (détail et sources : JOURNAL.md),
    estimés pour les petites fournitures. Modifiables dans l'écran Matériel. */
-/* « Ce que je compte » : tout le matériel, ou seulement la structure (bois, acier…) et les ouvertures,
-   quand le reste (isolant, plaques, enduit, toit, sol) n'est pas encore choisi. Rien n'est effacé : on filtre. */
-var CLES_STRUCTURE = ["acier.montant.", "acier.assise", "acier.lisse", "acier.divers", "acier.poutre.", "acier.lambourde.", "acier.chevron.",
+/* Le matériel compté, pour l'instant (demande du 02/12/2026) : la structure bois ou acier (avec ses vis et équerres),
+   les ouvertures (baie, portes) et le toit en bac acier isolé 10 cm (avec ses fixations). Le reste sera ajouté au fur
+   et à mesure : les autres lignes restent écrites dans materielTout() mais ne sont plus comptées ni affichées. */
+var CLES_GARDEES = ["acier.montant.", "acier.assise", "acier.lisse", "acier.divers", "acier.poutre.", "acier.lambourde.", "acier.chevron.",
   "bois.montant.", "bois.assise", "bois.lisse", "bois.divers", "toit.poutre.", "toit.lambourde.", "toit.chevron.",
-  "alu.poteau", "alu.rail", "alu.divers", "par.acier", "par.beton", "par.linteau."];
-function deStructure(x) { return x.groupe === "Ouvertures" || CLES_STRUCTURE.some(function (c) { return x.cle.indexOf(c) === 0; }); }
-function seulStructure() { return D.chiffre === "structure"; }
+  "alu.poteau", "alu.rail", "alu.divers", "par.acier", "par.beton", "par.linteau.", "toit.panneau", "toit.divers"];
+function gardee(x) { return x.groupe === "Ouvertures" || CLES_GARDEES.some(function (c) { return x.cle.indexOf(c) === 0; }); }
 function materiel() {
-  var L = materielTout();
-  if (!seulStructure()) return L;
-  return L.filter(deStructure).map(function (x) {
+  return materielTout().filter(gardee).map(function (x) {
     if (x.cle === "acier.divers" || x.cle === "bois.divers") x.nom = x.cle === "acier.divers" ? "Vis autoperceuses et équerres" : "Vis et équerres";
     return x;
   });
@@ -1142,7 +1139,7 @@ function etapes() {
   ].filter(Boolean);
 }
 function aPreparer(e, P) {
-  var L = materielTout(), t = "", K = enAcier() ? "acier." : "bois.";
+  var L = materiel(), t = "", K = enAcier() ? "acier." : "bois.";
   function mat() {
     [].slice.call(arguments).forEach(function (cle) {
       L.filter(function (x) { return x.cle.indexOf(cle) === 0; }).forEach(function (x) { t += ligneTexte(x.nom, qte(x)); });
@@ -1547,7 +1544,7 @@ var COUCHES = {
   sol: [["stratifie", "stratifie"], ["souscouche", "souscouche"], ["osb", "dalle"], ["lambourde", "lambourde", "isolant-sol"]]
 };
 function planFiches(on) {
-  var L = materielTout(), la = FICHES.filter(function (f) { return f.on === on && lignesDe(f, L).length; });
+  var L = materiel(), la = FICHES.filter(function (f) { return f.on === on && lignesDe(f, L).length; });
   function present(id) { return la.some(function (f) { return f.id === id; }); }
   var couches = [], points = {}, num = {}, ordre = [];
   function placer(id, n) { if (present(id) && !num[id]) { num[id] = n; ordre.push(id); return true; } return false; }
@@ -1576,7 +1573,7 @@ function ecranExpliquer(z) {
   var presents = ongletsPresents();
   if (!presents.length) { z.innerHTML = alertes() + '<div class="carte"><p>Aucun matériel pour le moment : vérifiez les cotes.</p></div>'; return; }
   if (!presents.some(function (o) { return o[0] === onglet; })) onglet = presents[0][0];
-  var P = planFiches(onglet), L = materielTout();
+  var P = planFiches(onglet), L = materiel();
   function rang(id) {
     var f = fiche(id), q = quantite(f, L), n = P.num[id];
     return '<button type="button" class="rang' + (id === ficheChoisie ? " ici" : "") + '" data-fiche="' + id + '">' + (n ? '<span class="n">' + n + '</span>' : "") +
@@ -1910,7 +1907,7 @@ function vignetteFiche(id) {
 
 /* ---- A. la fiche d'achat ---- */
 function ecranFiche(z) {
-  var L = materielTout(), f = fiche(ficheChoisie);
+  var L = materiel(), f = fiche(ficheChoisie);
   if (!f || !lignesDe(f, L).length) {
     var p = ongletsPresents();
     if (!p.length) { ecranExpliquer(z); return; }
@@ -1972,9 +1969,7 @@ function ecranCourses(z) {
       (modePrix && idx >= 0 ? '<div class="article prix-ligne"><div class="bas"><label>Prix l\'unité (' + L[idx].unite.replace(/s$/, "") + ') <input type="text" inputmode="decimal" data-prix="' + idx + '" value="' + dec(L[idx].pu).replace(/\s/g, "") + '"> €</label><span id="t' + idx + '">' + eur(L[idx].total) + '</span></div></div>' : "");
   }
   z.innerHTML = alertes() +
-    '<div class="carte"><h2>Ce que je compte</h2><div class="choix" role="group" aria-label="Ce que je compte">' + [["structure", "Structure, portes et baie"], ["tout", "Tout le matériel"]].map(function (v) {
-      return '<button type="button" data-chiffre="' + v[0] + '" aria-pressed="' + ((D.chiffre || "tout") === v[0]) + '">' + v[1] + '</button>';
-    }).join("") + '</div>' + (seulStructure() ? '<p class="note">' + PAS_COMPTE + '</p>' : "") + '</div>' +
+    '<p class="note">' + PAS_COMPTE + '</p>' +
     '<div class="ctete"><div class="l1"><span>' + MATIERES[D.murs] + ' · ' + n + ' articles</span><b id="total">≈ ' + eur(total(L)) + '</b></div>' +
     '<div class="barre" role="progressbar" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + faits + '"><i style="width:' + Math.round(faits / Math.max(1, n) * 100) + '%"></i></div>' +
     '<small>' + faits + ' acheté' + (faits > 1 ? "s" : "") + ' sur ' + n + (faits ? ' · reste ≈ ' + eur(reste) : "") + ' · ≈ ' + kg(C.poids) + ' à transporter</small></div>' +
@@ -1996,7 +1991,6 @@ function ecranCourses(z) {
     (enAcier() ? '<p class="conseil">Acier : le prix des profilés porteurs et de la poutre est estimé, demandez un devis. Les montants fins pour cloisons de plâtre ne conviennent pas.</p>' : "");
   z.querySelectorAll("[data-achat]").forEach(function (b) { b.addEventListener("click", function () { D.achetes = D.achetes || {}; if (D.achetes[b.dataset.achat]) delete D.achetes[b.dataset.achat]; else D.achetes[b.dataset.achat] = true; sauver(); var y = window.scrollY; rendre(); window.scrollTo(0, y); }); });
   z.querySelectorAll("[data-filtre]").forEach(function (b) { b.addEventListener("click", function () { filtreCourses = b.dataset.filtre; rendre(); }); });
-  z.querySelectorAll("[data-chiffre]").forEach(function (b) { b.addEventListener("click", function () { D.chiffre = b.dataset.chiffre; sauver(); rendre(); }); });
   z.querySelectorAll("button[data-fiche]").forEach(function (b) { b.addEventListener("click", function () { ficheChoisie = b.dataset.fiche; aller("fiche"); }); });
   z.querySelectorAll("input[data-prix]").forEach(function (inp) {
     var x = L[+inp.dataset.prix];
@@ -2030,7 +2024,7 @@ function ecranVendeur(z) {
 /* le texte envoyé par message : par rayon, avec ce qu'on demande */
 function texteListe() {
   var C = courses();
-  return "Terrasse à fermer : " + m(D.A) + " × " + m(D.B) + " m, hauteur " + m(D.H) + " m contre la maison, " + m(D.Hf) + " m devant (" + MATIERES[D.murs] + ")\n" + (seulStructure() ? "Seulement la structure, les portes et la baie (le reste n'est pas encore choisi)\n" : "") +
+  return "Terrasse à fermer : " + m(D.A) + " × " + m(D.B) + " m, hauteur " + m(D.H) + " m contre la maison, " + m(D.Hf) + " m devant (" + MATIERES[D.murs] + ")\n" + "Pour l'instant : structure, baie, portes et toit en bac acier (le reste sera ajouté)\n" +
     C.rayons.map(function (r) {
       return "\n" + r.nom.toUpperCase() + "\n" + r.lignes.map(function (x) { return (achete(x.cle) ? "[acheté] " : "- ") + x.q + " " + x.u + " : " + x.ref + (x.prix !== null ? " (" + eur(x.prix) + ")" : ""); }).join("\n");
     }).join("\n") + "\n\nTotal indicatif, sans la pose : " + eur(C.total) + "\nTailles et poids courants, à confirmer en magasin.";
@@ -2110,11 +2104,11 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
       }).join("") + '<p class="note">Dessin de principe. ' + aCalculer() + '</p></div>' : "") +
     '<div class="resume3"><div><small>Surface</small><b>' + dec(surface(), 1) + ' m²</b><span>' + m(D.A) + " × " + m(D.B) + ' m</span></div>' +
     '<div><small>' + (D.H === D.Hf ? "Hauteur" : "Toit") + '</small><b>' + (D.H === D.Hf ? m(D.H) + " m" : m(D.H) + " → " + m(D.Hf)) + '</b><span>' + (D.toit ? "toit déjà là" : D.H === D.Hf ? "toit plat" : "pente " + dec(pente() * 100, 1) + " %") + '</span></div>' +
-    '<div><small>Matériel</small><b>≈ ' + eur(total(L)) + '</b><span>' + (seulStructure() ? "structure, portes, baie" : "sans la pose") + '</span></div></div>' +
+    '<div><small>Matériel</small><b>≈ ' + eur(total(L)) + '</b><span>sans la pose</span></div></div>' +
     (oss ? '<div class="carte"><h2>Bois ou acier ?</h2><div class="choix compare" role="group" aria-label="Matière de la structure">' + [["bois", "Bois"], ["acier", "Acier"]].map(function (v) {
         var x = resume(v[0]);
         return '<button type="button" data-matiere="' + v[0] + '" aria-pressed="' + (D.murs === v[0]) + '"><span>' + v[1] + '</span><b>≈ ' + eur(x.prix) + '</b><small>' + x.pieces + ' pièces de structure</small></button>';
-      }).join("") + '</div><p class="note">Touchez pour voir toute la pièce dans l\'une ou l\'autre. ' + (seulStructure() ? "Structure, portes et baie seulement, sans la pose." : "Matériel complet, sans la pose.") + '</p></div>' : "") +
+      }).join("") + '</div><p class="note">Touchez pour voir toute la pièce dans l\'une ou l\'autre. Structure, baie, portes et toit, sans la pose.</p></div>' : "") +
     etapesProjet() +
     '<div class="outils">' + [["photos", "photo", "Photos"], ["murs", "ossature", "Mur par mur"], ["mairie", "mairie", "Mairie"]].map(function (o) {
       return '<button type="button" class="outil" data-aller="' + o[0] + '"><span class="oi">' + icone(o[1], 24) + '</span><span id="s-' + o[0] + '">' + o[2] + '</span></button>';
@@ -2357,7 +2351,7 @@ ECRANS.mairie = { titre: "Mairie et démarches", faire: function (z) {
 } };
 
 /* ===================== Partage, image, impression ===================== */
-var PAS_COMPTE = "Seulement la structure (montants, rails, poutre, chevrons) et les ouvertures. Pas encore comptés : isolant, panneaux, plaques, enduit ou bardage, couverture du toit, gouttière, sol. Pour comparer : « Bois ou acier ? » sur l'accueil.";
+var PAS_COMPTE = "Pour l'instant : la structure (bois ou acier), la baie, les portes et le toit en bac acier isolé 10 cm, avec leurs vis et fixations. Le reste sera ajouté au fur et à mesure.";
 var NON_COMPRIS = "Non compris : pose, étude et renfort de la terrasse, électricité, chauffage, peinture, outillage, livraison.";
 function partager() {
   var t = texteListe();
@@ -2373,7 +2367,7 @@ function preparerImpression() {
     (problemes().length ? '<p><b>À corriger :</b> ' + problemes().join(" ") + '</p>' : "") +
     (conseils().length ? '<p><b>À faire valider :</b> ' + conseils().join(" ") + '</p>' : "") +
     '<div class="grand">' + planSVG() + '</div><div class="faces">' + faits.map(faceSVG).join("") + '</div>' +
-    '<div class="liste"><h1>Liste du matériel' + (seulStructure() ? " : structure, portes et baie" : "") + '</h1><table><tr><th>Article</th><th>Quantité</th><th>Prix l\'unité</th><th>Total</th></tr>' +
+    '<div class="liste"><h1>Liste du matériel (pour l\'instant)</h1><table><tr><th>Article</th><th>Quantité</th><th>Prix l\'unité</th><th>Total</th></tr>' +
     L.map(function (x) {
       var f = ficheDeLigne(x), a = f && achatDe(f, x);
       return '<tr><td>' + x.nom + (a && !a.divers ? '<br><small>' + a.ref + '</small>' : "") + '</td><td>' + qte(x) + (a && !a.divers && (a.u !== x.unite || a.q !== x.q) ? '<br><small>soit ' + a.q + " " + a.u + '</small>' : "") + '</td><td>' + dec(x.pu) + ' €</td><td>' + eur(x.total) + '</td></tr>';
@@ -2468,7 +2462,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V13", "date": "01/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste.", "3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte.", "Correction : après une mise à jour, la nouvelle 3D se charge tout de suite (le téléphone gardait parfois l'ancienne).", "3D en montagne : rocher d'un côté (la maison encastrée), jardin, escalier et arbres de l'autre ; la pièce prend toute la terrasse. Toit de la maison en tuiles ou en tôle. Réglages dans « Les cotes »."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V14", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Matériel remis à zéro : seulement la structure (bois ou acier), la baie, les portes et le toit en bac acier isolé 10 cm. Le reste sera ajouté au fur et à mesure.", "Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste.", "3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte.", "Correction : après une mise à jour, la nouvelle 3D se charge tout de suite (le téléphone gardait parfois l'ancienne)."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
