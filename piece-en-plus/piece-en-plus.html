@@ -229,7 +229,7 @@ var DEPART = {
     { type: "fenetre", pos: 0.9, l: 0.9, h: 1.1, allege: 3.4 },
     { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
   ] },
-  decor: "plat", rocher: "d", toitMaison: "tuiles",
+  decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui",
   prix: {}, coches: {}, achetes: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
@@ -275,7 +275,7 @@ function nettoyer(r) {
     fermer: { g: f.g !== false, f: f.f !== false, d: f.d !== false },
     toit: r.toit === true, sol: r.sol !== false,
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: parmi(r.fini, ["enduit", "bardage"], "enduit"),
-    decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"),
+    decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"), ravin: parmi(r.ravin, ["oui", "non"], "oui"),
     ouvertures: liste(r.ouvertures).map(function (o, i) {
       return { id: i + 1, type: parmi(o.type, Object.keys(TYPES), "fenetre"), mur: parmi(o.mur, ["g", "f", "d"], "f"),
         l: nb(o.l, 0.3, 20, 1), h: nb(o.h, 0.3, 4, 1), pos: nb(o.pos, 0, 20, 0), allege: nb(o.allege, 0, 3, 0) };
@@ -773,7 +773,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "2fac0d17";
+var VERSION_3D = "5bf50565";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -788,7 +788,7 @@ function charger3D(fini) {
 function fermer3D() { if (vue3d) { try { vue3d.detruire(); } catch (e) {} vue3d = null; } }
 function donnees3D(plus) {
   return Object.assign({ A: D.A, B: D.B, H: D.H, Hf: D.Hf, fermer: D.fermer, toit: D.toit, sol: D.sol, murs: D.murs, fini: D.fini, maison: D.maison,
-    decor: D.decor, rocher: D.rocher, toitMaison: D.toitMaison,
+    decor: D.decor, rocher: D.rocher, toitMaison: D.toitMaison, ravin: D.ravin,
     ouvertures: ouvertures(), acier: enAcier() }, plus || {});
 }
 /* monte la 3D dans el ; siEchec() redonne le dessin de repli */
@@ -2209,7 +2209,9 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
       }).join("") + '<div class="choix grille"><button type="button" data-ajouter-m="fenetre">+ Fenêtre maison</button><button type="button" data-ajouter-m="porte">+ Porte maison</button></div>' : "") + '</div>' +
     '<div class="carte"><h2>Autour de la maison</h2><p class="question">Le terrain (pour la 3D)</p>' + choix("decor", [["plat", "Plat, avec pelouse"], ["montagne", "En montagne"]], D.decor) +
       (D.decor === "montagne" ? '<p class="question">Le rocher, vu de face</p>' + choix("rocher", [["g", "À gauche"], ["d", "À droite"]], D.rocher) +
-        '<p class="note">En montagne, la pièce prend toute la terrasse. Côté rocher : l\'escalier part de la porte, face à elle, et le chemin descend le long du rocher. Côté jardin : un petit palier devant la porte. Sous la pièce, devant : un mur de pierres.</p>' : "") + '</div>' +
+        '<p class="note">En montagne, la pièce prend toute la terrasse. Côté rocher : l\'escalier part de la porte, face à elle, et le chemin descend le long du rocher. Côté jardin : un petit palier devant la porte. Sous la pièce, devant : un mur de pierres (sauf s\'il y a un vide).</p>' : "") +
+      '<p class="question">Un vide (ravin) devant la terrasse (pour la 3D)</p>' + choix("ravin", [["oui", "Oui"], ["non", "Non"]], D.ravin) +
+      '<p class="note">Le sol s\'arrête au bord de la pièce et tombe d\'une dizaine de mètres, sans mur de pierres. Le fond est boisé et l\'autre rive remonte plus loin.</p></div>' +
     '<button type="button" class="bouton" data-aller="accueil">Terminé</button><p class="note">Tout est enregistré au fur et à mesure, sur ce téléphone.</p>';
   z.querySelectorAll("input[data-cle]").forEach(function (i) {
     function cible() {
@@ -2462,7 +2464,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V14", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Matériel remis à zéro : seulement la structure (bois ou acier), la baie, les portes et le toit en bac acier isolé 10 cm. Le reste sera ajouté au fur et à mesure.", "Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste.", "3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte.", "Correction : après une mise à jour, la nouvelle 3D se charge tout de suite (le téléphone gardait parfois l'ancienne)."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V15", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D : un vide (ravin) devant la terrasse. Le sol s'arrête au bord de la pièce et tombe d'une dizaine de mètres. Réglage « Un vide (ravin) » dans « Les cotes ».", "Matériel remis à zéro : seulement la structure (bois ou acier), la baie, les portes et le toit en bac acier isolé 10 cm. Le reste sera ajouté au fur et à mesure.", "Liste de courses : choix « Structure, portes et baie » pour ne compter que la structure (bois ou acier) et les ouvertures, en attendant de choisir le reste.", "3D en montagne d'après votre photo : côté rocher, l'escalier part de la porte, face à elle, et le chemin descend ; côté jardin, un petit palier devant la porte."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

@@ -226,13 +226,44 @@ function construire(d, mat) {
   var tg = Math.min(-0.6, hg - 0.2), td = Math.max(A + 0.6, hd + 0.2), tp = B + 1.4;
   var montagne = d.decor === "montagne", cr = d.rocher === "g" ? "g" : "d", PROF = M ? 8 : 0.3;
   if (montagne) { tg = 0; td = A; tp = B; }
+  /* le vide (ravin) devant la terrasse : le sol s'arrête au bord, tombe de PRAV mètres presque à la verticale,
+     le fond est plat sur LV mètres, puis l'autre rive remonte. u = distance depuis le bord (en mètres). */
+  var RAVIN = d.ravin === "oui", PRAV = 10, LV = 13, bordR = tp + 0.25, finR = 34;
+  function hRavin(u, n) {
+    var h = -0.12 - PRAV * adoucir(0, 1.8, u) + n * 0.6 * adoucir(0.5, 3, u);
+    if (u > LV) h += (PRAV - 1) * adoucir(LV, LV + 10, u) + Math.max(0, u - LV - 10) * 0.1;
+    return h;
+  }
+  /* falaise en roche près du bord, puis fond de vallon boisé */
+  var vertFond = new Color(0x445E2E);
+  function teinteRavin(c, u, roche, y) {
+    var f = adoucir(0.05, 0.5, u) * (1 - adoucir(2.2, 3.8, u));
+    c.lerp(vertFond, adoucir(1.2, 4, u) * 0.7);
+    c.lerp(roche, f);
+    c.multiplyScalar(1 - 0.14 * f * (0.5 + 0.5 * Math.sin(y * 4.2))); /* strates de la roche */
+  }
   var hauteurSol = function () { return -0.12; };
   if (!montagne) {
-    var gazon = new Mesh(uvMetres(new PlaneGeometry(60, 60).rotateX(-Math.PI / 2), 1), mat.herbe);
+    var gz1 = RAVIN ? bordR : 36;
+    var gazon = new Mesh(uvMetres(new PlaneGeometry(60, gz1 + 24).rotateX(-Math.PI / 2), 1), mat.herbe);
     gazon.material.map.repeat.set(1 / 3, 1 / 3); gazon.material.bumpMap.repeat.set(1 / 3, 1 / 3);
-    gazon.position.set(A / 2, -0.12, 6); gazon.receiveShadow = true; decor.add(gazon);
+    gazon.position.set(A / 2, -0.12, (gz1 - 24) / 2); gazon.receiveShadow = true; decor.add(gazon);
     var dal = boite(td - tg, 0.12, tp, mat.dalle, (tg + td) / 2, -0.06, tp / 2, false); decor.add(dal);
     [[tg - 0.03, td + 0.03, tp + 0.03]].forEach(function (b) { decor.add(boite(b[1] - b[0], 0.14, 0.06, mat.pierre, (b[0] + b[1]) / 2, -0.05, b[2], false)); });
+    if (RAVIN) {
+      /* terrain du vide : une grille qui part du bord de la pelouse */
+      var rx0 = A / 2 - 30, rx1 = A / 2 + 30, gR = new PlaneGeometry(rx1 - rx0, finR, Math.round((rx1 - rx0) / 0.5), Math.round(finR / 0.4)).rotateX(-Math.PI / 2).translate((rx0 + rx1) / 2, 0, bordR + finR / 2);
+      var PR = gR.attributes.position, colR = [], cR = new Color(), hb1 = new Color(0x6E8A3E), hb2 = new Color(0x587631), rc1 = new Color(0x9C978C), rc2 = new Color(0x7E7A72);
+      for (var ir = 0; ir < PR.count; ir++) {
+        var xr = PR.getX(ir), zr = PR.getZ(ir), ur = zr - bordR, nr = fbm(xr * 0.33, zr * 0.33);
+        var yr = hRavin(ur, nr); PR.setY(ir, yr);
+        cR.copy(hb1).lerp(hb2, 0.5 + fbm(xr * 0.9 + 3, zr * 0.9) * 0.5);
+        teinteRavin(cR, ur, new Color().copy(rc1).lerp(rc2, 0.5 + 0.5 * fbm(xr * 0.6, zr * 0.6 + 7)), yr);
+        colR.push(cR.r, cR.g, cR.b);
+      }
+      gR.setAttribute("color", new Float32BufferAttribute(colR, 3)); gR.computeVertexNormals(); uvMetres(gR, 1);
+      var terrainR = new Mesh(gR, mat.terrain); terrainR.receiveShadow = true; decor.add(terrainR);
+    }
   } else hauteurSol = montagneSol();
 
   function montagneSol() {
@@ -265,7 +296,15 @@ function construire(d, mat) {
       if (b > 0) h -= b * 0.42 - n * 0.3 * adoucir(0, 1, b);
       return h + n * 0.03;
     }
+    /* avec le vide : au-delà du bord de la terrasse, le sol tombe (on garde le plus bas des deux près du bord) */
     function sol(x, z) {
+      if (RAVIN && z > bordR) {
+        var ur = z - bordR, hv = hRavin(ur, fbm(x * 0.33, z * 0.33));
+        return ur > 3 ? hv : Math.min(sol0(x, bordR), hv);
+      }
+      return sol0(x, z);
+    }
+    function sol0(x, z) {
       var n = fbm(x * 0.33, z * 0.33), s = cote(x), t = adoucir(-1.2, -0.2, z);
       var hr = rocher(s, z, n) * (1 - t) + devantR(s, z, n) * t, w = adoucir(-0.3, 1.3, s) * (1 - t) + adoucir(-0.5, 0.15, s) * t;
       var h = jardin(x, z, n) * (1 - w) + hr * w;
@@ -275,7 +314,7 @@ function construire(d, mat) {
       return h;
     }
     /* le terrain : une grille de 35 cm, couleur d'herbe ou de roche */
-    var x0 = (cr === "d" ? hg - 22 : hg - 18), x1 = (cr === "d" ? hd + 18 : hd + 22), z0 = -PROF - 28, z1 = tp + 20;
+    var x0 = (cr === "d" ? hg - 22 : hg - 18), x1 = (cr === "d" ? hd + 18 : hd + 22), z0 = -PROF - 28, z1 = tp + (RAVIN ? finR : 20);
     var nx = Math.round((x1 - x0) / 0.4), nz = Math.round((z1 - z0) / 0.4);
     var g = new PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
     var P = g.attributes.position, col = [], c = new Color(), herbe = new Color(0x6E8A3E), herbe2 = new Color(0x587631), roc = new Color(0x9C978C), roc2 = new Color(0x7E7A72), mousse = new Color(0x6F7A4A), terre = new Color(0x8A7556);
@@ -288,6 +327,7 @@ function construire(d, mat) {
       var cr2 = new Color().copy(roc).lerp(roc2, 0.5 + 0.5 * fbm(x * 0.6, z * 0.6 + 7));
       if (n > 0.35) cr2.lerp(mousse, (n - 0.35) * 1.4);
       c.lerp(cr2, w);
+      if (RAVIN && z > bordR) teinteRavin(c, z - bordR, cr2, y);
       col.push(c.r, c.g, c.b);
     }
     g.setAttribute("color", new Float32BufferAttribute(col, 3)); g.computeVertexNormals(); uvMetres(g, 1);
@@ -320,7 +360,8 @@ function construire(d, mat) {
     /* la terrasse (sous la pièce), le mur de pierres dessous, le palier et l'escalier côté jardin */
     var deck = boite(A, 0.12, B, mat.lames, A / 2, -0.06, B / 2, false); decor.add(deck);
     var xa = cr === "d" ? x0 : -0.15, xb3 = cr === "d" ? A + 0.15 : x1;
-    var mf = boite(xb3 - xa, 2.8, 0.3, mat.pierres, (xa + xb3) / 2, -1.4, B - 0.1, false); decor.add(mf);
+    /* avec le vide, pas de mur de pierres devant : la pièce est au bord de la falaise */
+    if (!RAVIN) { var mf = boite(xb3 - xa, 2.8, 0.3, mat.pierres, (xa + xb3) / 2, -1.4, B - 0.1, false); decor.add(mf); }
     var xs = cr === "d" ? A : 0, ms = boite(0.3, 2.8, B, mat.pierres, xs, -1.4, B / 2, false); decor.add(ms);
     /* côté jardin : le petit palier en pierre devant la porte */
     if (pJ) { var palier = boite(LJ, 0.14, zj1 - zj0, mat.dalle, eG + sg * LJ / 2, -0.07, (zj0 + zj1) / 2, false); palier.receiveShadow = true; decor.add(palier); }
@@ -537,9 +578,17 @@ function construire(d, mat) {
     for (var i = 0; i < (nb || 16); i++) boule((0.32 + r() * 0.28) * t * (nb ? 1.6 : 1), nb ? 1 : 2, x + (r() - 0.5) * (nb ? 1.3 : 1.7) * t, y + (nb ? 1.25 + r() * 1.1 : 1.65 + r() * 1.0) * t, z + (r() - 0.5) * (nb ? 1.2 : 1.5) * t, teinte.clone().offsetHSL(0, 0, (r() - 0.5) * 0.07));
   }
   if (!montagne) {
-    arbre(td + 3.6, B + 0.6, 1.2); arbre(tg - 3.2, B + 3.5, 1.05); arbre(tg - 4.5, -3, 1.3);
+    arbre(td + 3.6, B + 0.6, 1.2); arbre(tg - 3.2, RAVIN ? B + 0.2 : B + 3.5, 1.05); arbre(tg - 4.5, -3, 1.3);
     var r2 = hasard(42);
     for (var hx = tg - 6; hx < td + 6; hx += 0.7) { var bu = new Mesh(new IcosahedronGeometry(0.55 + r2() * 0.15, 1), mat.haie); bu.position.set(hx, 0.35, -prof3() - 4); bu.scale.y = 1.4; bu.castShadow = true; decor.add(bu); }
+  }
+  if (RAVIN) {
+    /* la forêt au fond du vide et sur l'autre rive : grands arbres simples, posés sur le sol du vide */
+    var rg = hasard(23), qx0 = (montagne ? hg - 20 : A / 2 - 28), qx1 = (montagne ? hd + 20 : A / 2 + 28);
+    for (var q = 0; q < 70; q++) {
+      var qx = qx0 + rg() * (qx1 - qx0), qu = 2.4 + rg() * 30, qz = bordR + qu;
+      arbre(qx, qz, 2.0 + rg() * 1.4, hRavin(qu, fbm(qx * 0.33, qz * 0.33)), 7);
+    }
   }
   function prof3() { return M ? 8 : 2; }
   if (troncsG.length) { var mt = new Mesh(mergeGeometries(troncsG), mat.tronc); mt.castShadow = true; decor.add(mt); }
