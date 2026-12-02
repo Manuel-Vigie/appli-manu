@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **suivre mes congés** : combien de jours il reste (un anneau par compteur : congés payés, RTT…), le prochain congé en grand, un calendrier du mois et la liste de ce qui est posé. Pensée pour le téléphone, elle marche aussi sur PC.
-Version actuelle : **V24 · 02/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V25 · 02/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/conges/conges.html
@@ -12,7 +12,7 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 |---|---|
 | `conges.html` | L'appli entière |
 | `conges-manifest.webmanifest` | Nom, icônes, adresse de démarrage (`start_url`) |
-| `conges-sw.js` | Mode hors connexion : garde seulement l'enveloppe de l'appli. Contient `CACHE = 'conges-app-v24'` |
+| `conges-sw.js` | Mode hors connexion : garde seulement l'enveloppe de l'appli. Contient `CACHE = 'conges-app-v25'` |
 | `version.json` | Version et date lues par la pastille ↻ (voir CLAUDE.md) |
 | `conges-icon-192.png`, `-512.png`, `-masque-512.png`, `conges-apple-touch-icon.png` | Icônes (soleil sur la mer) |
 
@@ -29,7 +29,7 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 - **Verser des jours dans le CET** (bouton sur la carte CET de l'accueil ; clé `versements` : `{id, de, vers, n, date}`) : on choisit combien de jours prendre sur chaque compteur annuel (bouton « Tout » = tout ce qui reste). Ces jours sont retirés du compteur source (année de la date du versement, affichés « versés au CET ») et ajoutés au CET (cumul toutes années). Les versements s'annulent depuis la même fenêtre (confirmation en deux touches) et sont listés sur l'accueil (« Versés au CET »).
 - **Déjà pris avant l'appli** (Réglages, par compteur et par année, clé `periodes[année][compteur].dejaPris`) : jours déjà consommés avant d'utiliser l'appli ; ils comptent dans « pris » sans toucher aux jours acquis des autres années.
 - **Mon bilan** (lien sous les compteurs de l'accueil, ou toucher une ligne « Pris avant l'appli » / « Déjà dans le CET » de la liste) : une feuille unique pour l'année affichée avec, par compteur, « Déjà pris » et « Versés au CET », plus « Jours déjà dans le CET ». Rien n'est posé sur le calendrier. Le versement créé par le bilan a un identifiant fixe (`b` + compteur + année) : on le modifie sans jamais créer de doublon, et on ne peut pas descendre sous ce qui a été versé à la main. **Lien de pré-remplissage** : `conges.html#bilan&p.<id>=<jours déjà pris>&v.<id>=<jours versés>&cet=<jours déjà dans le CET>` (ex. `#bilan&p.cp=14&p.rtt=0.5&cet=33&v.cp=4.5`, ids = `cp`, `rtt`, `anc`) ouvre la feuille remplie pour l'année en cours ; rien n'est enregistré avant « Enregistrer ». Les chiffres ne sont jamais dans le dépôt, seulement dans le lien donné à Manuel.
-- **Liste sous le calendrier**, en **menus déroulants** (`<details class="bloc">`, fermés au départ, l'état ouvert/fermé est gardé tant que l'appli reste ouverte) : « À venir », « Déjà pris » (congés posés), « Pris avant l'appli » (une ligne par compteur) et « CET » (chaque versement + les jours de départ), chacun avec son résumé à droite (nombre de congés ou de jours).
+- **Liste sous le calendrier**, en **menus déroulants** (`<details class="bloc">`, fermés au départ, l'état ouvert/fermé est gardé tant que l'appli reste ouverte) : « À venir », « Déjà pris » (congés posés), « Pris avant l'appli » (une ligne par compteur) et « CET » (chaque versement + les jours de départ), chacun avec son résumé à droite (nombre de congés ou de jours) et **sa couleur** (liseré à gauche, fond et bord teintés, flèche : variable `--tc` posée sur le `<details>`) : « À venir » = couleur d'accent, « Déjà pris » = rose `#d4659d`, « Pris avant l'appli » = orange (`--sun`), « CET » = la couleur du compteur CET.
 - **Calcul** : dimanches et jours fériés français (Pâques, Ascension, Pentecôte calculés) jamais comptés ; samedis comptés seulement en mode « jours ouvrables » (Réglages). « Pris » = jusqu'à aujourd'hui inclus, « prévus » = après aujourd'hui.
 - **Année de congés** : civile par défaut ; réglable (ex. juin → mai) dans Réglages. Les flèches du haut passent d'une année à l'autre. Le report est saisi par année (lien « Reprendre le solde de l'année précédente » quand l'année d'avant contient des congés).
 - **Calendrier du mois** (fond toujours gris clair `#d6dadf`, même si le téléphone est en mode sombre : variables CSS redéfinies sur `#calendrier`) : jours de congé en couleur (demi-journée = moitié), week-end/fériés d'un congé en teinte claire, case rouge remplie = jour férié (avec une barre de la couleur du congé en bas s'il tombe pendant un congé), cercle = aujourd'hui.
@@ -73,3 +73,4 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 - 26/11/2026 — V22 : cases de congé du calendrier dans la couleur EXACTE du cercle de leur compteur (maquette 22 choisie par Manuel) ; seule une couleur trop proche du turquoise du fond (distance RVB < 80, classes pc/pc2) est éclaircie ; texte noir ou blanc choisi selon le contraste ; jours fériés en rouge plus franc (#e0454f, texte blanc). Cache conges-app-v22.
 - 30/11/2026 — V23 : bandeau « À poser avant le 31 décembre » sous le panneau principal (maquette A choisie par Manuel) : total des jours restants après ce qui est déjà posé (Congés annuels + RTT + Ancienneté, sans le CET) et détail par compteur avec sa couleur ; masqué pour une période passée ; dépassement affiché en rouge. Cache conges-app-v23.
 - 02/12/2026 — V24 : l'écran ne se met plus en veille tant que l'appli est ouverte (API Screen Wake Lock, reprise automatique au retour sur l'appli ; sans effet sur un navigateur qui ne la gère pas). Cache conges-app-v24.
+- 02/12/2026 — V25 : les tiroirs sous le calendrier ont chacun leur couleur pour se différencier (demande de Manuel) : À venir = accent, Déjà pris = rose, Pris avant l'appli = orange, CET = couleur du compteur CET. Cache conges-app-v25.

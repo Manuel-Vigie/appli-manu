@@ -151,6 +151,11 @@
   .bloc .bt { font-size: .84rem; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; color: var(--fg); }
   .bloc .br { margin-left: auto; font-size: .92rem; font-weight: 700; color: var(--muted); }
   .bloc .bcorps { display: grid; gap: 8px; margin-top: 8px; }
+  /* chaque tiroir a sa couleur (--tc, posée sur le <details>) : liseré à gauche, fond et bord teintés, flèche */
+  .bloc { --tc: var(--muted); }
+  .bloc summary { background: color-mix(in srgb, var(--tc) 16%, var(--panel)); border-color: color-mix(in srgb, var(--tc) 50%, var(--line)); border-left: 7px solid var(--tc); }
+  .bloc summary::after { border-right-color: var(--tc); border-bottom-color: var(--tc); }
+  .bloc .br { color: var(--fg); }
   .ligne { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line);
     border-radius: 18px; padding: 12px 14px 12px 0; cursor: pointer; min-height: 64px; overflow: hidden; }
   .ligne .barre { align-self: stretch; width: 7px; background: var(--c); flex: none; margin-right: 2px; }
@@ -665,8 +670,8 @@
   }
   /* menus déroulants sous le calendrier (fermés au départ ; l'état ouvert/fermé est gardé tant que l'appli est ouverte) */
   var OUV = {};
-  function bloc(id, titre, resume, contenu) {
-    return '<details class="bloc" data-bloc="' + esc(id) + '"' + (OUV[id] ? " open" : "") + '><summary><span class="bt">' + titre + '</span><span class="br">' + esc(resume) + '</span></summary><div class="bcorps">' + contenu + '</div></details>';
+  function bloc(id, titre, resume, contenu, couleur) {
+    return '<details class="bloc" data-bloc="' + esc(id) + '"' + (couleur ? ' style="--tc:' + esc(couleur) + '"' : "") + (OUV[id] ? " open" : "") + '><summary><span class="bt">' + titre + '</span><span class="br">' + esc(resume) + '</span></summary><div class="bcorps">' + contenu + '</div></details>';
   }
   document.addEventListener("toggle", function (e) {
     var t = e.target; if (t && t.getAttribute && t.getAttribute("data-bloc")) OUV[t.getAttribute("data-bloc")] = t.open;
@@ -680,8 +685,8 @@
     if (!dans.length) {
       h = '<div class="vide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICO.soleil + '</svg><p><b>Aucun congé posé pour ' + esc(libPeriode(cleVue)) + '.</b></p><p>Touche « Poser des congés » pour commencer.</p></div>';
     } else {
-      if (avenir.length) h += bloc("avenir", "À venir", avenir.length + (avenir.length > 1 ? " congés" : " congé"), avenir.map(function (x) { return ligne(x, false); }).join(""));
-      if (passes.length) h += bloc("passes", "Déjà pris", passes.length + (passes.length > 1 ? " congés" : " congé"), passes.map(function (x) { return ligne(x, true); }).join(""));
+      if (avenir.length) h += bloc("avenir", "À venir", avenir.length + (avenir.length > 1 ? " congés" : " congé"), avenir.map(function (x) { return ligne(x, false); }).join(""), "var(--accent)");
+      if (passes.length) h += bloc("passes", "Déjà pris", passes.length + (passes.length > 1 ? " congés" : " congé"), passes.map(function (x) { return ligne(x, true); }).join(""), "#d4659d");
     }
     /* jours pris avant l'appli : une ligne par compteur, pas sur le calendrier */
     var av = D.compteurs.filter(function (c) { return !c.epargne && params(c, cleVue).dejaPris > 0; });
@@ -689,7 +694,7 @@
       h += bloc("avant", "Pris avant l'appli", fmtJ(av.reduce(function (s, c) { return s + params(c, cleVue).dejaPris; }, 0)), av.map(function (c) {
         return '<button type="button" class="ligne" data-bilan style="--c:' + c.couleur + '"><span class="barre"></span><span class="txt"><div class="quand">' + esc(c.nom) +
           '</div><div class="qui">Déjà pris, hors calendrier</div></span><span class="nb">' + fmtN(params(c, cleVue).dejaPris) + ' j</span></button>';
-      }).join(""));
+      }).join(""), "var(--sun)");
     }
     /* CET : les jours de départ et chaque versement, avec le total */
     D.compteurs.filter(function (c) { return c.epargne; }).forEach(function (cet) {
@@ -700,7 +705,7 @@
         return '<button type="button" class="ligne" data-verser="' + esc(x.vers) + '" style="--c:' + src.couleur + '"><span class="barre"></span><span class="txt"><div class="quand">' + fmtCourt(parse(x.date)) +
           '</div><div class="qui">' + esc(src.nom) + ' → ' + esc(cet.nom) + '</div></span><span class="nb">+ ' + fmtN(x.n) + ' j</span></button>';
       }).join("") + (cet.acquis > 0
-        ? '<button type="button" class="ligne" data-bilan style="--c:' + cet.couleur + '"><span class="barre"></span><span class="txt"><div class="quand">Déjà dans le CET</div><div class="qui">Au départ, avant l\'appli</div></span><span class="nb">' + fmtN(cet.acquis) + ' j</span></button>' : ""));
+        ? '<button type="button" class="ligne" data-bilan style="--c:' + cet.couleur + '"><span class="barre"></span><span class="txt"><div class="quand">Déjà dans le CET</div><div class="qui">Au départ, avant l\'appli</div></span><span class="nb">' + fmtN(cet.acquis) + ' j</span></button>' : ""), cet.couleur);
     });
     $("#liste").innerHTML = h;
   }
@@ -1252,7 +1257,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V24", "date": "02/12/2026", "cache": "conges-app-", "nouveautes": ["L'écran ne se met plus en veille tant que l'appli est ouverte.", "Nouveau bandeau sous le panneau principal : le total des jours à poser avant le 31 décembre, avec le détail par compteur (sans le CET).", "Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges.", "Le calendrier prend le bleu turquoise du panneau principal : week-ends en blanc, jours de congé en couleurs lumineuses avec un liseré blanc."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V25", "date": "02/12/2026", "cache": "conges-app-", "nouveautes": ["Les tiroirs du bas ont chacun leur couleur (À venir, Déjà pris, Pris avant l'appli, CET) pour les reconnaître d'un coup d'œil.", "L'écran ne se met plus en veille tant que l'appli est ouverte.", "Nouveau bandeau sous le panneau principal : le total des jours à poser avant le 31 décembre, avec le détail par compteur (sans le CET).", "Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
