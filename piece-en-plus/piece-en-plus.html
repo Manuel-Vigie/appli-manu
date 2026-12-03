@@ -212,6 +212,8 @@
   .pbar .bprix i,.pbar .bbas i{display:inline-block;width:56px;border-bottom:1px dotted #8A8F99;margin:0 3px}
   .pbar .bbas{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0 4px;border:1px solid #E4D6AE;background:#FBF7EC;border-radius:10px;padding:9px 11px;font-weight:700;color:var(--marine)}
   .pbar .bbas i{display:block;width:auto;height:22px;margin:0}
+  .pbar .bfixes h2{margin-top:14px}
+  .pbar .bfix .bdessin svg{height:70px}
   .pdev .dpied{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;color:#8A8F99;font-size:11px;border-top:1px solid #E3DDCF;padding-top:5px;margin-top:8px}
   @media print{
     @page{size:A4;margin:12mm}
@@ -261,6 +263,19 @@
     #impression .pbar .bprix i{width:12mm}
     #impression .pbar .bbas{margin-top:4mm;font-size:10.5pt;border-radius:4mm;padding:4mm 5mm}
     #impression .pbar .bbas i{height:6mm}
+    #impression .pbar .bfixes{break-before:page}
+    #impression .pbar .bfixes h2{margin-top:0;font-size:15pt}
+    #impression .pbar .bfix .bdessin svg{height:14mm}
+    #impression .pbar .bfix .btete{margin:1.5mm 0 1.2mm}
+    #impression .pbar .bfix .btete h3{font-size:10pt;line-height:1.15}
+    #impression .pbar .bfixes .bgrille{gap:2.5mm}
+    #impression .pbar .bgrille.b4{grid-template-columns:repeat(4,minmax(0,1fr))}
+    #impression .pbar .b4 .btete h3{font-size:9.2pt}#impression .pbar .b4 .bn{width:5.5mm;height:5.5mm;font-size:8pt}
+    #impression .pbar .b4 .bprix i{width:14mm}
+    #impression .pbar .bfixes .bcarte{padding:2mm 2.5mm 2.5mm}
+    #impression .pbar .bfix .binfos{margin-bottom:1.2mm}#impression .pbar .bfix .binfos b{font-size:11pt}
+    #impression .pbar .bfix ul{font-size:7.9pt;line-height:1.3;margin-bottom:1.5mm}
+    #impression .pbar .bfix .bprix{padding-top:1.5mm}
     /* 5 ou 6 pièces (bois) : 3 colonnes, pour tenir sur une page */
     #impression .pbar .bgrille.b3{grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm}
     #impression .pbar .b3 .bcarte{padding:2.5mm 3mm 3mm}
@@ -1542,6 +1557,22 @@ function devisPages() {
 }
 /* ---- la demande de prix simple : les barres de la structure, avec leur dessin (V20) ---- */
 var devisMode = "barres";
+/* dessins des pattes et de la résine (V22) */
+function dessinEquerre() {
+  var t = forme([[118, 8], [232, 8], [232, 66], [118, 66]], "#C9CFD4", "#4a5560") + forme([[118, 66], [232, 66], [204, 98], [90, 98]], "#AAB2BA", "#4a5560") +
+    forme([[166, 40], [184, 40], [182, 66], [168, 86], [150, 86], [164, 66]], "#97A0A8", "#4a5560");
+  [[140, 24], [210, 24], [140, 48], [210, 48]].forEach(function (c) { t += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="4.5" fill="#5d6670"/>'; });
+  [[124, 84], [190, 84]].forEach(function (c) { t += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="6" ry="3.2" fill="#5d6670"/>'; });
+  return cadreDessin(t + etiquette(56, 36, "90 × 90 mm"), "Équerre de fixation renforcée", "0 0 312 108");
+}
+function dessinCartouche(txt) {
+  var t = boite(54, 34, 150, 44, "#E8E4DA", "#2c3540", ' rx="5"') + boite(78, 34, 96, 44, "#15315C") +
+    '<text x="126" y="61" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">' + txt + '</text>' +
+    forme([[204, 44], [218, 48], [218, 64], [204, 68]], "#c9c4b8", "#2c3540") + forme([[218, 51], [282, 56], [218, 61]], "#E8E4DA", "#2c3540") + boite(46, 40, 8, 32, "#9aa4ad", "#2c3540");
+  return cadreDessin(t, txt, "0 0 312 108");
+}
+function dessinFix(k) { var f = FIXATIONS[k]; return f.type === "equerre" ? dessinEquerre() : f.type === "cartouche" ? dessinCartouche(k === "scellement" ? "RÉSINE" : "MASTIC") : dessinFixation(k); }
+var ORDRE_FIX_DEVIS = ["equerre", "vis55x25", "vis6x120", "visConnecteur", "cheville", "chevMaison", "ancrage", "scellement", "sabots"];
 function devisBarres() {
   var acier = enAcier(), S = materiel().filter(function (x) { return CLE_OSSATURE.test(x.cle) && !/\.divers$/.test(x.cle); });
   var cartes = [];
@@ -1570,9 +1601,21 @@ function devisBarres() {
       '<div class="bprix"><span>Prix l' + (acier ? "a barre" : "a pièce") + ' : <i></i> €</span><span>Total : <i></i> €</span></div></div>';
   }).join("");
   var conseil = cartes.some(function (c) { return /poutre|lambourde/.test(c.x.cle); });
+  /* les pattes de fixation et les vis qui vont avec */
+  var fx = fixations(S).filter(function (t) { return ORDRE_FIX_DEVIS.indexOf(t.k) >= 0; }).sort(function (a, b) { return ORDRE_FIX_DEVIS.indexOf(a.k) - ORDRE_FIX_DEVIS.indexOf(b.k); });
+  var motFix = function (k) { var f = FIXATIONS[k]; return f.unite || (f.type === "goujon" ? "chevilles" : "vis"); };
+  var fixHtml = fx.map(function (t, i) {
+    var f = FIXATIONS[t.k], dessin = dessinFix(t.k);
+    return '<div class="bcarte bfix">' + (dessin ? '<div class="bdessin">' + dessin + '</div>' : "") +
+      '<div class="btete"><span class="bn">' + String.fromCharCode(65 + i) + '</span><h3>' + f.nom + '</h3></div>' +
+      '<div class="binfos"><div class="bor"><small>Il en faut</small><b>' + (f.unite === "lot" ? "1 lot" : t.n + " " + motFix(t.k)) + '</b></div></div>' +
+      '<ul><li>Taille : <b>' + f.taille + '</b></li>' + (f.boites ? '<li>Soit ' + t.cond + '</li>' : "") + '<li>Pour : ' + t.pour.join(", ").toLowerCase() + '</li></ul>' +
+      '<div class="bprix"><span>Prix : <i></i> €</span></div></div>';
+  }).join("");
   return '<section class="pdev pbar"><div class="dtete"><div class="dsur">Demande de prix</div><h1>' + (acier ? "Barres d'acier" : "Bois de structure") + ' pour une ossature</h1></div>' +
-    '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour ' + (acier ? "les barres ci-dessous, en <b>acier galvanisé</b>" : "les pièces de bois ci-dessous") + ', livraison comprise ? C\'est pour l\'ossature d\'une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m' + (D.toit ? "" : ", avec un toit en bac acier") + '. Merci.</p>' +
+    '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour ' + (acier ? "les barres ci-dessous, en <b>acier galvanisé</b>" : "les pièces de bois ci-dessous") + ', avec leurs pattes de fixation et leurs vis, livraison comprise ? C\'est pour l\'ossature d\'une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m' + (D.toit ? "" : ", avec un toit en bac acier") + '. Merci.</p>' +
     '<div class="bgrille' + (cartes.length > 4 ? " b3" : "") + '">' + html + '</div>' +
+    (fixHtml ? '<div class="bfixes"><h2>Pattes de fixation et vis</h2><p class="bintro">Pour fixer la structure à la dalle, au mur de la maison et entre ses pièces. Nombres estimés : merci de me conseiller.</p><div class="bgrille ' + (fx.length > 6 ? "b4" : "b3") + '">' + fixHtml + '</div></div>' : "") +
     '<div class="bbas"><div>Total<i></i></div><div>Livraison<i></i></div><div>Délai<i></i></div></div>' +
     '<p class="dnote">Quantités comptées avec les chutes.' + (conseil ? " Pour la poutre et l'appui contre la maison, merci de me conseiller la section (le toit fait " + m(D.B) + " m de profondeur)." : "") + '</p>' +
     '<div class="dpied"><span>Demande de prix · ' + (acier ? "barres d'acier" : "bois de structure") + ' · ' + new Date().toLocaleDateString("fr-FR") + '</span><span>Dessins de principe</span></div></section>';
@@ -1965,8 +2008,12 @@ var FIXATIONS = {
   chevilleSol: { nom: "Chevilles à frapper pour béton", taille: "Ø 8 × 120 mm", d: 8, l: 120, type: "goujon", ou: "Environ une tous les 80 cm le long de chaque lambourde, après l'avoir calée de niveau.", boites: [25, 50, 100] },
   collePlinthe: { nom: "Colle de fixation (ou pointes sans tête)", taille: "cartouche 300 ml", type: "cartouche", ou: "Sur le mur, jamais sur le sol.", unite: "cartouches" },
   fixMenuiserie: { nom: "Vis de fixation de menuiserie + mousse ou compribande", taille: "selon la notice de la menuiserie", type: "autre", ou: "Pattes ou vis de bâti dans l'ossature, cales, puis joint tout autour.", unite: "lot" },
-  ancrage: { nom: "Ancrages dans le mur de la maison (tiges filetées + scellement chimique, ou goujons)", taille: "diamètre et nombre à faire calculer", type: "goujon", d: 12, l: 160, ou: "Selon le calcul et la nature du mur (parpaing, brique, béton).", unite: "lot" },
+  ancrage: { nom: "Tiges d'ancrage dans le mur de la maison (tiges filetées + écrous)", taille: "M12, 160 mm, galvanisées · nombre à faire valider selon le mur", type: "goujon", d: 12, l: 160, ou: "Une tous les 50 cm environ le long de l'appui contre la maison, scellées dans le mur.", unite: "tiges" },
+  scellement: { nom: "Scellement chimique (résine)", taille: "cartouche 300 ml, avec canule", type: "cartouche", ou: "Pour sceller les tiges d'ancrage dans le mur de la maison (avec tamis si le mur est creux).", unite: "cartouches" },
   sabots: { nom: "Sabots ou équerres de charpente renforcés", taille: "selon le calcul de la poutre", type: "autre", ou: "Pour poser la poutre sur ses poteaux et l'appui contre la maison.", unite: "lot" },
+  equerre: { nom: "Équerres de fixation renforcées (pattes)", taille: "90 × 90 × 65 mm, galvanisées, avec renfort", type: "equerre", ou: "Deux à chaque appui de la poutre (aux bouts et de chaque côté de la baie), et deux à chaque coin des murs. Nombre à faire valider.", unite: "équerres", pour: ["coins des murs", "appuis de la poutre"] },
+  chevMaison: { nom: "Chevilles à béton (montants contre la maison)", taille: "Ø 10 mm", d: 10, l: 120, type: "goujon", ou: "Le premier montant de chaque côté est fixé dans le mur de la maison : une cheville tous les 50 à 60 cm.", boites: [10, 25, 50], pour: ["montants contre la maison"] },
+  visConnecteur: { nom: "Vis pour équerres (connecteurs)", taille: "5 × 40 mm", d: 5, l: 40, type: "bois", ou: "Dans tous les trous des équerres.", boites: [100, 200, 500], pour: ["équerres"] },
   visAlu: { nom: "Vis inox et chevilles pour menuiserie alu", taille: "selon la notice du fabricant", type: "autre", ou: "Fixation des poteaux et profils, en haut et en bas.", unite: "lot" },
   colleMap: { nom: "Mortier adhésif pour doublage (MAP)", taille: "sac de 25 kg", type: "autre", ou: "En plots sur le mur, puis on presse la plaque.", unite: "sacs" }
 };
@@ -2021,14 +2068,14 @@ var ACHATS = {
     savoir: ["À deux : une plaque pèse environ 25 kg.", "Stockez-les à plat, au sec.", "Bande et enduit sur tous les joints, puis ponçage avant peinture."] }; },
   assise: function (x) { var pu = bois(145, 4, "", 560); return { rayon: "bois", ref: "Lisse 45 × 145 mm traitée classe 4 · 4,00 m", ligne: "Longueur 4,00 m · traitée classe 4 (verte ou marron)",
     specs: [["epaisseur", "Section", "45 × 145 mm"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Qualité", "classe 4", "résiste à l'humidité du sol"], ["poids", "Poids", "≈ " + kg(pu), "la pièce"]],
-    poids: x.q * pu, fixe: [["cheville", x.q * 8], ["arase", x.q * 4]],
+    poids: x.q * pu, fixe: [["cheville", x.q * 8], ["arase", x.q * 4], ["equerre", coinsMurs() * 2], ["visConnecteur", coinsMurs() * 2 * 10], ["chevMaison", chevillesMaison()]],
     savoir: ["Une bande d'arase dessous : le bois ne doit pas toucher le béton.", "Coupez-la au droit des portes et de la baie.", "Avant tout, faites vérifier que la terrasse peut porter la pièce."] }; },
   lisse: function (x) { var pu = bois(145, 4); return { rayon: "bois", ref: "Lisse 45 × 145 mm · C24 · traitée classe 2 · 4,00 m", ligne: "Longueur 4,00 m · C24 · traitée classe 2",
     specs: [["epaisseur", "Section", "45 × 145 mm"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Qualité", "C24 · classe 2"], ["poids", "Poids", "≈ " + kg(pu), "la pièce"]],
     poids: x.q * pu, savoir: ["Même bois que les montants.", "Coupez les traverses au-dessus des ouvertures à la largeur exacte."] }; },
   "rail-bas": function (x) { return { rayon: "acier", ref: "Rail en U 150 mm galvanisé, assorti aux montants · 4,00 m", ligne: "U 150 · 4,00 m · même épaisseur que les montants",
     specs: [["epaisseur", "Largeur", "150 mm", "profil en U"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Épaisseur", "comme les montants"], ["poids", "Poids", "≈ 10 kg", "la pièce"]],
-    poids: x.q * 10, fixe: [["cheville", x.q * 8], ["arase", x.q * 4]], savoir: ["Une bande d'étanchéité dessous.", "Coupez-le au droit des portes et de la baie."] }; },
+    poids: x.q * 10, fixe: [["cheville", x.q * 8], ["arase", x.q * 4], ["equerre", coinsMurs() * 2], ["vis55x25", coinsMurs() * 2 * 8], ["chevMaison", chevillesMaison()]], savoir: ["Une bande d'étanchéité dessous.", "Coupez-le au droit des portes et de la baie."] }; },
   "rail-haut": function (x) { return { rayon: "acier", ref: "Rail en U 150 mm galvanisé · 4,00 m", ligne: "U 150 · 4,00 m", specs: [["epaisseur", "Largeur", "150 mm", "profil en U"], ["longueur", "Longueur", "4,00 m"], ["poids", "Poids", "≈ 10 kg", "la pièce"]],
     poids: x.q * 10, savoir: ["Vissez-le dans chaque montant (vis autoperceuses)."] }; },
   "divers-bois": function (x) { return { rayon: "fixations", ref: "Vis, chevilles, bandes et joints des murs", ligne: "Détail dans « Vis et fixations »", divers: true, specs: [], savoir: ["Le détail (tailles et nombres) est dans chaque fiche, partie « Pour le fixer », et dans la liste de courses.", "Prix estimé au mètre carré de mur."] }; },
@@ -2053,10 +2100,10 @@ var ACHATS = {
   "par-divers": function (x) { return { rayon: "fixations", ref: "Mortier adhésif, chevilles, bandes à joint", ligne: "Petites fournitures", divers: true, specs: [], savoir: [] }; },
   /* ---- toit ---- */
   appui: function (x) { var l = longueurCle(x); return { rayon: "bois", ref: "Muralière (appui contre la maison) · " + m(l) + " m · section à faire calculer", ligne: "Longueur " + m(l) + " m · section à calculer",
-    specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", "à calculer", "C24 ou lamellé-collé"], ["attention", "Fixation", "à calculer", "selon votre mur"]], fixe: [["ancrage", 1]],
+    specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", "à calculer", "C24 ou lamellé-collé"], ["attention", "Fixation", "à calculer", "selon votre mur"]], fixe: [["ancrage", tigesAncrage(l)], ["scellement", Math.ceil(tigesAncrage(l) / 8)]],
     savoir: ["La fixation dépend du mur de la maison (parpaing creux, brique, béton) : dites-le au vendeur.", "Posez-la bien de niveau : c'est elle qui donne la hauteur du toit côté maison."] }; },
   "appui-acier": function (x) { var l = longueurCle(x); return { rayon: "acier", ref: "Profilé acier galvanisé contre la maison · " + m(l) + " m · section à faire calculer", ligne: "Longueur " + m(l) + " m · section à calculer",
-    specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", "à calculer"]], fixe: [["ancrage", 1]], savoir: ["La fixation dépend du mur de la maison : dites-le au vendeur."] }; },
+    specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", "à calculer"]], fixe: [["ancrage", tigesAncrage(l)], ["scellement", Math.ceil(tigesAncrage(l) / 8)]], savoir: ["La fixation dépend du mur de la maison : dites-le au vendeur."] }; },
   panneau: function (x) { var t = panneauxToit(), pc = Math.round(pente() * 1000) / 10; return { rayon: "toiture", ref: "Panneau sandwich de toiture imitation tuile · 100 mm · largeur utile 1,00 m · longueur " + m(t.long) + " m", ligne: pieces(t.n, "panneaux") + " de " + m(t.long) + " m · 100 mm · couleur tuile",
     q: t.n, u: "panneaux",
     specs: [["epaisseur", "Épaisseur", "100 mm", "isolant compris"], ["largeur", "Largeur utile", "1,00 m"], ["longueur", "Longueur", m(t.long) + " m", "d'un seul tenant"], ["poids", "Poids", "≈ 12 kg/m²", "≈ " + kg(12.2 * t.long) + " le panneau"], ["couleur", "Couleur", "tuile", "ex. RAL 8004"], ["pente", "Pente mini", "10 % souvent", "votre toit : " + dec(pc, 1) + " %"]],
@@ -2067,10 +2114,10 @@ var ACHATS = {
     specs: [["longueur", "Longueur", dec(x.q) + " m", "le long de la maison"], ["couleur", "Couleur", "assortie au toit"]], fixe: [["mastic", 2]],
     savoir: ["C'est l'endroit qui fuit le plus souvent : soignez-le.", "Le haut est fixé et jointé sur le mur, le bas recouvre le panneau."] }; },
   poutre: function (x) { var l = longueurCle(x); return { rayon: "bois", ref: "Poutre lamellé-collé GL24h · " + m(l) + " m · section à faire calculer", ligne: "Longueur " + m(l) + " m · section à calculer",
-    specs: [["longueur", "Longueur", m(l) + " m", "coupée sur mesure"], ["qualite", "Qualité", "GL24h", "lamellé-collé"], ["epaisseur", "Section", "à calculer"], ["poids", "Poids", "lourde", "à plusieurs"]], fixe: [["sabots", 1]],
+    specs: [["longueur", "Longueur", m(l) + " m", "coupée sur mesure"], ["qualite", "Qualité", "GL24h", "lamellé-collé"], ["epaisseur", "Section", "à calculer"], ["poids", "Poids", "lourde", "à plusieurs"]], fixe: [["equerre", appuisPoutre() * 2], ["visConnecteur", appuisPoutre() * 2 * 10]],
     savoir: ["Ne l'achetez pas avant le calcul (bureau d'études ou fournisseur de bois).", "Demandez-la coupée à la bonne longueur."] }; },
   "poutre-acier": function (x) { var l = longueurCle(x); return { rayon: "acier", ref: "Poutre acier galvanisée · " + m(l) + " m · section à faire calculer", ligne: "Longueur " + m(l) + " m · section à calculer",
-    specs: [["longueur", "Longueur", m(l) + " m"], ["epaisseur", "Section", "à calculer"], ["poids", "Poids", "lourde", "à plusieurs"]], fixe: [["sabots", 1]], savoir: ["Ne l'achetez pas avant le calcul.", "Demandez-la coupée et percée sur mesure."] }; },
+    specs: [["longueur", "Longueur", m(l) + " m"], ["epaisseur", "Section", "à calculer"], ["poids", "Poids", "lourde", "à plusieurs"]], fixe: [["equerre", appuisPoutre() * 2], ["vis55x25", appuisPoutre() * 2 * 8]], savoir: ["Ne l'achetez pas avant le calcul.", "Demandez-la coupée et percée sur mesure."] }; },
   gouttiere: function (x) { var t = panneauxToit(), n4 = par(x.q, 4), surf = Math.round(t.larg * t.long); return { rayon: "toiture", ref: "Gouttière demi-ronde PVC développé 25 + descente Ø 80 mm", ligne: pieces(n4, "longueurs") + " de 4 m, 1 naissance Ø 80, 2 fonds, 2 coudes, tuyau Ø 80", q: n4, u: "longueurs de 4 m",
     specs: [["largeur", "Développé", "25 cm"], ["diametre", "Descente", "Ø 80 mm"], ["surface", "Jusqu'à", "65 m² de toit", "votre toit : " + surf + " m²"], ["couleur", "Couleur", "anthracite", "comme les menuiseries"]],
     fixe: [["crochets", Math.ceil(x.q / 0.5) + 1]],
@@ -2113,6 +2160,11 @@ function achatDe(f, x) {
 }
 function ficheDeLigne(x) { return FICHES.filter(function (f) { return lignesDe(f, [x]).length; })[0]; }
 /* toutes les fixations du projet, réunies par sorte */
+/* pattes et chevilles de la structure (V22) : estimations, à faire valider */
+function coinsMurs() { return (D.fermer.f && D.fermer.g ? 1 : 0) + (D.fermer.f && D.fermer.d ? 1 : 0); }
+function appuisPoutre() { return 2 + 2 * D.ouvertures.filter(function (o) { return o.mur === "f" && o.l > 1.2; }).length; }
+function chevillesMaison() { return ((D.fermer.g ? 1 : 0) + (D.fermer.d ? 1 : 0)) * (Math.ceil(Math.max(D.H, D.Hf) / 0.6) + 1); }
+function tigesAncrage(l) { return Math.ceil(l / 0.5) + 1; }
 function fixations(L) {
   var tout = {};
   (L || materiel()).forEach(function (x) {
@@ -2123,7 +2175,7 @@ function fixations(L) {
       tout[k].n += p[1]; if (tout[k].pour.indexOf(f.nom) < 0) tout[k].pour.push(f.nom);
     });
   });
-  return Object.keys(FIXATIONS).filter(function (k) { return tout[k]; }).map(function (k) { var t = tout[k], fx = FIXATIONS[k]; t.n = Math.ceil(t.n); t.cond = conditionnement(fx, t.n); return t; });
+  return Object.keys(FIXATIONS).filter(function (k) { return tout[k]; }).map(function (k) { var t = tout[k], fx = FIXATIONS[k]; t.n = Math.ceil(t.n); t.cond = conditionnement(fx, t.n); if (fx.pour) t.pour = fx.pour.slice(); return t; });
 }
 /* la liste de courses : chaque article du matériel (sauf les « divers »), puis les fixations ; rangée par rayon */
 function courses() {
@@ -2795,7 +2847,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V21", "date": "02/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["« Prix du bois » : la demande de prix en bois tient maintenant sur une seule page (3 colonnes).", "« Pour un devis » : une page simple « Prix des barres », avec le dessin, la longueur et le nombre de chaque barre, à enregistrer en PDF. Le plan complet reste à côté.", "Nouveau : « Plan de l'ossature pour un devis » sur l'accueil. Plan, coupe, toit, chaque mur avec les pièces à couper et la liste des pièces, à enregistrer en PDF.", "Le lien de modification sait aussi changer un réglage (toit de la maison, décor, rocher, ravin, murs)."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V22", "date": "03/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["« Prix des barres » : nouvelle page « Pattes de fixation et vis » (équerres, vis, chevilles, tiges d'ancrage, résine), avec le dessin et le nombre de chacune. Aussi dans la liste de courses.", "« Prix du bois » : la demande de prix en bois tient maintenant sur une seule page (3 colonnes).", "« Pour un devis » : une page simple « Prix des barres », avec le dessin, la longueur et le nombre de chaque barre, à enregistrer en PDF. Le plan complet reste à côté.", "Nouveau : « Plan de l'ossature pour un devis » sur l'accueil. Plan, coupe, toit, chaque mur avec les pièces à couper et la liste des pièces, à enregistrer en PDF."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
