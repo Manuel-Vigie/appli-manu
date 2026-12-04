@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V27",
+ "version": "V28",
  "date": "04/12/2026",
  "nouveautes": [
+  "3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit.",
   "Nouveau dossier « Mes documents » (bouton sur l'accueil) : toutes les demandes de prix, les plans et les listes au même endroit, toujours à jour.",
   "Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres.",
-  "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis ».",
-  "« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis."
+  "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis »."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v27"
+  "cache": "piece-en-plus-app-v28"
  },
  "fichiers": [
   "piece-en-plus.html"

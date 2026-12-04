@@ -659,7 +659,9 @@ function construire(d, mat) {
 /* ---------- mise en route ---------- */
 function monter(el, d, options) {
   options = options || {};
-  var largeur = el.clientWidth || 340, hauteurV = options.hauteur || Math.round(largeur * 0.86);
+  /* hauteur : fixée, ou celle du cadre en plein écran (V28), sinon 0,86 × la largeur */
+  function hauteurPour(l) { if (options.hauteur) return options.hauteur; var pl = el.closest && el.closest(".plein"); return pl && el.clientHeight > 80 ? el.clientHeight : Math.round(l * 0.86); }
+  var largeur = el.clientWidth || 340, hauteurV = hauteurPour(largeur);
   var rendu = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!options.capture });
   rendu.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); rendu.setSize(largeur, hauteurV);
   rendu.toneMapping = ACESFilmicToneMapping; rendu.toneMappingExposure = 1.05; rendu.outputColorSpace = SRGBColorSpace;
@@ -748,7 +750,7 @@ function monter(el, d, options) {
   }
   ctrl.addEventListener("change", placerCotes); placerCotes();
   function taille() {
-    var l = el.clientWidth || largeur, h = options.hauteur || Math.round(l * 0.86);
+    var l = el.clientWidth || largeur, h = hauteurPour(l);
     rendu.setSize(l, h); cam.aspect = l / h; cam.updateProjectionMatrix(); placerCotes(); afficher();
   }
   function regarderDedans(lacet) { placerOeil(lacet); ctrl.update(); afficher(); }

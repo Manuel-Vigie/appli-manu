@@ -41,6 +41,16 @@
   .tuile span span{font-size:12px;color:var(--gris)}
   .scene{background:#EAF1F5;border:1px solid var(--bord);border-radius:12px;margin:0 0 10px;overflow:hidden}
   .scene #vue{touch-action:pan-y;cursor:grab;user-select:none;position:relative}
+  .vue-cadre{position:relative}
+  .plein-btn{position:absolute;top:8px;right:8px;z-index:3;width:42px;height:42px;border-radius:12px;border:1px solid var(--bord);background:rgba(255,255,255,.92);color:var(--marine);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 6px rgba(21,49,92,.18)}
+  .plein-btn .fermer{display:none}.scene.plein .plein-btn .fermer{display:inline}.scene.plein .plein-btn .ouvrir{display:none}
+  .scene.plein{position:fixed;inset:0;z-index:60;margin:0;border:0;border-radius:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .scene.plein .vue-cadre{flex:1;min-height:0;display:flex}
+  .scene.plein #vue{flex:1;min-height:0;overflow:hidden;touch-action:none}
+  .scene.plein .bascule,.scene.plein .commandes{flex:none}
+  .scene.plein .aide3d,.scene.plein .note.dedans{flex:none;margin:4px 10px 8px}
+  html.en-plein,html.en-plein body{overflow:hidden}
+  html.en-plein #maj-pastille{display:none}
   .sp-i{flex:none;width:30px;height:30px;color:var(--marine);background:#EEF2F7;border-radius:9px;display:flex;align-items:center;justify-content:center}
   .rayon-puce{display:inline-flex;align-items:center;gap:6px;background:#EEF2F7;color:var(--marine);border-radius:99px;padding:4px 11px 4px 7px;font-size:12.5px;font-weight:600;margin-top:6px}
   .fiche-nom h2{font-size:20px;margin:0}.fiche-nom p{margin:3px 0 0;color:var(--gris);font-size:14px}
@@ -957,7 +967,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "d96e264d";
+var VERSION_3D = "81a8596a";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -976,6 +986,35 @@ function donnees3D(plus) {
     ouvertures: ouvertures(), acier: enAcier() }, plus || {});
 }
 /* monte la 3D dans el ; siEchec() redonne le dessin de repli */
+/* la 3D en plein écran (V28) : le cadre prend tout l'écran (et le vrai plein écran du téléphone quand il existe) ;
+   « retour » ou la croix le referme */
+var plein3d = false;
+var BOUTON_PLEIN = '<button type="button" class="plein-btn" data-plein aria-label="3D en plein écran"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ouvrir" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="fermer" d="M6 6l12 12M18 6L6 18"/></svg></button>';
+function appliquerPlein(oui) {
+  plein3d = oui;
+  document.querySelectorAll(".scene").forEach(function (sc) { sc.classList.toggle("plein", oui); });
+  document.documentElement.classList.toggle("en-plein", oui);
+  document.querySelectorAll("[data-plein]").forEach(function (b) { b.setAttribute("aria-label", oui ? "Quitter le plein écran" : "3D en plein écran"); });
+  setTimeout(function () { if (vue3d && vue3d.taille) vue3d.taille(); }, 60);
+}
+function basculerPlein() {
+  if (!plein3d) {
+    appliquerPlein(true);
+    try { history.pushState({ plein: 1 }, ""); } catch (e) {}
+    /* le vrai plein écran sur toute la page (pas sur la scène, qui est refaite quand on change de vue) */
+    var de = document.documentElement;
+    try { if (de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen({ navigationUI: "hide" }).catch(function () {}); } catch (e) {}
+  } else sortirPlein(true);
+}
+function sortirPlein(retour) {
+  if (!plein3d) return;
+  appliquerPlein(false);
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {}); } catch (e) {}
+  if (retour && history.state && history.state.plein) history.back();
+}
+document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-plein]"); if (b) { e.preventDefault(); basculerPlein(); } });
+window.addEventListener("popstate", function () { if (plein3d) sortirPlein(false); });
+document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && plein3d) { appliquerPlein(false); if (history.state && history.state.plein) history.back(); } else if (vue3d && vue3d.taille) setTimeout(vue3d.taille, 60); });
 function monter3D(el, d, options, siEchec) {
   charger3D(function (ok) {
     if (!el.isConnected) return;
@@ -1363,7 +1402,7 @@ function ecranMontage(z) {
   z.innerHTML = alertes() + barreMatiere() + '<div class="pas">' + E.map(function (x, i) {
       return '<button type="button" data-etape="' + i + '" aria-label="Étape ' + (i + 1) + ' : ' + x.titre + '"' + (i === etape ? ' aria-current="step"' : "") + '><i class="' + (i < etape ? "faite" : i === etape ? "ici" : "") + '"></i></button>';
     }).join("") + '</div>' +
-    '<div class="scene"><div id="vue"></div>' + COMMANDES_ANGLE + '<p class="note dedans" id="aide3d">En doré : ce qu\'on pose à cette étape. Glissez pour tourner.</p></div>' +
+    '<div class="scene' + (plein3d ? " plein" : "") + '"><div class="vue-cadre"><div id="vue"></div>' + BOUTON_PLEIN + '</div>' + COMMANDES_ANGLE + '<p class="note dedans" id="aide3d">En doré : ce qu\'on pose à cette étape. Glissez pour tourner.</p></div>' +
     '<div class="carte"><h2>Étape ' + (etape + 1) + ' sur ' + E.length + ' : ' + q.titre.toLowerCase() + '</h2><ol class="gestes">' + q.faire.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ol></div>' +
     (q.attention ? '<div class="conseil">' + q.attention + '</div>' : "") +
     (liste ? '<div class="carte"><h2>À préparer</h2>' + liste + '</div>' : "") +
@@ -2723,9 +2762,9 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
   var structure = modeVue === "structure", P = structure ? ossature() : [];
   var L = materiel(), hauteurs = D.H === D.Hf ? "hauteur " + m(D.H) + " m" : "toit " + m(D.H) + " → " + m(D.Hf) + " m";
   z.innerHTML = (D.saisi ? "" : '<button type="button" class="exemple" data-aller="cotes"><b>Mesures d\'exemple.</b> Touchez ici pour saisir les vôtres ›</button>') + alertes() +
-    '<div class="scene"><div class="bascule" role="group" aria-label="Ce qu\'on voit">' + [["facade", "Façade finie"], oss ? ["structure", "Structure"] : null, ["dedans", "Dedans"]].filter(Boolean).map(function (v) {
+    '<div class="scene' + (plein3d ? " plein" : "") + '"><div class="bascule" role="group" aria-label="Ce qu\'on voit">' + [["facade", "Façade finie"], oss ? ["structure", "Structure"] : null, ["dedans", "Dedans"]].filter(Boolean).map(function (v) {
         return '<button type="button" data-mode="' + v[0] + '" aria-pressed="' + (modeVue === v[0]) + '">' + v[1] + '</button>';
-      }).join("") + '</div><div id="vue"></div><div class="commandes" id="commandes3d"></div><p class="aide3d" id="aide3d"></p></div>' +
+      }).join("") + '</div><div class="vue-cadre"><div id="vue"></div>' + BOUTON_PLEIN + '</div><div class="commandes" id="commandes3d"></div><p class="aide3d" id="aide3d"></p></div>' +
     (structure ? '<div class="carte"><h2>Les pièces de la structure</h2>' + familles().map(function (f) {
         var n = P.filter(function (q) { return famille(q) === f[0]; }).length;
         return n ? '<div class="leg"><i style="background:' + f[2] + '"></i>' + f[1] + '<b>' + n + '</b></div>' : "";
@@ -3077,6 +3116,7 @@ function rendre() {
   $("#titre").textContent = ECRANS[courant].titre;
   $("#retour").hidden = courant === "accueil";
   ECRANS[courant].faire($("#ecran"));
+  if (plein3d && !document.querySelector(".scene")) appliquerPlein(false);
 }
 var profondeur = 0;
 function aller(n) {
@@ -3134,7 +3174,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V27", "date": "04/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Nouveau dossier « Mes documents » (bouton sur l'accueil) : toutes les demandes de prix, les plans et les listes au même endroit, toujours à jour.", "Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres.", "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis ».", "« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V28", "date": "04/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit.", "Nouveau dossier « Mes documents » (bouton sur l'accueil) : toutes les demandes de prix, les plans et les listes au même endroit, toujours à jour.", "Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres.", "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis »."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
