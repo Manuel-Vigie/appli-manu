@@ -216,6 +216,8 @@
   .pbar .bbadge{font:600 11px system-ui,sans-serif;color:#7A5B10;background:#FBF3DC;border-radius:999px;padding:2px 7px;vertical-align:middle;white-space:nowrap}
   .pbar .btoitplan{margin-top:10px}
   .pbar .bmurs{margin:0 0 4px}
+  .pbar .bplan h2{margin-top:14px}.pbar .bplanmur h3{margin:10px 0 4px}
+  .pbar .btotal{background:#FBF3DC;border-radius:10px;padding:8px 11px;color:var(--marine);margin:8px 0 0}
   .pbar .bfix .bdessin svg{height:70px}
   .pdev .dpied{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;color:#8A8F99;font-size:11px;border-top:1px solid #E3DDCF;padding-top:5px;margin-top:8px}
   @media print{
@@ -271,6 +273,13 @@
     #impression .pbar .bbadge{font-size:7.5pt}
     #impression .pbar .bmurs{margin:0 0 1mm;break-inside:avoid}
     #impression .pbar .bfixes.bsuite{break-before:auto;margin-top:5mm}
+    #impression .pbar .bplan{break-before:page}
+    #impression .pbar .bplan h2{margin-top:0;font-size:15pt}
+    #impression .pbar .bplangrille{display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm;align-items:start}
+    #impression .pbar .bplanmur{break-inside:avoid}#impression .pbar .bplanmur h3{font-size:11.5pt;margin:0 0 1.5mm}
+    #impression .pbar .bplanmur.bface{grid-column:1 / -1;width:125mm;margin:0 auto}
+    #impression .pbar .bplanmur.bface{order:3}
+    #impression .pbar .btotal{font-size:10.5pt;border-radius:3mm;padding:2.5mm 4mm;margin-top:3mm}
     #impression .pbar .bfixes h2{margin-top:0;font-size:15pt}
     #impression .pbar .bfix .bdessin svg{height:14mm}
     #impression .pbar .bfix .btete{margin:1.5mm 0 1.2mm}
@@ -1632,6 +1641,17 @@ function devisBarres() {
       '<div class="bprix"><span>Prix l' + (acier ? "a barre" : "a pièce") + ' : <i></i> €</span><span>Total : <i></i> €</span></div></div>';
   }).join("");
   var conseil = cartes.some(function (c) { return /poutre|lambourde/.test(c.x.cle); });
+  /* où vont les montants : les murs vus de dehors, chaque montant numéroté (V26) */
+  var PO = ossature(), lmon = S.filter(function (x) { return /\.montant\./.test(x.cle); })[0], planMontants = "";
+  var mursF = ["g", "f", "d"].filter(function (k) { return D.fermer[k]; });
+  if (mursF.length && lmon) {
+    var ds = mursF.map(function (k) { return { k: k, d: dessinMur(k, PO) }; }), tot = ds.reduce(function (n, x) { return n + x.d.montants.length; }, 0);
+    planMontants = '<div class="bplan"><h2>Où vont les montants</h2><p class="bintro">Les murs vus de dehors : chaque montant est numéroté (en bleu). En violet : les traverses et les petits morceaux au-dessus et au-dessous des ouvertures.</p>' +
+      '<div class="bplangrille">' + ds.map(function (x) {
+        return '<div class="bplanmur' + (x.k === "f" ? " bface" : "") + '"><h3>' + MURS[x.k] + ' : ' + x.d.montants.length + ' montant' + (x.d.montants.length > 1 ? "s" : "") + '</h3><div class="dcarte">' + x.d.svg + '</div></div>';
+      }).join("") + '</div>' +
+      '<p class="btotal">En tout : <b>' + tot + ' montants</b> pleine hauteur' + (lmon.coupe && lmon.coupe.petits ? ' + <b>' + lmon.coupe.petits + ' petits morceaux</b>' : "") + ', coupés dans <b>' + lmon.q + ' barres</b> de ' + m(longueurCle(lmon)) + ' m.</p></div>';
+  }
   /* les pattes de fixation et les vis qui vont avec */
   var fx = fixations(S).filter(function (t) { return ORDRE_FIX_DEVIS.indexOf(t.k) >= 0; }).sort(function (a, b) { return ORDRE_FIX_DEVIS.indexOf(a.k) - ORDRE_FIX_DEVIS.indexOf(b.k); });
   var motFix = function (k) { var f = FIXATIONS[k]; return f.unite || (f.type === "goujon" ? "chevilles" : "vis"); };
@@ -1645,7 +1665,7 @@ function devisBarres() {
   }).join("");
   return '<section class="pdev pbar"><div class="dtete"><div class="dsur">Demande de prix</div><h1>' + (acier ? "Barres d'acier" : "Bois de structure") + ' pour une ossature</h1></div>' +
     '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour ' + (acier ? "les barres ci-dessous, en <b>acier galvanisé</b>" : "les pièces de bois ci-dessous") + ', avec leurs pattes de fixation et leurs vis, livraison comprise ? C\'est pour l\'ossature d\'une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m' + (D.toit ? "" : ", avec un toit en bac acier") + '. Merci.</p>' +
-    '<div class="bgrille' + (cartes.length > 4 ? " b3" : "") + '">' + html + '</div>' +
+    '<div class="bgrille' + (cartes.length > 4 ? " b3" : "") + '">' + html + '</div>' + planMontants +
     (fixHtml ? '<div class="bfixes"><h2>Pattes de fixation et vis</h2><p class="bintro">Pour fixer la structure à la dalle, au mur de la maison et entre ses pièces. Nombres estimés : merci de me conseiller.</p><div class="bgrille ' + (fx.length > 6 ? "b4" : "b3") + '">' + fixHtml + '</div></div>' : "") +
     '<div class="bbas"><div>Total<i></i></div><div>Livraison<i></i></div><div>Délai<i></i></div></div>' +
     '<p class="dnote">Quantités comptées avec les chutes.' + (conseil ? " Pour la poutre et l'appui contre la maison, merci de me conseiller la section (le toit fait " + m(D.B) + " m de profondeur)." : "") + '</p>' +
@@ -3077,7 +3097,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V25", "date": "04/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis ».", "« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis.", "« Pour un devis » : nouvelle page « Prix du toit » (panneaux de bac acier, solin et gouttière si possible, vis de couverture et closoirs), avec le dessin de chacun.", "« Prix des barres » : nouvelle page « Pattes de fixation et vis » (équerres, vis, chevilles, tiges d'ancrage, résine), avec le dessin et le nombre de chacune. Aussi dans la liste de courses."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V26", "date": "04/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres.", "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis ».", "« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis.", "« Pour un devis » : nouvelle page « Prix du toit » (panneaux de bac acier, solin et gouttière si possible, vis de couverture et closoirs), avec le dessin de chacun."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

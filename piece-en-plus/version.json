@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V25",
+ "version": "V26",
  "date": "04/12/2026",
  "nouveautes": [
+  "Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres.",
   "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis ».",
   "« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis.",
-  "« Pour un devis » : nouvelle page « Prix du toit » (panneaux de bac acier, solin et gouttière si possible, vis de couverture et closoirs), avec le dessin de chacun.",
-  "« Prix des barres » : nouvelle page « Pattes de fixation et vis » (équerres, vis, chevilles, tiges d'ancrage, résine), avec le dessin et le nombre de chacune. Aussi dans la liste de courses."
+  "« Pour un devis » : nouvelle page « Prix du toit » (panneaux de bac acier, solin et gouttière si possible, vis de couverture et closoirs), avec le dessin de chacun."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v25"
+  "cache": "piece-en-plus-app-v26"
  },
  "fichiers": [
   "piece-en-plus.html"
