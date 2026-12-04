@@ -394,7 +394,8 @@ var REGLAGES_LIEN = {
   decor: ["Autour de la maison", { plat: "Plat, avec pelouse", montagne: "En montagne" }],
   rocher: ["Le rocher", { g: "À gauche", d: "À droite" }],
   ravin: ["Un vide (ravin) devant", { oui: "Oui", non: "Non" }],
-  murs: ["Les murs", MATIERES]
+  murs: ["Les murs", MATIERES],
+  sol: ["Refaire le sol (plancher isolé)", { oui: "Oui", non: "Non" }, function (v) { return v === "oui"; }]
 };
 function modifier() {
   var r = /^#modifier=([A-Za-z0-9_-]*)/.exec(location.hash);
@@ -413,7 +414,8 @@ function modifier() {
   ops.forEach(function (op) {
     if (op && op.f === "reglage") {
       var R = REGLAGES_LIEN[op.cle];
-      if (R && R[1].hasOwnProperty(op.val) && c[op.cle] !== op.val) { c[op.cle] = op.val; faits.push(R[0] + " : " + R[1][op.val]); }
+      var val = R && R[2] ? R[2](op.val) : op.val;
+      if (R && R[1].hasOwnProperty(op.val) && c[op.cle] !== val) { c[op.cle] = val; faits.push(R[0] + " : " + R[1][op.val]); }
       return;
     }
     if (!op || !TYPES[op.type] || !COTE_MUR[op.mur]) return;
@@ -558,14 +560,34 @@ function materielTout() {
   if (murs.length && enOssature()) {
     var acier = enAcier(), K = acier ? "acier." : "bois.";
     var lm = Hm <= 2.5 ? 2.5 : Hm <= 3 ? 3 : 4;
-    /* un montant tous les 60 cm, 2 par ouverture ; aucun au milieu des grandes ouvertures */
-    add(G, K + "montant." + lm, (acier ? "Montants acier galvanisé 150 mm (" : "Montants bois 45 × 145 (") + m(lm) + " m)", somme(function (x) {
+    /* V25 : les barres sont comptées sur les vraies pièces de l'ossature (celles des dessins « Mur par mur »),
+       rangées dans les barres comme on les couperait (les plus longues d'abord, 3 mm de trait de scie) */
+    var PO = ossature(), coupe = { montant: null, assise: null, lisse: null };
+    function piecesDe(types) { return PO.filter(function (q) { return types.indexOf(q.t) >= 0 && q.long > 0.02; }).map(function (q) { return q.long; }); }
+    function barres(ls, lb) {
+      var restes = [];
+      ls.slice().sort(function (a, b) { return b - a; }).forEach(function (l) {
+        while (l > lb + 1e-9) { restes.push(0); l -= lb; }
+        for (var i = 0; i < restes.length; i++) if (restes[i] >= l - 1e-9) { restes[i] -= l + 0.003; return; }
+        restes.push(lb - l - 0.003);
+      });
+      return restes.length;
+    }
+    var pm = piecesDe(["montant", "jambage"]), pp = piecesDe(["potelet"]), pb = piecesDe(["basse"]), ph = piecesDe(["haute", "linteau"]);
+    var plusLong = pm.reduce(function (a, b) { return Math.max(a, b); }, 0);
+    while (lm < 4 && plusLong > lm + 1e-9) lm = lm === 2.5 ? 3 : 4;
+    var nM = pm.length ? barres(pm.concat(pp), lm) : somme(function (x) {
       var vides = x.o.reduce(function (s, o) { return s + (o.l > 1.2 ? Math.floor(o.l / 0.6 + 1e-9) - 1 : 0); }, 0);
       return Math.max(2, haut(x.L / 0.6) + 1 + 2 * x.o.length - vides);
-    }), "pièces", acier ? (lm === 2.5 ? 23 : lm === 3 ? 27 : 36) : lm === 2.5 ? 17 : lm === 3 ? 20 : 26);
-    add(G, K + "assise", acier ? "Rails acier du bas (4 m)" : "Lisse basse traitée (4 m)", haut(long / 4), "pièces", acier ? 32 : 30);
+    });
     var traverses = os.reduce(function (s, x) { return s + x.l * (x.type === "fenetre" ? 2 : 1); }, 0);
-    add(G, K + "lisse", acier ? "Rails acier du haut et traverses (4 m)" : "Lisses hautes et traverses (4 m)", haut((2 * long + traverses) / 4), "pièces", acier ? 32 : 25);
+    var nB = pb.length ? barres(pb, 4) : haut(long / 4), nH = ph.length ? barres(ph, 4) : haut((2 * long + traverses) / 4);
+    add(G, K + "montant." + lm, (acier ? "Montants acier galvanisé 150 mm (" : "Montants bois 45 × 145 (") + m(lm) + " m)", nM, "pièces", acier ? (lm === 2.5 ? 23 : lm === 3 ? 27 : 36) : lm === 2.5 ? 17 : lm === 3 ? 20 : 26);
+    L[L.length - 1].coupe = { entiers: pm.length, petits: pp.length };
+    add(G, K + "assise", acier ? "Rails acier du bas (4 m)" : "Lisse basse traitée (4 m)", nB, "pièces", acier ? 32 : 30);
+    L[L.length - 1].coupe = { pieces: pb.length, metres: pb.reduce(function (a, b) { return a + b; }, 0) };
+    add(G, K + "lisse", acier ? "Rails acier du haut et traverses (4 m)" : "Lisses hautes et traverses (4 m)", nH, "pièces", acier ? 32 : 25);
+    L[L.length - 1].coupe = { pieces: ph.length, metres: ph.reduce(function (a, b) { return a + b; }, 0) };
     add(G, "bois.osb", "Panneaux OSB 12 mm (2,50 × 1,25)", haut(net * 1.1 / 3.125) + enPlus, "panneaux", 22);
     if (acier) add(G, "acier.pont", "Isolant rigide devant l'acier, contre le froid", haut(net * 1.1), "m²", 12);
     add(G, "bois.pluie", "Pare-pluie", haut(brut * 1.1), "m²", 2);
@@ -1592,10 +1614,12 @@ function devisBarres() {
       var v = s[2] === "à calculer" ? "à me conseiller" : s[2], n = s[3] === "à faire calculer" ? "à me conseiller" : s[3];
       puces.push(s[1] + " : <b>" + v + "</b>" + (n ? " (" + n + ")" : ""));
     });
+    if (x.coupe && x.coupe.entiers) puces.push("Coupés dans ces barres : <b>" + x.coupe.entiers + " montants</b> pleine hauteur" + (x.coupe.petits ? " et " + x.coupe.petits + " petits morceaux (au-dessus et au-dessous des ouvertures)" : ""));
+    else if (x.coupe && x.coupe.pieces) puces.push("Coupés dans ces barres : " + x.coupe.pieces + " morceaux, ≈ " + dec(x.coupe.metres, 1) + " m en tout");
     if (acier) puces.push("Acier galvanisé");
     /* même profil, même longueur : une seule carte (ex. rails du bas + rails du haut) */
     var cle = a.ligne.split(" · ").slice(0, 2).join(" · "), deja = acier && cartes.filter(function (c) { return c.cle === cle && /^acier\.(assise|lisse)/.test(x.cle) && /^acier\.(assise|lisse)/.test(c.x.cle); })[0];
-    if (deja) { deja.n += a.q; deja.nom = "Rails"; return; }
+    if (deja) { deja.n += a.q; deja.nom = "Rails"; deja.puces = deja.puces.filter(function (p) { return !/^Coupés/.test(p); }); return; }
     cartes.push({ cle: cle, x: x, f: f, nom: f.nom.replace(/ en (acier|bois)$/, ""), lg: lg, n: a.q, puces: puces });
   });
   var mot = acier ? "barre" : "pièce", baie = D.ouvertures.filter(function (o) { return o.mur === "f"; }).sort(function (a, b) { return b.l - a.l; })[0];
@@ -1805,17 +1829,30 @@ function devisMursPrix() {
     '<p class="dnote">Longueurs arrondies aux 5 cm ; ' + (pf.petits ? pf.petits + " petits morceaux (moins de 40 cm) seront coupés dans les chutes ; " : "") + 'nombre à ajuster selon la largeur de vos panneaux.</p>' +
     '<div class="dpied"><span>Demande de prix · murs en bac acier isolé · ' + new Date().toLocaleDateString("fr-FR") + '</span><span>Dessins de principe</span></div></section>';
 }
-function devisDoc() { return devisMode === "toit" && !D.toit ? devisToitPrix() : devisMode === "murs" ? devisMursPrix() : devisMode === "plan" ? devisPages() : devisBarres(); }
+/* la structure du devis : acier ou bois, sans changer le projet (V25). Le calcul lit D.murs : on le change le temps de faire la page, sans enregistrer. */
+var devisMat = null;
+function matDevis() { if (devisMat !== "acier" && devisMat !== "bois") devisMat = D.murs === "bois" ? "bois" : "acier"; return devisMat; }
+function devisDoc() {
+  var avant = D.murs; D.murs = matDevis();
+  try { return devisMode === "toit" && !D.toit ? devisToitPrix() : devisMode === "murs" ? devisMursPrix() : devisMode === "plan" ? devisPages() : devisBarres(); }
+  finally { D.murs = avant; }
+}
 function ecranDevis(z) {
   if (!enOssature()) { z.innerHTML = SANS_BOIS; return; }
+  var mat = matDevis(), avant = D.murs; D.murs = mat;
   if (devisMode === "toit" && D.toit) devisMode = "barres";
   var mode = devisMode, desc = { barres: "Une page simple, avec le dessin de chaque " + (enAcier() ? "barre" : "pièce") + " et ses fixations, pour demander un prix au vendeur.", toit: "Une page simple pour le toit : les panneaux de bac acier, le solin, la gouttière et leurs fixations, avec leur dessin.", murs: "Une page simple pour les murs en bac acier isolé : les panneaux de façade, leurs finitions et leurs fixations, avec le dessin des murs.", plan: "Le plan de votre ossature, avec les pièces à couper et la liste des pièces, à envoyer pour <b>un devis</b>." };
-  z.innerHTML = alertes() + '<div class="choix" role="group" aria-label="Quel document" style="margin:0 0 10px">' +
-    [["barres", enAcier() ? "Barres" : "Bois"]].concat(D.toit ? [] : [["toit", "Toit"]], [["murs", "Murs"], ["plan", "Plan complet"]]).map(function (v) { return '<button type="button" data-devis="' + v[0] + '" aria-pressed="' + (devisMode === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
+  var htmlEnTete = '<p class="note" style="margin:0 0 4px">La structure :</p><div class="choix" role="group" aria-label="Acier ou bois" style="margin:0 0 10px">' +
+    [["acier", "Acier"], ["bois", "Bois"]].map(function (v) { return '<button type="button" data-devis-mat="' + v[0] + '" aria-pressed="' + (mat === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
+    '<p class="note" style="margin:0 0 4px">Le document :</p>';
+  D.murs = avant;
+  z.innerHTML = alertes() + htmlEnTete + '<div class="choix" role="group" aria-label="Quel document" style="margin:0 0 10px">' +
+    [["barres", "Ossature"]].concat(D.toit ? [] : [["toit", "Toit"]], [["murs", "Murs"], ["plan", "Plan complet"]]).map(function (v) { return '<button type="button" data-devis="' + v[0] + '" aria-pressed="' + (devisMode === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
     '<div class="carte"><p style="margin-top:0">' + desc[mode] + ' Il suit vos mesures : refaites-le après chaque changement.</p>' +
     '<button type="button" class="bouton" id="pdfDevis">Enregistrer en PDF</button><p class="note">Dans la fenêtre qui s\'ouvre, choisissez « Enregistrer au format PDF », puis envoyez le fichier par mail ou par message.</p></div>' +
     '<div class="devis-ecran">' + devisDoc() + '</div>';
   $("#pdfDevis").addEventListener("click", function () { preparerImpression(); window.print(); });
+  z.querySelectorAll("[data-devis-mat]").forEach(function (b) { b.addEventListener("click", function () { devisMat = b.dataset.devisMat; rendre(); }); });
   z.querySelectorAll("[data-devis]").forEach(function (b) { b.addEventListener("click", function () { devisMode = b.dataset.devis; rendre(); }); });
 }
 
@@ -3040,7 +3077,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V24", "date": "03/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis.", "« Pour un devis » : nouvelle page « Prix du toit » (panneaux de bac acier, solin et gouttière si possible, vis de couverture et closoirs), avec le dessin de chacun.", "« Prix des barres » : nouvelle page « Pattes de fixation et vis » (équerres, vis, chevilles, tiges d'ancrage, résine), avec le dessin et le nombre de chacune. Aussi dans la liste de courses.", "« Prix du bois » : la demande de prix en bois tient maintenant sur une seule page (3 colonnes)."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V25", "date": "04/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis ».", "« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis.", "« Pour un devis » : nouvelle page « Prix du toit » (panneaux de bac acier, solin et gouttière si possible, vis de couverture et closoirs), avec le dessin de chacun.", "« Prix des barres » : nouvelle page « Pattes de fixation et vis » (équerres, vis, chevilles, tiges d'ancrage, résine), avec le dessin et le nombre de chacune. Aussi dans la liste de courses."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
