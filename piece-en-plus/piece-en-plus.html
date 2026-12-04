@@ -182,6 +182,7 @@
   #message[hidden]{display:none}
   #impression{display:none}
   .devis-acc{display:flex;align-items:center;justify-content:center;gap:8px}
+  .dossier .etape .et{color:var(--dore);font-size:22px;line-height:1}.dossier .etape::before{display:none}.dossier .etape{padding:7px 0;border-top:1px solid #EFEADC}.dossier h2+.etape,.dossier .note+.etape{border-top:0}
   .pdev{background:#fff;border:1px solid var(--bord);border-radius:12px;padding:12px;margin:0 0 12px;font-size:13px}
   .pdev .dtete{border-bottom:3px solid var(--dore);padding-bottom:6px;margin-bottom:10px}
   .pdev .dsur{color:var(--dore);letter-spacing:.1em;font-weight:700;font-size:11px;text-transform:uppercase}
@@ -2701,6 +2702,7 @@ function ico(n, t) {
     photo: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/>',
     regle: '<path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2"/>',
     plan: '<path d="M3 3h18v18H3zM3 12h8v9M11 3v4"/>',
+    dossier: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 10h18"/>',
     mairie: '<path d="M3 9l9-5 9 5zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18"/>',
     etapes: '<path d="M3 21h6v-6h6V9h6V3"/>',
     ossature: '<path d="M3 4h18M3 20h18M5 4v16M12 4v16M19 4v16"/>',
@@ -2739,7 +2741,7 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
     '<div class="outils">' + [["photos", "photo", "Photos"], ["murs", "ossature", "Mur par mur"], ["mairie", "mairie", "Mairie"]].map(function (o) {
       return '<button type="button" class="outil" data-aller="' + o[0] + '"><span class="oi">' + icone(o[1], 24) + '</span><span id="s-' + o[0] + '">' + o[2] + '</span></button>';
     }).join("") + '<button type="button" class="outil" id="partagerAcc"><span class="oi">' + icone("partage", 24) + '</span>Envoyer la liste</button></div>' +
-    (enOssature() ? '<button type="button" class="bouton clair devis-acc" data-aller="devis">' + icone("ossature", 22) + '<span>Pour un devis : prix et plan</span></button>' : "");
+    '<button type="button" class="bouton clair devis-acc" data-aller="dossier">' + icone("dossier", 22) + '<span>Mes documents : devis et plans</span></button>';
   brancherAccueil(P);
   z.querySelectorAll("[data-mode]").forEach(function (b) { b.addEventListener("click", function () { modeVue = b.dataset.mode; rendre(); }); });
   $("#partagerAcc").addEventListener("click", partager);
@@ -2911,6 +2913,41 @@ ECRANS.plan = { titre: "Le plan coté", faire: function (z) {
 ECRANS.montage = { titre: "Montage pas à pas", faire: ecranMontage };
 ECRANS.murs = { titre: "Mur par mur", faire: ecranMurs };
 ECRANS.devis = { titre: "Plan pour devis", faire: ecranDevis };
+/* Mes documents (V27) : le dossier de tous les devis, plans et listes, toujours à jour avec les mesures */
+function ecranDossier(z) {
+  var oss = enOssature(), G = [];
+  if (oss) {
+    G.push(["Demandes de prix", "à envoyer au vendeur pour avoir un prix", [
+      ["acier:barres", "ossature", "Ossature en acier", "barres, plan des montants, pattes et vis · 3 pages"],
+      ["bois:barres", "bois", "Ossature en bois", "pièces de bois, plan des montants, pattes et vis · 3 pages"]].concat(
+      D.toit ? [] : [["acier:toit", "toiture", "Toit en bac acier", "panneaux, solin, gouttière, vis · 2 pages"]],
+      [["acier:murs", "facade", "Murs en bac acier isolé", "panneaux de façade, finitions, vis · 2 pages"]])]);
+    G.push(["Plans", "pour un devis complet ou pour monter", [
+      ["acier:plan", "plan", "Plan complet, ossature acier", "plan, coupe, toit, chaque mur, pièces à couper · 4 pages"],
+      ["bois:plan", "plan", "Plan complet, ossature bois", "plan, coupe, toit, chaque mur, pièces à couper · 4 pages"],
+      ["@murs", "ossature", "Mur par mur", "chaque mur avec ses montants, à l'écran"],
+      ["@plan", "mesures", "Le plan coté", "vu de dessus, avec les cotes"]]]);
+  } else G.push(["Plans", "", [["@plan", "mesures", "Le plan coté", "vu de dessus, avec les cotes"]]]);
+  G.push(["Listes et démarches", "", [
+    ["@materiel", "panier", "Ma liste de courses", "par rayon du magasin, à imprimer"],
+    ["@vendeur", "liste", "Pour le vendeur", "la liste à montrer au comptoir"],
+    ["@mairie", "mairie", "Mairie et démarches", "déclaration préalable, plans à joindre"],
+    ["@photos", "photo", "Les photos", "vos photos du chantier"]]]);
+  z.innerHTML = '<div class="carte"><p style="margin:0">Tous vos documents au même endroit. Ils suivent vos mesures : après un changement, ils sont déjà à jour. Touchez un document, puis « Enregistrer en PDF » pour l\'envoyer.</p></div>' +
+    G.map(function (g) {
+      return '<div class="etapes dossier"><h2>' + g[0] + '</h2>' + (g[1] ? '<p class="note" style="margin:-4px 0 6px">' + g[1] + '</p>' : "") + g[2].map(function (d) {
+        return '<button type="button" class="etape" data-doc="' + d[0] + '"><span class="nr">' + icone(d[1], 22) + '</span><span class="tx"><b>' + d[2] + '</b><span>' + d[3] + '</span></span><span class="et" aria-hidden="true">›</span></button>';
+      }).join("") + '</div>';
+    }).join("");
+  z.querySelectorAll("[data-doc]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var v = b.dataset.doc;
+      if (v.charAt(0) === "@") { aller(v.slice(1)); return; }
+      var a = v.split(":"); devisMat = a[0]; devisMode = a[1]; aller("devis");
+    });
+  });
+}
+ECRANS.dossier = { titre: "Mes documents", faire: ecranDossier };
 ECRANS.expliquer = { titre: "Le matériel expliqué", faire: ecranExpliquer };
 ECRANS.fiche = { titre: "La fiche", faire: ecranFiche };
 
@@ -3097,7 +3134,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V26", "date": "04/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres.", "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis ».", "« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis.", "« Pour un devis » : nouvelle page « Prix du toit » (panneaux de bac acier, solin et gouttière si possible, vis de couverture et closoirs), avec le dessin de chacun."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V27", "date": "04/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Nouveau dossier « Mes documents » (bouton sur l'accueil) : toutes les demandes de prix, les plans et les listes au même endroit, toujours à jour.", "Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres.", "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis ».", "« Pour un devis » : nouvelle page « Murs » pour des panneaux de façade en bac acier isolé, les plus épais possible, avec le dessin des murs, les finitions et les vis."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
