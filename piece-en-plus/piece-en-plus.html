@@ -346,7 +346,7 @@ var DEPART = {
     { type: "fenetre", pos: 0.9, l: 0.9, h: 1.1, allege: 3.4 },
     { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
   ] },
-  decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite",
+  decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite", bordToit: "anthracite", gouttiere: "anthracite", volets: "bleu",
   prix: {}, coches: {}, achetes: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
@@ -394,9 +394,10 @@ function nettoyer(r) {
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: parmi(r.fini, ["enduit", "bardage"], "enduit"),
     decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"), ravin: parmi(r.ravin, ["oui", "non"], "oui"),
     menuiserie: parmi(r.menuiserie, ["anthracite", "blanc"], "anthracite"),
+    bordToit: parmi(r.bordToit, ["anthracite", "blanc", "tuile"], "anthracite"), gouttiere: parmi(r.gouttiere, ["anthracite", "blanc"], "anthracite"), volets: parmi(r.volets, ["bleu", "blanc"], "bleu"),
     ouvertures: liste(r.ouvertures).map(function (o, i) {
       return { id: i + 1, type: parmi(o.type, Object.keys(TYPES), "fenetre"), mur: parmi(o.mur, ["g", "f", "d"], "f"),
-        l: nb(o.l, 0.3, 20, 1), h: nb(o.h, 0.3, 4, 1), pos: nb(o.pos, 0, 20, 0), allege: nb(o.allege, 0, 3, 0) };
+        l: nb(o.l, 0.3, 20, 1), h: nb(o.h, 0.3, 4, 1), pos: nb(o.pos, 0, 20, 0), allege: nb(o.allege, 0, 3, 0), bois: o.bois === true };
     }),
     maison: { visible: h.visible === true, l: nb(h.l, 1, 30, 6), h: nb(h.h, 2, 12, 5), dec: nb(h.dec, 0, 20, 0),
       ouv: liste(h.ouv).map(function (o) {
@@ -409,6 +410,7 @@ function nettoyer(r) {
    { f: "ouv", type, mur, pos?, l?, h?, allege? }  : règle les ouvertures de ce type sur ce mur ;
    { f: "ajout", type, mur, pos, l, h, allege }      : ajoute une ouverture (pas deux fois au même endroit) ;
    { f: "reglage", cle, val }                        : un réglage de la liste REGLAGES_LIEN ;
+   ("ouv" peut aussi changer le type avec en: "porte", et la finition avec bois: true/false)
    { f: "retrait", type, mur, pos? }                 : enlève les ouvertures de ce type sur ce mur (à cette place si pos). */
 var COTE_MUR = { g: "à gauche", f: "en façade", d: "à droite" };
 var REGLAGES_LIEN = {
@@ -418,7 +420,10 @@ var REGLAGES_LIEN = {
   ravin: ["Un vide (ravin) devant", { oui: "Oui", non: "Non" }],
   murs: ["Les murs", MATIERES],
   sol: ["Refaire le sol (plancher isolé)", { oui: "Oui", non: "Non" }, function (v) { return v === "oui"; }],
-  menuiserie: ["Couleur des portes et fenêtres", { anthracite: "Anthracite", blanc: "Blanc" }]
+  menuiserie: ["Couleur des portes et fenêtres", { anthracite: "Anthracite", blanc: "Blanc" }],
+  bordToit: ["Contour du toit", { anthracite: "Anthracite", blanc: "Blanc", tuile: "Comme le toit" }],
+  gouttiere: ["Gouttière", { anthracite: "Anthracite", blanc: "Blanche" }],
+  volets: ["Volets de la maison", { bleu: "Bleus", blanc: "Blancs" }]
 };
 function modifier() {
   var r = /^#modifier=([A-Za-z0-9_-]*)/.exec(location.hash);
@@ -451,9 +456,12 @@ function modifier() {
     if (op.f === "ouv") {
       c.ouvertures.forEach(function (o) {
         if (o.type !== op.type || o.mur !== op.mur) return;
-        var avant = JSON.stringify(o);
+        var avant = JSON.stringify(o), place = JSON.stringify([o.pos, o.l, o.h, o.allege]), dits = [];
         if (num(op.pos, 0, 20)) o.pos = op.pos; if (num(op.l, 0.3, 20)) o.l = op.l; if (num(op.h, 0.3, 4)) o.h = op.h; if (num(op.allege, 0, 3)) o.allege = op.allege;
-        if (JSON.stringify(o) !== avant) faits.push(TYPES[o.type] + " " + COTE_MUR[o.mur] + " : à " + dist(o));
+        if (JSON.stringify([o.pos, o.l, o.h, o.allege]) !== place) dits.push("à " + dist(o));
+        if (TYPES[op.en] && o.type !== op.en) { o.type = op.en; dits.push("devient " + TYPES[op.en].toLowerCase()); }
+        if (typeof op.bois === "boolean" && !!o.bois !== op.bois) { o.bois = op.bois; dits.push(op.bois ? "en bois" : "plus en bois"); }
+        if (JSON.stringify(o) !== avant) faits.push(TYPES[op.type] + " " + COTE_MUR[o.mur] + " : " + dits.join(", "));
       });
     } else if (op.f === "ajout" && num(op.pos, 0, 20) && num(op.l, 0.3, 20) && num(op.h, 0.3, 4)) {
       var deja = c.ouvertures.some(function (o) { return o.type === op.type && o.mur === op.mur && Math.abs(o.pos - op.pos) < 0.05; });
@@ -654,10 +662,10 @@ function materielTout() {
   /* [prix au m², prix plancher, arrondi] */
   var taux = { baie: [230, 400, 10], portev: [263, 400, 10], porte: [250, 200, 10], fenetre: [300, 120, 10] };
   os.forEach(function (o) {
-    var cle = "ouv." + o.type + "." + o.l.toFixed(2) + "x" + o.h.toFixed(2), deja = L.filter(function (x) { return x.cle === cle; })[0];
+    var bois = o.bois && /porte/.test(o.type), cle = "ouv." + o.type + "." + o.l.toFixed(2) + "x" + o.h.toFixed(2) + (bois ? ".bois" : ""), deja = L.filter(function (x) { return x.cle === cle; })[0];
     if (deja) { deja.q++; deja.total = deja.q * deja.pu; return; }
     var t = o.type === "baie" && o.l >= 3.5 ? [290, 400, 100] : taux[o.type];
-    add("Ouvertures", cle, TYPES[o.type] + " " + m(o.l) + " × " + m(o.h), 1, "pièces", Math.max(t[1], Math.round(o.l * o.h * t[0] / t[2]) * t[2]));
+    add("Ouvertures", cle, TYPES[o.type] + (bois ? " en bois " : " ") + m(o.l) + " × " + m(o.h), 1, "pièces", Math.max(t[1], Math.round(o.l * o.h * t[0] / t[2]) * t[2]));
   });
   if (!D.toit) {
     var T = "Toit", p = Math.max(0, pente()), lc = Math.round(Math.hypot(B + 0.2, (B + 0.2) * p) * 100) / 100, lg = Math.round((A + 0.2) * 100) / 100;
@@ -976,7 +984,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "42786a86";
+var VERSION_3D = "6c95b465";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -991,7 +999,7 @@ function charger3D(fini) {
 function fermer3D() { if (vue3d) { try { vue3d.detruire(); } catch (e) {} vue3d = null; } }
 function donnees3D(plus) {
   return Object.assign({ A: D.A, B: D.B, H: D.H, Hf: D.Hf, fermer: D.fermer, toit: D.toit, sol: D.sol, murs: D.murs, fini: D.fini, maison: D.maison,
-    decor: D.decor, rocher: D.rocher, toitMaison: D.toitMaison, ravin: D.ravin, menuiserie: D.menuiserie,
+    decor: D.decor, rocher: D.rocher, toitMaison: D.toitMaison, ravin: D.ravin, menuiserie: D.menuiserie, bordToit: D.bordToit, gouttiere: D.gouttiere, volets: D.volets,
     ouvertures: ouvertures(), acier: enAcier() }, plus || {});
 }
 /* monte la 3D dans el ; siEchec() redonne le dessin de repli */
@@ -1746,8 +1754,8 @@ function devisToitPrix() {
   if (pc < 10) puces.push("Pente de mon toit : <b>" + dec(pc, 1) + " %</b> : merci de me proposer un panneau qui l'accepte");
   var html = carte(1, fp, "Panneaux de toit", m(t.long) + " m", pieces(t.n, "panneaux"), puces, false), i = 2;
   var sol = LT.filter(function (x) { return x.cle === "toit.solin"; })[0], gou = LT.filter(function (x) { return x.cle === "toit.gouttiere"; })[0];
-  if (sol) { var as = achatDe(fiche("solin"), sol); html += carte(i++, fiche("solin"), "Solin contre la maison", "", as.q + " bandes de 2 m", ["Bande pliée qui recouvre le haut des panneaux, fixée et jointée sur le mur", "Alu ou acier laqué, couleur assortie", "Longueur à couvrir : " + m(sol.q) + " m", "Avec 2 cartouches de mastic extérieur"], true); }
-  if (gou) { var ag = achatDe(fiche("gouttiere"), gou); html += carte(i++, fiche("gouttiere"), "Gouttière et descente", "", ag.q + " longueurs de 4 m", ["Demi-ronde PVC, développé 25 cm, couleur anthracite", "1 naissance Ø 80, 2 fonds, 2 coudes, tuyau de descente Ø 80", "Avec " + (Math.ceil(gou.q / 0.5) + 1) + " crochets"], true); }
+  if (sol) { var as = achatDe(fiche("solin"), sol); html += carte(i++, fiche("solin"), "Solin contre la maison", "", as.q + " bandes de 2 m", ["Bande pliée qui recouvre le haut des panneaux, fixée et jointée sur le mur", "Alu ou acier laqué, " + (D.bordToit === "tuile" ? "couleur du toit (ex. RAL 8004)" : D.bordToit === "blanc" ? "blanc" : "anthracite"), "Longueur à couvrir : " + m(sol.q) + " m", "Avec 2 cartouches de mastic extérieur"], true); }
+  if (gou) { var ag = achatDe(fiche("gouttiere"), gou); html += carte(i++, fiche("gouttiere"), "Gouttière et descente", "", ag.q + " longueurs de 4 m", ["Demi-ronde PVC, développé 25 cm, couleur " + (D.gouttiere === "blanc" ? "blanche" : "anthracite"), "1 naissance Ø 80, 2 fonds, 2 coudes, tuyau de descente Ø 80", "Avec " + (Math.ceil(gou.q / 0.5) + 1) + " crochets"], true); }
   var fx = fixations([pan]), motFix = function (k) { var f = FIXATIONS[k]; return f.unite || (f.type === "goujon" ? "chevilles" : "vis"); };
   var fixHtml = fx.map(function (u, j) {
     var f = FIXATIONS[u.k], dessin = u.k === "closoir" ? dessinClosoir() : dessinFix(u.k);
@@ -2414,7 +2422,7 @@ var ACHATS = {
   "poutre-acier": function (x) { var l = longueurCle(x); return { rayon: "acier", ref: "Poutre acier galvanisée · " + m(l) + " m · section à faire calculer", ligne: "Longueur " + m(l) + " m · section à calculer",
     specs: [["longueur", "Longueur", m(l) + " m"], ["epaisseur", "Section", "à calculer"], ["poids", "Poids", "lourde", "à plusieurs"]], fixe: [["equerre", appuisPoutre() * 2], ["vis55x25", appuisPoutre() * 2 * 8]], savoir: ["Ne l'achetez pas avant le calcul.", "Demandez-la coupée et percée sur mesure."] }; },
   gouttiere: function (x) { var t = panneauxToit(), n4 = par(x.q, 4), surf = Math.round(t.larg * t.long); return { rayon: "toiture", ref: "Gouttière demi-ronde PVC développé 25 + descente Ø 80 mm", ligne: pieces(n4, "longueurs") + " de 4 m, 1 naissance Ø 80, 2 fonds, 2 coudes, tuyau Ø 80", q: n4, u: "longueurs de 4 m",
-    specs: [["largeur", "Développé", "25 cm"], ["diametre", "Descente", "Ø 80 mm"], ["surface", "Jusqu'à", "65 m² de toit", "votre toit : " + surf + " m²"], ["couleur", "Couleur", "anthracite", "comme les menuiseries"]],
+    specs: [["largeur", "Développé", "25 cm"], ["diametre", "Descente", "Ø 80 mm"], ["surface", "Jusqu'à", "65 m² de toit", "votre toit : " + surf + " m²"], ["couleur", "Couleur", D.gouttiere === "blanc" ? "blanc" : "anthracite"]],
     fixe: [["crochets", Math.ceil(x.q / 0.5) + 1]],
     savoir: ["Pente d'environ 2,5 mm par mètre vers la descente.", "Descente au-dessus d'un regard ou d'un récupérateur d'eau.", "Ajoutez 1 collier tous les 1,5 m environ sur le tuyau."] }; },
   chevron: function (x) { var l = longueurCle(x); return { rayon: "bois", ref: "Chevron C24 · " + m(l) + " m · section à faire calculer", ligne: "Longueur " + m(l) + " m", specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", "à calculer"]], fixe: [["sabots", 1]], savoir: ["Bien répartis, de l'appui à la poutre."] }; },
@@ -2440,11 +2448,13 @@ var ACHATS = {
 };
 /* les ouvertures : une ligne par taille */
 function achatOuverture(x, f) {
-  var t = x.cle.split(".")[1], dims = x.cle.split(".").slice(2).join(".").split("x").map(parseFloat), l = dims[0], h = dims[1];
+  var t = x.cle.split(".")[1], bois = /\.bois$/.test(x.cle), dims = x.cle.replace(/\.bois$/, "").split(".").slice(2).join(".").split("x").map(parseFloat), l = dims[0], h = dims[1];
+  var coul = bois ? "bois" : D.menuiserie === "blanc" ? "blanc" : "anthracite", ral = bois ? "ex. chêne" : D.menuiserie === "blanc" ? "ex. RAL 9016" : "ex. RAL 7016";
   var nom = { baie: "Baie coulissante aluminium " + (l >= 3 ? "3 ou 4 vantaux" : "2 vantaux"), portev: "Porte-fenêtre aluminium 1 vantail", porte: "Porte de service isolée", fenetre: "Fenêtre aluminium" }[t];
+  if (bois) nom = t === "porte" ? "Porte d'entrée en bois, pleine et isolée" : "Porte-fenêtre en bois 1 vantail";
   var sens = t === "baie" ? "coulissante" : "préciser le sens (droite ou gauche, vu de dedans)";
-  return { rayon: "menuiserie", ref: nom + " · " + m(l) + " × " + m(h) + " m (ouverture finie)" + (t === "porte" ? "" : " · double vitrage"), ligne: m(l) + " × " + m(h) + " m · " + (t === "porte" ? "porte pleine" : "double vitrage") + " · " + (D.menuiserie === "blanc" ? "blanc" : "anthracite"),
-    specs: [["longueur", "Largeur", m(l) + " m", "ouverture finie"], ["largeur", "Hauteur", m(h) + " m", "sol fini compris"], ["qualite", "Vitrage", t === "porte" ? "porte isolée" : "double vitrage", t === "porte" ? "" : "4/16/4 argon"], ["couleur", "Couleur", D.menuiserie === "blanc" ? "blanc" : "anthracite", D.menuiserie === "blanc" ? "ex. RAL 9016" : "ex. RAL 7016"], ["attention", "Ouverture", t === "baie" ? "coulissante" : "à la française", t === "baie" ? "" : "côté à préciser"], ["poids", "Poids", "lourde", "à plusieurs"]],
+  return { rayon: "menuiserie", ref: nom + " · " + m(l) + " × " + m(h) + " m (ouverture finie)" + (t === "porte" ? "" : " · double vitrage"), ligne: m(l) + " × " + m(h) + " m · " + (t === "porte" ? "porte pleine" : "double vitrage") + " · " + coul,
+    specs: [["longueur", "Largeur", m(l) + " m", "ouverture finie"], ["largeur", "Hauteur", m(h) + " m", "sol fini compris"], ["qualite", "Vitrage", t === "porte" ? "porte isolée" : "double vitrage", t === "porte" ? "" : "4/16/4 argon"], ["couleur", bois ? "Finition" : "Couleur", coul, ral], ["attention", "Ouverture", t === "baie" ? "coulissante" : "à la française", t === "baie" ? "" : "côté à préciser"], ["poids", "Poids", "lourde", "à plusieurs"]],
     fixe: [["fixMenuiserie", x.q], ["mastic", x.q]],
     savoir: ["Mesurez l'ouverture finie, sol fini compris, avant de commander : le fabricant retire le jeu de pose.", "Demandez le délai : souvent plusieurs semaines sur mesure.", t === "baie" ? "Choisissez le seuil (encastré ou non) selon la hauteur du sol de la pièce." : "Dites le sens : " + sens + "."] };
 }
@@ -2861,6 +2871,8 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
     champ("<b>H1</b> · Hauteur contre la maison", "H", D.H, 1.8, 4) + champ("<b>H2</b> · Hauteur devant, côté baie", "Hf", D.Hf, 1.8, 4) +
     '<p class="note" id="pente">' + textePente() + '</p>' +
     '<p class="question">La terrasse a déjà un toit ?</p>' + choix("toit", [[true, "Oui"], [false, "Non, à faire"]], D.toit) +
+    (D.toit ? "" : '<p class="question">Contour du toit</p>' + choix("bordToit", [["anthracite", "Anthracite"], ["blanc", "Blanc"], ["tuile", "Comme le toit"]], D.bordToit) +
+      '<p class="question">Gouttière</p>' + choix("gouttiere", [["anthracite", "Anthracite"], ["blanc", "Blanche"]], D.gouttiere)) +
     '<p class="question">Refaire le sol ?</p>' + choix("sol", [[true, "Oui"], [false, "Non"]], D.sol) + '</div>' +
     '<div class="carte"><h2>Les murs</h2>' + choix("murs", Object.keys(MATIERES).map(function (k) { return [k, MATIERES[k]]; }), D.murs).replace('class="choix"', 'class="choix grille"') +
     (enOssature() ? '<p class="question">Finition dehors</p>' + choix("fini", [["enduit", "Enduit comme la maison"], ["bardage", "Bardage bois"]], D.fini) : "") +
@@ -2871,7 +2883,8 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
         choix("mur." + o.id, [["g", "Gauche"], ["f", "Façade"], ["d", "Droite"]], o.mur) +
         champ("Largeur", "o." + o.id + ".l", o.l, 0.3, 20) + champ("Hauteur", "o." + o.id + ".h", o.h, 0.3, 4) +
         champ(o.mur === "f" ? "Distance depuis le coin gauche" : "Distance depuis la maison", "o." + o.id + ".pos", o.pos, 0, 20) +
-        (o.type === "fenetre" ? champ("Bas de la fenêtre, depuis le sol", "o." + o.id + ".allege", o.allege, 0, 3) : "") + '</div>';
+        (o.type === "fenetre" ? champ("Bas de la fenêtre, depuis le sol", "o." + o.id + ".allege", o.allege, 0, 3) : "") +
+        (/porte/.test(o.type) ? '<p class="question">Finition</p>' + choix("bois." + o.id, [[false, "Comme les fenêtres"], [true, "En bois"]], !!o.bois) : "") + '</div>';
     }).join("") +
     '<div class="choix grille">' + Object.keys(TYPES).map(function (k) { return '<button type="button" data-ajouter="' + k + '">+ ' + TYPES[k] + '</button>'; }).join("") + '</div>' +
     '<p class="question">Couleur des portes et fenêtres</p>' + choix("menuiserie", [["anthracite", "Anthracite"], ["blanc", "Blanc"]], D.menuiserie) + '</div>' +
@@ -2880,6 +2893,7 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
       '<p class="question">Place de la pièce, vue de face</p>' + choix("place", [["g", "À gauche"], ["c", "Au centre"], ["d", "À droite"]], placeActuelle()) +
       champ("Du coin gauche de la maison à la pièce", "m.dec", M.dec, 0, 20) +
       '<p class="question">Toit de la maison (pour la 3D)</p>' + choix("toitMaison", [["tuiles", "Tuiles"], ["tole", "Bac acier"]], D.toitMaison) +
+      '<p class="question">Volets de la maison (pour la 3D)</p>' + choix("volets", [["bleu", "Bleus"], ["blanc", "Blancs"]], D.volets) +
       M.ouv.map(function (o, i) {
         return '<div class="ouv"><div class="ouv-tete"><b>' + (o.type === "porte" ? "Porte" : "Fenêtre") + ' de la maison</b><button type="button" class="petit" data-retirer-m="' + i + '">Retirer</button></div>' +
           champ("Depuis le coin gauche de la maison", "mo." + i + ".pos", o.pos, 0, 30) + champ("Largeur", "mo." + i + ".l", o.l, 0.3, 6) + champ("Hauteur", "mo." + i + ".h", o.h, 0.3, 4) +
@@ -2921,6 +2935,7 @@ function actionCotes(b) {
     var p = b.dataset.choix.split("."), v = b.dataset.val, val = v === "true" ? true : v === "false" ? false : v;
     if (p[0] === "fermer") D.fermer[p[1]] = val;
     else if (p[0] === "mur") D.ouvertures.forEach(function (o) { if (o.id === +p[1]) o.mur = val; });
+    else if (p[0] === "bois") D.ouvertures.forEach(function (o) { if (o.id === +p[1]) o.bois = val; });
     else if (p[0] === "maison") D.maison.visible = val;
     else if (p[0] === "place") D.maison.dec = ecart(val);
     else D[p[0]] = val;
@@ -3184,7 +3199,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V29", "date": "07/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats.", "3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit.", "Nouveau dossier « Mes documents » (bouton sur l'accueil) : toutes les demandes de prix, les plans et les listes au même endroit, toujours à jour.", "Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V30", "date": "07/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Porte en bois au choix (sous chaque porte), contour du toit (anthracite, blanc ou comme le toit), gouttière blanche ou anthracite, volets bleus ou blancs.", "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats.", "3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit.", "Nouveau dossier « Mes documents » (bouton sur l'accueil) : toutes les demandes de prix, les plans et les listes au même endroit, toujours à jour."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

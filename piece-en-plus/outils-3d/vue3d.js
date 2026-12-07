@@ -100,6 +100,10 @@ var DESSINS_TEX = {
     x.fillStyle = c ? "#22406B" : "#808080"; x.fillRect(0, 0, w, h);
     for (var y = 0; y < h; y += 12) { x.fillStyle = c ? "#16304F" : "#404040"; x.fillRect(0, y, w, 3); x.fillStyle = c ? "#3A5C8A" : "#b0b0b0"; x.fillRect(0, y + 3, w, 2); }
   }); },
+  voletBlanc: function (c) { return toile(64, 256, function (x, w, h) {
+    x.fillStyle = c ? "#F1F1EC" : "#808080"; x.fillRect(0, 0, w, h);
+    for (var y = 0; y < h; y += 12) { x.fillStyle = c ? "#C9C9C2" : "#404040"; x.fillRect(0, y, w, 3); x.fillStyle = c ? "#FFFFFF" : "#b0b0b0"; x.fillRect(0, y + 3, w, 2); }
+  }); },
   grain: function (c) { return toile(256, 256, function (x, w, h) {
     x.fillStyle = c ? "#D9D6CF" : "#808080"; x.fillRect(0, 0, w, h);
     grain(x, w, h, 12000, c ? ["#C4C0B6", "#E8E5DE", "#B5B0A5", "#CFCBC2", "#F0EEE8", "#A8A398"] : ["#5a5a5a", "#a8a8a8", "#707070", "#999"], 1.8, 13);
@@ -154,6 +158,10 @@ function matieres(acier) {
     zinc: new MeshStandardMaterial({ color: 0x45494E, roughness: 0.38, metalness: 0.6 }),
     vitre: new MeshPhysicalMaterial({ color: 0xB9D6E3, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.32, envMapIntensity: 1.6, side: DoubleSide, depthWrite: false }),
     volet: relief("volet", [1, 1], 0xffffff, { roughness: 0.6, bumpScale: 1.5 }),
+    voletBlanc: relief("voletBlanc", [1, 1], 0xffffff, { roughness: 0.55, bumpScale: 1.5 }),
+    boisChene: relief("bois", [1, 1], 0xE2A862, { roughness: 0.6, bumpScale: 0.5 }),
+    rainure: new MeshStandardMaterial({ color: 0x5E3E24, roughness: 0.8 }),
+    laqueBlanc: new MeshStandardMaterial({ color: 0xF4F4F0, roughness: 0.35, metalness: 0.1, side: DoubleSide }),
     herbe: relief("herbe", [14, 14], 0xffffff, { roughness: 1, bumpScale: 2 }),
     dalle: relief("dalle", [3, 3], 0xffffff, { roughness: 0.85, bumpScale: 0.6 }),
     parquet: relief("parquet", [0.8, 0.8], 0xffffff, { roughness: 0.55, bumpScale: 0.4 }),
@@ -476,7 +484,7 @@ function construire(d, mat) {
       if (o.type !== "porte") g.add(boite(cadre * 0.7, h, 0.05, mMen, 0, h / 2, 0.03));
       g.add(boite(l + 0.12, 0.05, 0.14, mat.pierre, 0, -0.025, 0.07));
       if (z0 >= 1.2) [-1, 1].forEach(function (s) {
-        var v = new Mesh(uvMetres(new BoxGeometry(l / 2, h, 0.03), 1, true), mat.volet); v.position.set(s * (l / 2 + l / 4 + 0.04), h / 2, 0.03); v.castShadow = true; g.add(v);
+        var v = new Mesh(uvMetres(new BoxGeometry(l / 2, h, 0.03), 1, true), d.volets === "blanc" ? mat.voletBlanc : mat.volet); v.position.set(s * (l / 2 + l / 4 + 0.04), h / 2, 0.03); v.castShadow = true; g.add(v);
       });
       maison.add(g);
     });
@@ -522,11 +530,14 @@ function construire(d, mat) {
     }
     os.forEach(function (o) {
       var g = new Group(), u = c.u0(o.pos, o.l), l = o.l, h = o.h, cad = 0.065, ep = 0.07, wz = 0.07, mMen = d.menuiserie === "blanc" ? mat.pvcBlanc : mat.alu;
+      var enBois = /porte/.test(o.type) && o.bois; if (enBois) mMen = mat.boisChene;
       function piece(lx, ly, x, y, mt) { g.add(boite(lx, ly, ep, mt || mMen, u + x, o.allege + y, wz + ep / 2)); }
       piece(l, cad, l / 2, cad / 2); piece(l, cad, l / 2, h - cad / 2); piece(cad, h, cad / 2, h / 2); piece(cad, h, l - cad / 2, h / 2);
       var n = o.type === "baie" ? (l >= 3 ? 3 : 2) : o.type === "fenetre" ? (l > 1 ? 2 : 1) : 1;
       for (var i = 1; i < n; i++) piece(cad * 1.3, h, l * i / n, h / 2);
-      if (o.type === "porte") { var pl = new Mesh(new BoxGeometry(l - 2 * cad, h - cad, 0.045), mMen); pl.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); g.add(pl); }
+      if (o.type === "porte") { var pl = new Mesh(uvMetres(new BoxGeometry(l - 2 * cad, h - cad, 0.045), 1), mMen); pl.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); g.add(pl);
+        /* porte pleine en bois : quatre rainures verticales */
+        if (enBois) for (var rn = 1; rn <= 4; rn++) g.add(boite(0.008, h - cad - 0.3, 0.05, mat.rainure, u + cad + (l - 2 * cad) * rn / 5, o.allege + h / 2, wz + ep / 2 + 0.001)); }
       else { var v = new Mesh(new PlaneGeometry(l - 2 * cad, h - 2 * cad), mat.vitre); v.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); v.castShadow = false; g.add(v); }
       if (o.type === "porte" || o.type === "portev") { var poi = boite(0.03, 0.2, 0.05, mat.zinc, u + (sens < 0 ? l * 0.12 : l * 0.88), o.allege + 1.0, wz + ep + 0.02); g.add(poi); }
       g.add(boite(l + 0.04, 0.035, 0.24, mMen, u + l / 2, o.allege - 0.0175 + (o.type === "fenetre" ? 0 : 0.01), 0.04));
@@ -568,16 +579,17 @@ function construire(d, mat) {
     var couv = new Mesh(gt, mat.bac); couv.castShadow = couv.receiveShadow = true; toit.add(couv);
     var dessous = new Mesh(new PlaneGeometry(x1r - x0r, lc), mat.dessousBac);
     dessous.rotation.x = Math.PI / 2 + ang2; dessous.position.set((x0r + x1r) / 2, za - EPT - lc / 2 * sinA, lc / 2 * cosA); dessous.receiveShadow = true; dessous.castShadow = true; toit.add(dessous);
-    /* rives et bord avant */
+    /* rives, bord avant et solin : anthracite, blancs ou couleur du toit ; gouttière et descente : anthracite ou blanches */
+    var mBord = d.bordToit === "blanc" ? mat.laqueBlanc : d.bordToit === "tuile" ? mat.bac : mat.zinc, mGout = d.gouttiere === "blanc" ? mat.laqueBlanc : mat.zinc;
     [x0r - 0.01, x1r + 0.01].forEach(function (x) {
-      var r = new Mesh(new BoxGeometry(0.03, EPT + 0.06, lc), mat.zinc); r.rotation.x = ang2; r.position.set(x, za - EPT / 2 - lc / 2 * sinA + 0.02, lc / 2 * cosA); r.castShadow = true; toit.add(r);
+      var r = new Mesh(new BoxGeometry(0.03, EPT + 0.06, lc), mBord); r.rotation.x = ang2; r.position.set(x, za - EPT / 2 - lc / 2 * sinA + 0.02, lc / 2 * cosA); r.castShadow = true; toit.add(r);
     });
     var zb = za - lc * sinA;
-    toit.add(boite(x1r - x0r + 0.06, EPT + 0.04, 0.03, mat.zinc, (x0r + x1r) / 2, zb - EPT / 2 + 0.01, y1 + 0.01));
-    var gout = new Mesh(new CylinderGeometry(0.075, 0.075, x1r - x0r + 0.1, 20, 1, true, Math.PI / 2, Math.PI), mat.zinc); gout.material.side = DoubleSide;
+    toit.add(boite(x1r - x0r + 0.06, EPT + 0.04, 0.03, mBord, (x0r + x1r) / 2, zb - EPT / 2 + 0.01, y1 + 0.01));
+    var gout = new Mesh(new CylinderGeometry(0.075, 0.075, x1r - x0r + 0.1, 20, 1, true, Math.PI / 2, Math.PI), mGout); gout.material.side = DoubleSide;
     gout.rotation.z = Math.PI / 2; gout.position.set((x0r + x1r) / 2, zb - EPT - 0.02, y1 + 0.09); gout.castShadow = true; toit.add(gout);
-    var desc = new Mesh(new CylinderGeometry(0.04, 0.04, zb - EPT - 0.1, 14), mat.zinc); desc.position.set(x1r + 0.0, (zb - EPT - 0.1) / 2, y1 + 0.09); desc.castShadow = true; toit.add(desc);
-    toit.add(boite(x1r - x0r + 0.06, 0.18, 0.04, mat.zinc, (x0r + x1r) / 2, za + 0.1, 0.03));
+    var desc = new Mesh(new CylinderGeometry(0.04, 0.04, zb - EPT - 0.1, 14), mGout); desc.position.set(x1r + 0.0, (zb - EPT - 0.1) / 2, y1 + 0.09); desc.castShadow = true; toit.add(desc);
+    toit.add(boite(x1r - x0r + 0.06, 0.18, 0.04, mBord, (x0r + x1r) / 2, za + 0.1, 0.03));
     /* poutre et appui visibles dedans */
     if (d.fermer.f) { var pt = boite(A - 2 * EPM, 0.22, 0.12, d.acier ? mat.acier : mat.lamelle, A / 2, Hf - 0.11, B - EPM - 0.06); uvMetres(pt.geometry, 1, true); dedans.add(pt); }
   }
@@ -617,7 +629,7 @@ function construire(d, mat) {
     var parCouleur = {};
     function matPiece(q) {
       if (q.neuve) return parCouleur.neuve = parCouleur.neuve || new MeshStandardMaterial({ map: mat.bois.map, color: 0xF3BE38, emissive: 0x4a3300, roughness: 0.6, metalness: d.acier && q.t !== "solive" ? 0.4 : 0 });
-      if (q.t === "cadre") return d.menuiserie === "blanc" ? mat.pvcBlanc : mat.alu; if (q.t === "verre") return mat.vitre; if (q.t === "osb") return mat.osb; if (q.t === "gouttiere") return mat.zinc;
+      if (q.t === "cadre") return d.menuiserie === "blanc" ? mat.pvcBlanc : mat.alu; if (q.t === "verre") return mat.vitre; if (q.t === "osb") return mat.osb; if (q.t === "gouttiere") return d.gouttiere === "blanc" ? mat.laqueBlanc : mat.zinc;
       if (q.t === "couverture") return parCouleur.couv = parCouleur.couv || new MeshStandardMaterial({ color: 0xA9502F, roughness: 0.5, metalness: 0.2, transparent: true, opacity: d.voirOsb ? 0.85 : 0.35, depthWrite: !!d.voirOsb });
       var cle = (q.couleur || "#D9B47A") + (d.acier && q.t !== "solive" ? "a" : "b");
       if (!parCouleur[cle]) {
