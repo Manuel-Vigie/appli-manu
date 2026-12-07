@@ -359,7 +359,7 @@
 
   function defauts() {
     return {
-      v: 1, prenom: "", mode: "ouvres", demiLibre: 0, debut: 1, accueilFait: false, cetAjoute: true,
+      v: 1, prenom: "", mode: "ouvres", demiLibre: 0, debut: 1, accueilFait: false, cetAjoute: true, anneeEnCours: null,
       compteurs: [
         { id: "cp", nom: "Congés annuels", couleur: COULEURS[0], acquis: 22.5 },
         { id: "rtt", nom: "RTT", couleur: COULEURS[1], acquis: 6 },
@@ -378,6 +378,7 @@
     d.debut = (o.debut >= 1 && o.debut <= 12) ? Math.floor(o.debut) : 1;
     d.accueilFait = !!o.accueilFait;
     d.cetAjoute = !!o.cetAjoute;
+    d.anneeEnCours = (Number.isInteger(o.anneeEnCours) && o.anneeEnCours > 1900 && o.anneeEnCours < 3000) ? o.anneeEnCours : null;
     if (Array.isArray(o.compteurs) && o.compteurs.length) {
       var vus = {};
       d.compteurs = o.compteurs.slice(0, 8).map(function (c, i) {
@@ -490,6 +491,17 @@
   function totalConge(c) { return valeurs(c).reduce(function (s, x) { return s + x.v; }, 0); }
   function cleDe(d) { return d.getMonth() + 1 >= D.debut ? d.getFullYear() : d.getFullYear() - 1; }
   function bornes(cle) { return [new Date(cle, D.debut - 1, 1), new Date(cle + 1, D.debut - 1, 0)]; }
+  var PLAFOND_CET = 60; /* le CET ne peut pas dépasser 60 jours */
+  /* année en cours : celle d'aujourd'hui, ou la nouvelle année si elle a été démarrée avec le bouton des réglages avant son premier jour */
+  function cleCourante() { var c = cleDe(aujourdhui()); return D.anneeEnCours && D.anneeEnCours > c ? D.anneeEnCours : c; }
+  /* place libre dans le CET (jours que l'on peut encore y verser) */
+  function placeCet(cet) { return Math.max(0, PLAFOND_CET - stats(cet, cleVue).reste); }
+  /* début de la nouvelle année : le 1er du mois choisi, le plus proche de demain */
+  function debutNouvelleAnnee(m) {
+    var demain = addJ(aujourdhui(), 1), y = demain.getFullYear(), best = null;
+    [y - 1, y, y + 1].forEach(function (a) { var d = new Date(a, m - 1, 1); if (!best || Math.abs(d - demain) <= Math.abs(best - demain)) best = d; });
+    return best;
+  }
   function libPeriode(cle) {
     if (D.debut === 1) return String(cle);
     return cap(MOIS[D.debut - 1]) + " " + cle + " – " + MOIS[D.debut - 2] + " " + (cle + 1);
@@ -560,7 +572,7 @@
   /* Total « à poser » : ce qu'il reste après les congés déjà posés et les jours versés au CET (le CET n'est pas compté : il ne s'efface pas en fin d'année). */
   function rAposer() {
     var el = $("#aposer"), fin = bornes(cleVue)[1], tot = 0, nb = 0, det = "";
-    if (cleVue < cleDe(aujourdhui())) { el.hidden = true; return; } /* période passée : plus rien à poser */
+    if (cleVue < cleCourante()) { el.hidden = true; return; } /* période passée : plus rien à poser */
     D.compteurs.forEach(function (c) {
       if (c.epargne) return;
       var s = stats(c, cleVue); if (s.total <= 0) return;
@@ -593,6 +605,7 @@
       if (s.prevu > 0) notes += '<p class="prevu">' + fmtN(s.prevu) + (s.prevu > 1 ? " prévus" : " prévu") + '</p>';
       if (s.verse > 0) notes += '<p class="vcet" style="--c:' + cetC + '">' + fmtN(s.verse) + ' au CET</p>';
       if (s.recu > 0) notes += '<p class="vcet" style="--c:' + c.couleur + '">+' + fmtN(s.recu) + ' versés</p>';
+      if (c.epargne) notes += '<p class="vcet" style="--c:' + c.couleur + '">' + (s.reste >= PLAFOND_CET - 0.001 ? "plein" : "limite " + PLAFOND_CET + " j") + '</p>';
       /* CET : l'anneau montre ce qui reste (couleur pleine = jours disponibles) */
       var sa = c.epargne ? { total: s.total, pris: Math.max(s.reste, 0), prevu: 0, verse: 0, reste: s.reste } : s;
       return '<article class="cpt' + (c.epargne ? ' cet' : '') + '" style="--c:' + c.couleur + '"><div class="anneau">' + anneau(sa, c.couleur) +
@@ -857,7 +870,7 @@
     }).join("");
     var h = '<div class="fhaut"><h2 id="fTitre">Verser des jours dans le CET</h2>' +
       '<button type="button" class="rond" data-fermer aria-label="Fermer">' + ico("x") + '</button></div>' +
-      '<p class="muted" style="margin:0 0 12px;font-size:.92rem">Tu transformes des jours de congés ou de RTT en jours de CET : ils sont retirés de ces compteurs et ajoutés à « ' + esc(cet.nom) + ' ».</p>' +
+      '<p class="muted" style="margin:0 0 12px;font-size:.92rem">Tu transformes des jours de congés ou de RTT en jours de CET : ils sont retirés de ces compteurs et ajoutés à « ' + esc(cet.nom) + ' ». Le CET est limité à ' + PLAFOND_CET + ' jours (place libre : ' + fmtN(placeCet(cet)) + ' j).</p>' +
       '<label class="champ"><span>Date du versement</span><input type="date" id="vDate" value="' + V.date + '"></label>' +
       '<div class="titrechamp" style="margin-bottom:2px">Combien de jours verser depuis…</div>' + lignes +
       '<div class="resume" id="vResume" aria-live="polite"></div>' +
@@ -886,7 +899,8 @@
     });
     if (mal) { box.innerHTML = '<div class="sous mal">' + mal + '</div>'; bt.disabled = true; return; }
     if (!(total > 0)) { box.innerHTML = '<div class="sous">Indique combien de jours verser (ou touche « Tout »).</div>'; bt.disabled = true; return; }
-    var avant = stats(cet, cle).reste;
+    var avant = stats(cet, cle).reste, place = Math.max(0, PLAFOND_CET - avant);
+    if (total > place + 0.001) { box.innerHTML = '<div class="sous mal">Le CET est limité à ' + PLAFOND_CET + ' jours : il peut encore recevoir ' + fmtJ(place) + '.</div>'; bt.disabled = true; return; }
     box.innerHTML = '<div class="grand">' + fmtJ(total) + ' dans le CET</div><div class="sous">Il te restera : ' + apres.join(" · ") + '.</div>' +
       '<div class="sous">« ' + esc(cet.nom) + ' » passera de ' + fmtJ(avant) + ' à ' + fmtJ(avant + total) + '.</div>';
     bt.disabled = false;
@@ -912,7 +926,7 @@
       .reduce(function (s, x) { return s + x.n; }, 0);
   }
   function ouvrirBilan(pre) {
-    var cle = pre ? cleDe(aujourdhui()) : cleVue, cet = D.compteurs.filter(function (c) { return c.epargne; })[0] || null;
+    var cle = pre ? cleCourante() : cleVue, cet = D.compteurs.filter(function (c) { return c.epargne; })[0] || null;
     B = { cle: cle, cet: cet ? cet.id : "", pris: {}, verse: {}, base: cet ? cet.acquis : 0, ignores: [], lien: !!pre };
     D.compteurs.filter(nonCet).forEach(function (c) {
       B.pris[c.id] = params(c, cle).dejaPris;
@@ -963,6 +977,7 @@
       var periode = D.versements.filter(function (x) { return x.vers === cet.id && x.date >= d0 && x.date <= d1; }).reduce(function (s, x) { return s + x.n; }, 0);
       var sc = stats(cet, B.cle), total = B.base + (tous - periode) + totV - sc.pris - sc.prevu, el2 = $("#bCet");
       if (el2) el2.innerHTML = "Avec les jours versés : <b>" + fmtJ(total) + "</b> dans le CET";
+      if (total > PLAFOND_CET + 0.001) mal = mal || "Le CET est limité à " + PLAFOND_CET + " jours (là, il en aurait " + fmtJ(total) + ").";
     }
     var m = $("#bMsg"), bt = $("#bSave");
     if (m) { m.textContent = mal; m.className = "msg" + (mal ? " mal" : ""); }
@@ -1021,6 +1036,8 @@
       return '<option value="' + w + '"' + (D.demiLibre === w ? " selected" : "") + '>4,5 jours : ' + JOURS[w] + ' à demi</option>';
     }).join("");
     var moisOpts = MOIS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (D.debut === i + 1 ? " selected" : "") + '>' + cap(m) + '</option>'; }).join("");
+    var naM = D.debut; /* par défaut : le mois où commence déjà l'année de congés */
+    var naOpts = MOIS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (naM === i + 1 ? " selected" : "") + '>' + cap(m) + '</option>'; }).join("");
     var h = '<div class="fhaut"><h2 id="fTitre">' + (bienvenue ? "Bienvenue !" : "Réglages") + '</h2>' +
       '<button type="button" class="rond" data-fermer aria-label="Fermer">' + ico("x") + '</button></div>' +
       (bienvenue ? '<p class="info">Règle tes compteurs en 30 secondes (tu pourras tout changer plus tard), puis touche « C\'est parti ».</p>' : '') +
@@ -1034,6 +1051,11 @@
       '<label class="champ"><span>Ta semaine de travail</span><select id="rSemaine">' + semaineOpts + '</select></label>' +
       '<label class="champ"><span>L\'année de congés commence en</span><select id="rDebut">' + moisOpts + '</select></label>' +
       '<p class="muted" style="margin:-6px 0 0;font-size:.85rem">Les dimanches et les jours fériés ne sont jamais comptés.</p></div>' +
+      (bienvenue ? '' : '<div class="section"><h3>Nouvelle année de congés</h3>' +
+      '<p class="muted" style="margin:0 0 10px;font-size:.9rem">Quand ton année de congés est finie, touche le bouton : tes compteurs (congés annuels, RTT, ancienneté) repartent à zéro. Le CET, lui, garde tous ses jours (limite ' + PLAFOND_CET + ' jours). Si tu veux verser des jours dans le CET, fais-le avant.</p>' +
+      '<label class="champ"><span>La nouvelle année commence en</span><select id="rNaMois">' + naOpts + '</select></label>' +
+      '<p class="muted" id="naTexte" style="margin:-6px 0 10px;font-size:.9rem"></p>' +
+      '<div class="actions"><button type="button" class="btn danger" data-nouvelle-annee>' + ico("check") + 'Démarrer la nouvelle année</button></div></div>') +
       '<div class="section"><h3>Sauvegarde</h3>' +
       '<p class="muted" style="margin:0 0 10px;font-size:.9rem">Tout est gardé sur cet appareil. Un fichier de sauvegarde te permet de tout retrouver si tu changes de téléphone.</p>' +
       '<div class="actions"><button type="button" class="btn sec" data-export>' + ico("haut") + 'Sauvegarder</button>' +
@@ -1042,13 +1064,25 @@
       '<div class="actions" style="margin-top:10px"><button type="button" class="btn danger" data-effacer>' + ico("poubelle") + 'Tout effacer</button></div>' +
       '<p class="msg" id="rMsg" role="status"></p></div>' +
       '<div class="actions" style="margin-top:6px"><button type="button" class="btn" data-fermer>' + (bienvenue ? "C'est parti" : "Terminé") + '</button></div>';
-    ouvrirFeuille(h, "reglages");
+    ouvrirFeuille(h, "reglages"); majTexteNA();
+  }
+  function majTexteNA() {
+    var sel = $("#rNaMois"), p = $("#naTexte"); if (!sel || !p) return;
+    var m = +sel.value, d = debutNouvelleAnnee(m), f = addJ(new Date(d.getFullYear() + 1, m - 1, 1), -1);
+    p.textContent = "Nouvelle année : du " + fmtLong(d) + " au " + fmtLong(f) + ".";
+  }
+  /* nouvelle année de congés : les compteurs repartent à zéro, le CET (stock cumulé) n'est pas touché */
+  function nouvelleAnnee(m) {
+    var debut = debutNouvelleAnnee(m), a = aujourdhui();
+    D.debut = m; D.anneeEnCours = debut.getFullYear(); sauver();
+    cleVue = cleCourante(); moisVue = new Date(a.getFullYear(), a.getMonth(), 1);
+    fermerFeuille();
   }
   function message(t, mal) { var m = $("#rMsg"); if (m) { m.textContent = t; m.className = "msg" + (mal ? " mal" : ""); } }
   function reglerCompteur(cid, k, val) {
     var c = compteur(cid);
     if (k === "nom") { c.nom = val.slice(0, 30) || "Compteur"; return; }
-    if (c.epargne) { if (k === "acquis") c.acquis = num(val); return; }
+    if (c.epargne) { if (k === "acquis") c.acquis = Math.min(num(val), PLAFOND_CET); return; }
     var cle = String(cleVue); D.periodes[cle] = D.periodes[cle] || {}; var p = D.periodes[cle][c.id] = D.periodes[cle][c.id] || {};
     p[k] = num(val);
     if (k === "acquis") c.acquis = num(val); /* sert de valeur de départ pour les années suivantes */
@@ -1069,13 +1103,13 @@
       var o; try { o = JSON.parse(String(r.result)); } catch (e) { return message("Ce fichier n'est pas une sauvegarde de l'appli.", true); }
       if (!o || !Array.isArray(o.conges) || !Array.isArray(o.compteurs)) return message("Ce fichier n'est pas une sauvegarde de l'appli.", true);
       D = normaliser(o); D.accueilFait = true; sauver();
-      cleVue = cleDe(aujourdhui()); moisVue = new Date(aujourdhui().getFullYear(), aujourdhui().getMonth(), 1);
+      cleVue = cleCourante(); moisVue = new Date(aujourdhui().getFullYear(), aujourdhui().getMonth(), 1);
       ouvrirReglages(false); message("Sauvegarde restaurée : " + D.conges.length + " congé" + (D.conges.length > 1 ? "s" : "") + ".");
     };
     r.onerror = function () { message("Impossible de lire ce fichier.", true); };
     r.readAsText(fichier);
   }
-  var confirmEff = false, minuteurEff = null;
+  var confirmEff = false, minuteurEff = null, confirmNA = false, minuteurNA = null;
 
   /* ---------- événements ---------- */
   document.addEventListener("click", function (e) {
@@ -1117,6 +1151,9 @@
     if (t.hasAttribute("data-verser")) { ouvrirVersement(t.getAttribute("data-verser")); return; }
     if (t.hasAttribute("data-vtout") && V) {
       var vc = compteur(t.getAttribute("data-vtout")), vr = Math.max(0, stats(vc, cleDe(parse(V.date) || aujourdhui())).reste);
+      var vcet = compteur(V.vers), autres = 0;
+      Object.keys(V.n).forEach(function (k) { if (k !== vc.id) autres += V.n[k] || 0; });
+      vr = Math.min(vr, Math.max(0, placeCet(vcet) - autres));
       V.n[vc.id] = vr; var vi = document.querySelector('input[data-v="' + vc.id + '"]'); if (vi) vi.value = fmtN(vr); majVersement(); return;
     }
     if (t.id === "vSave") { enregistrerVersement(); return; }
@@ -1145,6 +1182,14 @@
     if (t.hasAttribute("data-reporter")) { reglerCompteur(t.getAttribute("data-reporter"), "report", String(t.getAttribute("data-val"))); sauver(); ouvrirReglages(false); return; }
     if (t.hasAttribute("data-export")) { exporter(); return; }
     if (t.hasAttribute("data-import")) { $("#rFichier").click(); return; }
+    if (t.hasAttribute("data-nouvelle-annee")) {
+      if (!confirmNA) {
+        confirmNA = true; t.classList.add("sur"); t.innerHTML = ico("check") + "Oui, repartir à zéro";
+        clearTimeout(minuteurNA); minuteurNA = setTimeout(function () { confirmNA = false; if (modeFeuille === "reglages") ouvrirReglages(false); }, 5000);
+        return;
+      }
+      confirmNA = false; clearTimeout(minuteurNA); nouvelleAnnee(+$("#rNaMois").value); return;
+    }
     if (t.hasAttribute("data-effacer")) {
       if (!confirmEff) {
         confirmEff = true; t.classList.add("sur"); t.innerHTML = ico("poubelle") + "Oui, tout effacer";
@@ -1152,7 +1197,7 @@
         clearTimeout(minuteurEff); minuteurEff = setTimeout(function () { confirmEff = false; if (modeFeuille === "reglages") ouvrirReglages(false); }, 5000);
         return;
       }
-      confirmEff = false; D = defauts(); sauver(); cleVue = cleDe(aujourdhui()); fermerFeuille(); ouvrirReglages(true);
+      confirmEff = false; D = defauts(); sauver(); cleVue = cleCourante(); fermerFeuille(); ouvrirReglages(true);
     }
   });
   document.addEventListener("input", function (e) {
@@ -1182,9 +1227,10 @@
     if (t.hasAttribute && t.hasAttribute("data-v") && V) { t.value = fmtN(V.n[t.getAttribute("data-v")] || 0); return; }
     if (t.id === "rFichier") { importer(t.files && t.files[0]); t.value = ""; return; }
     if (t.hasAttribute && t.hasAttribute("data-epargne")) { compteur(t.getAttribute("data-epargne")).epargne = t.checked; sauver(); ouvrirReglages(false); return; }
+    if (t.id === "rNaMois") { majTexteNA(); return; }
     if (t.id === "rSemaine") { D.demiLibre = +t.value; sauver(); return; }
     if (t.id === "rDebut") {
-      D.debut = +t.value; sauver(); cleVue = cleDe(aujourdhui()); moisVue = new Date(aujourdhui().getFullYear(), aujourdhui().getMonth(), 1); ouvrirReglages(false); return;
+      D.debut = +t.value; D.anneeEnCours = null; sauver(); cleVue = cleCourante(); moisVue = new Date(aujourdhui().getFullYear(), aujourdhui().getMonth(), 1); ouvrirReglages(false); return;
     }
     if (t.hasAttribute && t.hasAttribute("data-k") && t.getAttribute("data-k") !== "nom") {
       var c = compteur(t.getAttribute("data-cid")); t.value = fmtN(c.epargne ? c.acquis : params(c, cleVue)[t.getAttribute("data-k")]);
@@ -1195,7 +1241,7 @@
   /* ---------- démarrage ---------- */
   charger();
   var auj0 = aujourdhui();
-  cleVue = cleDe(auj0); moisVue = new Date(auj0.getFullYear(), auj0.getMonth(), 1);
+  cleVue = cleCourante(); moisVue = new Date(auj0.getFullYear(), auj0.getMonth(), 1);
   renderTout();
   function ouvrirDepuisLien() {
     var lien = lireLien(); if (!lien) return false;
@@ -1257,7 +1303,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V25", "date": "02/12/2026", "cache": "conges-app-", "nouveautes": ["Les tiroirs du bas ont chacun leur couleur (À venir, Déjà pris, Pris avant l'appli, CET) pour les reconnaître d'un coup d'œil.", "L'écran ne se met plus en veille tant que l'appli est ouverte.", "Nouveau bandeau sous le panneau principal : le total des jours à poser avant le 31 décembre, avec le détail par compteur (sans le CET).", "Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V26", "date": "07/12/2026", "cache": "conges-app-", "nouveautes": ["Réglages : bouton « Démarrer la nouvelle année » : congés, RTT et ancienneté repartent à zéro, le CET garde ses jours.", "Le CET est limité à 60 jours : on ne peut pas en verser plus.", "Les tiroirs du bas ont chacun leur couleur (À venir, Déjà pris, Pris avant l'appli, CET) pour les reconnaître d'un coup d'œil.", "L'écran ne se met plus en veille tant que l'appli est ouverte."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

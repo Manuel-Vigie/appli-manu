@@ -1,17 +1,17 @@
 {
  "nom": "Congés",
- "version": "V25",
- "date": "02/12/2026",
+ "version": "V26",
+ "date": "07/12/2026",
  "nouveautes": [
+  "Réglages : bouton « Démarrer la nouvelle année » : congés, RTT et ancienneté repartent à zéro, le CET garde ses jours.",
+  "Le CET est limité à 60 jours : on ne peut pas en verser plus.",
   "Les tiroirs du bas ont chacun leur couleur (À venir, Déjà pris, Pris avant l'appli, CET) pour les reconnaître d'un coup d'œil.",
-  "L'écran ne se met plus en veille tant que l'appli est ouverte.",
-  "Nouveau bandeau sous le panneau principal : le total des jours à poser avant le 31 décembre, avec le détail par compteur (sans le CET).",
-  "Calendrier : les cases de congé ont exactement la couleur des cercles des compteurs (le turquoise est juste éclairci pour se voir) ; jours fériés plus rouges."
+  "L'écran ne se met plus en veille tant que l'appli est ouverte."
  ],
  "cache": "conges-app-",
  "sw": {
   "fichier": "conges-sw.js",
-  "cache": "conges-app-v25"
+  "cache": "conges-app-v26"
  },
  "fichiers": [
   "conges.html"
