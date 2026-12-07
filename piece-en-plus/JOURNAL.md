@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **préparer la fermeture d'une terrasse** afin d'en faire une pièce : on saisit les cotes, l'appli dessine le **plan coté** et la **vue 3D**, calcule la **liste du matériel** et un **prix indicatif** (sans la pose). Maquette choisie par Manuel : **C, « le dossier du projet »** (tout visible sur l'accueil). Structure (V5) : Manuel a choisi les trois maquettes (3D complète, montage pas à pas, mur par mur). Acier (V6) : Manuel voulait comparer bois et acier ; entre « gros tubes et panneaux » (A) et « même dessin que le bois, en profilés acier » (B), il a finalement choisi **B**, avec un **toit en bac acier isolé de 10 cm**. Pensée pour le téléphone.
-Version actuelle : **V28 · 04/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V29 · 07/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/piece-en-plus/piece-en-plus.html
@@ -69,6 +69,7 @@ Produits courants, à confirmer en magasin : OSB 3 12 mm 2,50 × 1,25 m ≈ 23,6
 
 ## Côté technique (pour Claude)
 - **Vide / ravin devant la terrasse (V15, demande du 02/12/2026)** : réglage `D.ravin` ("oui" par défaut, "non" pour l'ancien terrain), dans « Les cotes › Autour de la maison », pour le terrain plat comme en montagne. Dans `vue3d.js` : `RAVIN`, `hRavin(u, n)` (u = distance depuis le bord `bordR = tp + 0.25` ; tombe de `PRAV` = 10 m en 1,8 m, fond plat sur `LV` = 13 m, autre rive qui remonte), `teinteRavin()` (falaise en roche avec strates, fond boisé). En montagne : `sol()` enveloppe l'ancien `sol0()` (le plus bas des deux près du bord) et la grille du terrain va jusqu'à `tp + 34` ; le mur de pierres de devant n'est plus dessiné (la pièce est au bord de la falaise). En terrain plat : la pelouse s'arrête au bord et une grille de terrain prend le relais. 70 grands arbres simples au fond et sur l'autre rive. À changer à la main si besoin : `PRAV`, `LV`.
+- **Couleur des menuiseries (V29)** : `D.menuiserie` = `anthracite` (défaut) ou `blanc`, choix sous « Les ouvertures ». 3D : `mat.pvcBlanc` pour les cadres, montants, seuils et la porte pleine de la pièce, les fenêtres de la maison et les cadres de la vue Structure (sinon `mat.alu`). Fiches d'achat des ouvertures : couleur et RAL suivent (9016 / 7016). Lien de modification : `{f:"retrait", type, mur, pos?}` enlève une ouverture ; réglage `menuiserie`. Manuel (07/12/2026) : plus de fenêtre côté droit, tout en blanc (lien envoyé). Empreinte 3D 42786a86.
 - **3D en plein écran (V28)** : bouton `.plein-btn` (`BOUTON_PLEIN`, `data-plein`) en haut à droite de `#vue`, dans `.vue-cadre`, à l'accueil et au montage. `basculerPlein()` met `.plein` sur `.scene` (position fixe, flex, la 3D prend la place libre), `html.en-plein` (pas de défilement, pastille cachée), pousse un état d'historique (« retour » referme) et demande le vrai plein écran sur `document.documentElement` (pas sur la scène, refaite à chaque changement de vue). `plein3d` est gardé pendant les changements de vue ; `rendre()` le coupe si le nouvel écran n'a pas de scène. Dans `vue3d.js`, `hauteurPour()` : en `.plein`, hauteur = celle du cadre (sinon 0,86 × largeur). Empreinte 3D 81a8596a.
 - **Mes documents (V27)** : écran `#dossier` (`ecranDossier`), ouvert par le bouton de l'accueil « Mes documents : devis et plans » (remplace « Pour un devis : prix et plan », visible même sans ossature). Trois groupes : Demandes de prix (ossature acier, ossature bois, toit si neuf, murs en bac acier), Plans (plan complet acier, bois, Mur par mur, plan coté), Listes et démarches (courses, vendeur, mairie, photos). `data-doc="acier:barres"` règle `devisMat`/`devisMode` puis ouvre `#devis` ; `@ecran` ouvre l'écran. Les documents ne sont pas stockés : ils sont refaits à chaque ouverture, donc toujours à jour. Icône `dossier` dans `ico()`.
 - **Où vont les montants (V26)** : dans `devisBarres()`, section `.bplan` après les cartes des barres : `dessinMur(k)` des murs fermés (montants numérotés), le nombre par mur, et « En tout : N montants pleine hauteur + M petits morceaux, coupés dans Q barres » (depuis `x.coupe`). À l'impression : page 2 (côtés sur 2 colonnes, façade dessous) ; les fixations passent en page 3.
@@ -97,6 +98,7 @@ Produits courants, à confirmer en magasin : OSB 3 12 mm 2,50 × 1,25 m ≈ 23,6
 - `window.__piece` (fiches, lignesDe, planFiches, resume, ossature, materiel, total, donnees, problemes, conseils) sert aux essais automatiques.
 
 ## Historique
+- 07/12/2026 · V29 : portes et fenêtres en blanc ou anthracite ; le lien de modification peut enlever une ouverture.
 - 04/12/2026 · V28 : 3D en plein écran (accueil et montage).
 - 04/12/2026 · V27 : dossier « Mes documents » qui regroupe toutes les demandes de prix, les plans et les listes.
 - 04/12/2026 · V26 : page « Où vont les montants » dans le devis Ossature (murs vus de dehors, montants numérotés).

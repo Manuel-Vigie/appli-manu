@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V28",
- "date": "04/12/2026",
+ "version": "V29",
+ "date": "07/12/2026",
  "nouveautes": [
+  "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats.",
   "3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit.",
   "Nouveau dossier « Mes documents » (bouton sur l'accueil) : toutes les demandes de prix, les plans et les listes au même endroit, toujours à jour.",
-  "Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres.",
-  "Devis : les barres sont comptées sur les vraies pièces des murs (ex. 22 montants au lieu de 30, le plancher n'y a jamais été). Et le choix Acier ou Bois directement dans « Pour un devis »."
+  "Devis « Ossature » : nouvelle page « Où vont les montants », les 3 murs vus de dehors avec chaque montant numéroté et le total des barres."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v28"
+  "cache": "piece-en-plus-app-v29"
  },
  "fichiers": [
   "piece-en-plus.html"

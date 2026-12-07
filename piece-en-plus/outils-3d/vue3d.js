@@ -150,6 +150,7 @@ function matieres(acier) {
     bac: new MeshStandardMaterial({ color: 0xA9502F, roughness: 0.5, metalness: 0.25 }),
     dessousBac: new MeshStandardMaterial({ color: 0xF2F2EE, roughness: 0.7, metalness: 0.1 }),
     alu: new MeshStandardMaterial({ color: 0x3B3F44, roughness: 0.42, metalness: 0.55 }),
+    pvcBlanc: new MeshStandardMaterial({ color: 0xF1F1EC, roughness: 0.45, metalness: 0.05 }),
     zinc: new MeshStandardMaterial({ color: 0x45494E, roughness: 0.38, metalness: 0.6 }),
     vitre: new MeshPhysicalMaterial({ color: 0xB9D6E3, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.32, envMapIntensity: 1.6, side: DoubleSide, depthWrite: false }),
     volet: relief("volet", [1, 1], 0xffffff, { roughness: 0.6, bumpScale: 1.5 }),
@@ -467,12 +468,12 @@ function construire(d, mat) {
     });
     maison.add(boite(L + 0.6, 0.12, 0.25, mat.enduit, (x0 + x1) / 2, mh - 0.02, 0.12));
     M.ouv.forEach(function (o) {
-      var u0 = x0 + o.pos, l = o.l, h = o.h, z0 = o.allege, xc = u0 + l / 2, cadre = 0.06;
+      var u0 = x0 + o.pos, l = o.l, h = o.h, z0 = o.allege, xc = u0 + l / 2, cadre = 0.06, mMen = d.menuiserie === "blanc" ? mat.pvcBlanc : mat.alu;
       var g = new Group(); g.position.set(xc, z0, 0);
       var vit = new Mesh(new PlaneGeometry(l - 2 * cadre, h - 2 * cadre), o.type === "porte" ? mat.porte : mat.vitre); vit.position.set(0, h / 2, 0.02); g.add(vit);
       var fond = new Mesh(new PlaneGeometry(l, h), new MeshStandardMaterial({ color: 0x2b3138, roughness: 0.9 })); fond.position.set(0, h / 2, 0.003); g.add(fond);
-      [[l, cadre, 0, cadre / 2], [l, cadre, 0, h - cadre / 2], [cadre, h, -l / 2 + cadre / 2, h / 2], [cadre, h, l / 2 - cadre / 2, h / 2]].forEach(function (b) { g.add(boite(b[0], b[1], 0.06, mat.alu, b[2], b[3], 0.03)); });
-      if (o.type !== "porte") g.add(boite(cadre * 0.7, h, 0.05, mat.alu, 0, h / 2, 0.03));
+      [[l, cadre, 0, cadre / 2], [l, cadre, 0, h - cadre / 2], [cadre, h, -l / 2 + cadre / 2, h / 2], [cadre, h, l / 2 - cadre / 2, h / 2]].forEach(function (b) { g.add(boite(b[0], b[1], 0.06, mMen, b[2], b[3], 0.03)); });
+      if (o.type !== "porte") g.add(boite(cadre * 0.7, h, 0.05, mMen, 0, h / 2, 0.03));
       g.add(boite(l + 0.12, 0.05, 0.14, mat.pierre, 0, -0.025, 0.07));
       if (z0 >= 1.2) [-1, 1].forEach(function (s) {
         var v = new Mesh(uvMetres(new BoxGeometry(l / 2, h, 0.03), 1, true), mat.volet); v.position.set(s * (l / 2 + l / 4 + 0.04), h / 2, 0.03); v.castShadow = true; g.add(v);
@@ -520,15 +521,15 @@ function construire(d, mat) {
       ext.castShadow = inte.castShadow = ext.receiveShadow = inte.receiveShadow = true; murs.add(ext, inte);
     }
     os.forEach(function (o) {
-      var g = new Group(), u = c.u0(o.pos, o.l), l = o.l, h = o.h, cad = 0.065, ep = 0.07, wz = 0.07;
-      function piece(lx, ly, x, y, mt) { g.add(boite(lx, ly, ep, mt || mat.alu, u + x, o.allege + y, wz + ep / 2)); }
+      var g = new Group(), u = c.u0(o.pos, o.l), l = o.l, h = o.h, cad = 0.065, ep = 0.07, wz = 0.07, mMen = d.menuiserie === "blanc" ? mat.pvcBlanc : mat.alu;
+      function piece(lx, ly, x, y, mt) { g.add(boite(lx, ly, ep, mt || mMen, u + x, o.allege + y, wz + ep / 2)); }
       piece(l, cad, l / 2, cad / 2); piece(l, cad, l / 2, h - cad / 2); piece(cad, h, cad / 2, h / 2); piece(cad, h, l - cad / 2, h / 2);
       var n = o.type === "baie" ? (l >= 3 ? 3 : 2) : o.type === "fenetre" ? (l > 1 ? 2 : 1) : 1;
       for (var i = 1; i < n; i++) piece(cad * 1.3, h, l * i / n, h / 2);
-      if (o.type === "porte") { var pl = new Mesh(new BoxGeometry(l - 2 * cad, h - cad, 0.045), mat.alu); pl.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); g.add(pl); }
+      if (o.type === "porte") { var pl = new Mesh(new BoxGeometry(l - 2 * cad, h - cad, 0.045), mMen); pl.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); g.add(pl); }
       else { var v = new Mesh(new PlaneGeometry(l - 2 * cad, h - 2 * cad), mat.vitre); v.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); v.castShadow = false; g.add(v); }
       if (o.type === "porte" || o.type === "portev") { var poi = boite(0.03, 0.2, 0.05, mat.zinc, u + (sens < 0 ? l * 0.12 : l * 0.88), o.allege + 1.0, wz + ep + 0.02); g.add(poi); }
-      g.add(boite(l + 0.04, 0.035, 0.24, mat.alu, u + l / 2, o.allege - 0.0175 + (o.type === "fenetre" ? 0 : 0.01), 0.04));
+      g.add(boite(l + 0.04, 0.035, 0.24, mMen, u + l / 2, o.allege - 0.0175 + (o.type === "fenetre" ? 0 : 0.01), 0.04));
       g.children.forEach(function (m) { m.castShadow = m.material !== mat.vitre; });
       g.applyMatrix4(R); murs.add(g);
     });
@@ -616,7 +617,7 @@ function construire(d, mat) {
     var parCouleur = {};
     function matPiece(q) {
       if (q.neuve) return parCouleur.neuve = parCouleur.neuve || new MeshStandardMaterial({ map: mat.bois.map, color: 0xF3BE38, emissive: 0x4a3300, roughness: 0.6, metalness: d.acier && q.t !== "solive" ? 0.4 : 0 });
-      if (q.t === "cadre") return mat.alu; if (q.t === "verre") return mat.vitre; if (q.t === "osb") return mat.osb; if (q.t === "gouttiere") return mat.zinc;
+      if (q.t === "cadre") return d.menuiserie === "blanc" ? mat.pvcBlanc : mat.alu; if (q.t === "verre") return mat.vitre; if (q.t === "osb") return mat.osb; if (q.t === "gouttiere") return mat.zinc;
       if (q.t === "couverture") return parCouleur.couv = parCouleur.couv || new MeshStandardMaterial({ color: 0xA9502F, roughness: 0.5, metalness: 0.2, transparent: true, opacity: d.voirOsb ? 0.85 : 0.35, depthWrite: !!d.voirOsb });
       var cle = (q.couleur || "#D9B47A") + (d.acier && q.t !== "solive" ? "a" : "b");
       if (!parCouleur[cle]) {
