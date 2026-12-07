@@ -235,64 +235,80 @@
   .msg { min-height: 1.3em; font-size: .9rem; margin: 8px 0 0; }
   .msg.mal { color: var(--crit); font-weight: 700; }
 
-  /* ===== V27 : relief 3D partout (épaisseur, ombres, reflets, enfoncement au toucher) ===== */
-  :root { --r-hi: rgba(255, 255, 255, .95); --r-edge: rgba(29, 43, 51, .17); --r-drop: rgba(29, 43, 51, .3); --r-glow: rgba(255, 255, 255, .5); --r-in: rgba(29, 43, 51, .14); }
-  @media (prefers-color-scheme: dark) { :root { --r-hi: rgba(255, 255, 255, .13); --r-edge: rgba(0, 0, 0, .6); --r-drop: rgba(0, 0, 0, .65); --r-glow: rgba(255, 255, 255, .07); --r-in: rgba(0, 0, 0, .4); } }
+  /* ===== V28 : relief 3D prononcé, dessus bombé et arrondi (brillance en haut, ombre en bas, épaisseur marquée) ===== */
+  :root { --r-hi: rgba(255, 255, 255, .95); --r-edge: rgba(29, 43, 51, .24); --r-drop: rgba(29, 43, 51, .4); --r-glow: rgba(255, 255, 255, .62); --r-in: rgba(29, 43, 51, .22); --r-shade: rgba(29, 43, 51, .09); }
+  @media (prefers-color-scheme: dark) { :root { --r-hi: rgba(255, 255, 255, .22); --r-edge: rgba(0, 0, 0, .75); --r-drop: rgba(0, 0, 0, .8); --r-glow: rgba(255, 255, 255, .15); --r-in: rgba(0, 0, 0, .55); --r-shade: rgba(0, 0, 0, .3); } }
+  :root { --dome: radial-gradient(125% 85% at 50% -12%, var(--r-glow), rgba(255, 255, 255, 0) 64%), linear-gradient(180deg, rgba(255, 255, 255, 0) 52%, var(--r-shade)); }
   body { background-image: radial-gradient(130% 55% at 50% 0%, var(--r-glow), transparent 65%); background-repeat: no-repeat; }
-  /* cartes et tuiles : bord clair en haut, épaisseur en bas, ombre portée douce */
-  .cpt, .cpt.cet, .aposer, .periode, .rond, .ligne, .vide, .panel {
-    box-shadow: inset 0 1.5px 0 var(--r-hi), 0 3px 0 var(--r-edge), 0 10px 16px -9px var(--r-drop);
-    background-image: linear-gradient(180deg, var(--r-glow), transparent 55%);
+  main { gap: 18px; }
+  .cpts { gap: 16px 10px; }
+  .liste { gap: 16px; }
+  .bloc .bcorps { gap: 12px; margin-top: 14px; }
+  .aposer { margin: 10px 0; }
+  /* cartes, tuiles, bandeaux : dessus bombé, bord brillant, forte épaisseur */
+  .cpt, .cpt.cet, .aposer, .periode, .rond, .ligne, .vide, .panel, .bloc summary {
+    background-image: var(--dome);
+    box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -5px 9px -3px var(--r-in), 0 6px 0 var(--r-edge), 0 16px 22px -10px var(--r-drop);
     transition: transform .12s ease, box-shadow .12s ease; }
+  .cpt { border-radius: 22px; }
+  .aposer { border-radius: 22px; }
+  .ligne { border-radius: 22px; }
+  .bloc summary { border-radius: 22px; }
   /* tiroirs : l'épaisseur prend la couleur du tiroir */
-  .bloc summary { background-image: linear-gradient(180deg, var(--r-glow), transparent 60%); transition: transform .12s ease, box-shadow .12s ease;
-    box-shadow: inset 0 1.5px 0 var(--r-hi), 0 4px 0 var(--r-edge), 0 10px 16px -9px var(--r-drop); }
-  .bloc summary { box-shadow: inset 0 1.5px 0 var(--r-hi), 0 4px 0 color-mix(in srgb, var(--tc) 42%, #000), 0 10px 16px -9px var(--r-drop); }
-  .bloc[open] summary { box-shadow: inset 0 1.5px 0 var(--r-hi), 0 2px 0 var(--r-edge), 0 6px 10px -8px var(--r-drop); }
-  .bloc[open] summary { box-shadow: inset 0 1.5px 0 var(--r-hi), 0 2px 0 color-mix(in srgb, var(--tc) 42%, #000), 0 6px 10px -8px var(--r-drop); }
-  /* au toucher : la carte s'enfonce et s'incline légèrement */
-  .ligne:active, .rond:active, .cpt:active, .periode:active { transform: perspective(520px) rotateX(4deg) translateY(2px); box-shadow: inset 0 1.5px 0 var(--r-hi), 0 1px 0 var(--r-edge), 0 4px 8px -6px var(--r-drop); }
-  .bloc summary:active { transform: perspective(520px) rotateX(4deg) translateY(3px); box-shadow: inset 0 1.5px 0 var(--r-hi), 0 1px 0 var(--r-edge), 0 4px 8px -6px var(--r-drop); }
-  /* panneau « prochain congé » et calendrier : grosses plaques épaisses */
-  .hero { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .42), 0 4px 0 #064650, 0 14px 20px -9px rgba(0, 0, 0, .5); }
-  .hero.enconges { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .42), 0 4px 0 #86400a, 0 14px 20px -9px rgba(0, 0, 0, .5); }
-  .hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 55%); pointer-events: none; }
-  #calendrier { background: linear-gradient(180deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, 0) 30%), linear-gradient(135deg, #0a6370 0%, #0f8088 55%, #1b9a8f 100%);
-    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .38), 0 5px 0 #064650, 0 16px 24px -10px rgba(0, 0, 0, .55); }
-  /* jours du calendrier : tuiles en relief (épaisseur sous la tuile) */
-  .cal { row-gap: 6px; }
-  .jour { --ext: 0 3px 0 rgba(4, 40, 46, .55), 0 6px 8px -4px rgba(0, 0, 0, .35); transition: transform .1s ease, box-shadow .1s ease; }
-  .jour:active { --ext: 0 1px 0 rgba(4, 40, 46, .55); transform: translateY(2px); }
-  .jour.we, .jour.ferie { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), var(--ext); }
-  .jour.conge, .jour.demi, .jour.mixte { box-shadow: inset 0 0 0 2px #fff, var(--ext); }
+  .bloc summary { box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -5px 9px -3px var(--r-in), 0 7px 0 var(--r-edge), 0 16px 22px -10px var(--r-drop); }
+  .bloc summary { box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -5px 9px -3px var(--r-in), 0 7px 0 color-mix(in srgb, var(--tc) 42%, #000), 0 16px 22px -10px var(--r-drop); }
+  .bloc[open] summary { box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -5px 9px -3px var(--r-in), 0 3px 0 var(--r-edge), 0 8px 12px -8px var(--r-drop); }
+  .bloc[open] summary { box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -5px 9px -3px var(--r-in), 0 3px 0 color-mix(in srgb, var(--tc) 42%, #000), 0 8px 12px -8px var(--r-drop); }
+  /* au toucher : la carte s'enfonce et s'incline */
+  .ligne:active, .rond:active, .cpt:active, .periode:active { transform: perspective(520px) rotateX(6deg) translateY(4px); box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -3px 6px -3px var(--r-in), 0 2px 0 var(--r-edge), 0 5px 9px -6px var(--r-drop); }
+  .bloc summary:active { transform: perspective(520px) rotateX(6deg) translateY(5px); box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -3px 6px -3px var(--r-in), 0 2px 0 var(--r-edge), 0 5px 9px -6px var(--r-drop); }
+  /* panneau « prochain congé » et calendrier : grosses plaques bombées */
+  .hero { border-radius: 24px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), inset 0 -6px 12px -4px rgba(0, 0, 0, .3), 0 7px 0 #064650, 0 18px 26px -10px rgba(0, 0, 0, .6); }
+  .hero.enconges { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), inset 0 -6px 12px -4px rgba(0, 0, 0, .3), 0 7px 0 #86400a, 0 18px 26px -10px rgba(0, 0, 0, .6); }
+  .hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(130% 90% at 50% -15%, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 62%); pointer-events: none; }
+  .hero .gros { text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+  .aposer .ap-g b { text-shadow: 0 2px 0 var(--r-edge); }
+  .panel { border-radius: 28px; }
+  #calendrier { background: radial-gradient(125% 55% at 50% -8%, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 62%), linear-gradient(135deg, #0a6370 0%, #0f8088 55%, #1b9a8f 100%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), inset 0 -8px 14px -6px rgba(0, 0, 0, .35), 0 8px 0 #064650, 0 22px 30px -12px rgba(0, 0, 0, .65); }
+  /* jours du calendrier : tuiles bombées avec leur épaisseur ; le calendrier est légèrement couché en perspective */
+  .cal { row-gap: 10px; transform: perspective(900px) rotateX(8deg); transform-origin: 50% 100%; }
+  .jour { --ext: 0 5px 0 rgba(4, 40, 46, .6), 0 10px 12px -5px rgba(0, 0, 0, .4); border-radius: 14px; isolation: isolate; transition: transform .1s ease, box-shadow .1s ease; }
+  .jour::before { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; background: var(--dome); }
+  .jour:not(.we):not(.conge):not(.demi):not(.mixte):not(.plage):not(.ferie):not(.sel)::before { display: none; } /* les jours « vides » restent à plat */
+  .jour:active { --ext: 0 1px 0 rgba(4, 40, 46, .6); transform: translateY(4px); }
+  .jour.we, .jour.ferie { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .8), inset 0 -4px 6px -2px rgba(0, 0, 0, .22), var(--ext); }
+  .jour.conge, .jour.demi, .jour.mixte { box-shadow: inset 0 0 0 2px #fff, inset 0 -4px 6px -2px rgba(0, 0, 0, .25), var(--ext); }
   .jour.plage { box-shadow: inset 0 0 0 2px var(--cx), var(--ext); }
   .jour.ferie.plage { box-shadow: inset 0 -5px 0 var(--cx), var(--ext); }
   #calendrier .jour.auj { box-shadow: inset 0 0 0 2.5px #fff, inset 0 0 0 4.5px #0b3f47, var(--ext); }
   #calendrier .jour.ferie.plage.auj { box-shadow: inset 0 0 0 2.5px #fff, inset 0 0 0 4.5px #0b3f47, inset 0 -5px 0 var(--cx), var(--ext); }
   #calendrier .jour.sel { box-shadow: inset 0 0 0 2px #fff, var(--ext); }
-  /* anneaux des compteurs : anneau qui ressort et petit disque bombé au centre */
-  .anneau svg { filter: drop-shadow(-1.5px 0 1.5px rgba(0, 0, 0, .5)); }
-  .anneau::before { content: ""; position: absolute; inset: 17%; border-radius: 50%; pointer-events: none;
-    background: radial-gradient(circle at 35% 28%, var(--r-glow), transparent 65%);
-    box-shadow: inset 0 2px 3px var(--r-hi), inset 0 -3px 5px var(--r-in); }
-  /* boutons : touches épaisses qui s'enfoncent */
-  .btn { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .4), 0 4px 0 #08545b, 0 9px 14px -6px rgba(0, 0, 0, .5); transition: transform .1s ease, box-shadow .1s ease; }
-  .btn { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .4), 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 9px 14px -6px rgba(0, 0, 0, .5); }
-  .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .4), 0 1px 0 #08545b, 0 3px 6px -4px rgba(0, 0, 0, .5); }
-  .btn.sec { box-shadow: inset 0 1.5px 0 var(--r-hi), 0 3px 0 var(--r-edge), 0 8px 12px -8px var(--r-drop); }
-  .btn.danger { box-shadow: inset 0 1.5px 0 var(--r-hi), 0 3px 0 rgba(200, 68, 47, .45), 0 8px 12px -8px var(--r-drop); }
-  .btn.sec:active:not(:disabled), .btn.danger:active:not(:disabled) { box-shadow: inset 0 1.5px 0 var(--r-hi), 0 1px 0 var(--r-edge); }
-  .fab { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .35), 0 4px 0 #0a4046, 0 10px 16px -6px rgba(0, 0, 0, .55); transition: transform .1s ease, box-shadow .1s ease; }
-  @media (prefers-color-scheme: dark) { .fab { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .22), 0 4px 0 #0c3a40, 0 10px 16px -6px rgba(0, 0, 0, .8); } }
-  .fab:active { transform: translateX(-50%) translateY(3px); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .3), 0 1px 0 #0a4046; }
-  .puce, .pas button { box-shadow: inset 0 1.5px 0 var(--r-hi), 0 2px 0 var(--r-edge), 0 6px 8px -6px var(--r-drop); }
-  .couleur { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .45), inset 0 -3px 4px rgba(0, 0, 0, .25), 0 2px 3px rgba(0, 0, 0, .3); }
+  /* anneaux des compteurs : anneau qui ressort et disque bombé au centre */
+  .anneau svg { filter: drop-shadow(-2px 0 2px rgba(0, 0, 0, .55)); }
+  .anneau::before { content: ""; position: absolute; inset: 16%; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 35% 25%, var(--r-glow), transparent 68%);
+    box-shadow: inset 0 3px 4px var(--r-hi), inset 0 -4px 7px var(--r-in), 0 2px 3px rgba(0, 0, 0, .3); }
+  /* boutons : grosses touches bombées qui s'enfoncent */
+  .btn { border-radius: 18px; background-image: var(--dome); transition: transform .1s ease, box-shadow .1s ease;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), inset 0 -5px 8px -3px rgba(0, 0, 0, .3), 0 6px 0 #08545b, 0 14px 18px -8px rgba(0, 0, 0, .55); }
+  .btn { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), inset 0 -5px 8px -3px rgba(0, 0, 0, .3), 0 6px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 14px 18px -8px rgba(0, 0, 0, .55); }
+  .btn:active:not(:disabled) { transform: translateY(5px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), inset 0 -3px 6px -3px rgba(0, 0, 0, .3), 0 1px 0 #08545b, 0 4px 8px -5px rgba(0, 0, 0, .5); }
+  .btn.sec { box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -4px 8px -3px var(--r-in), 0 5px 0 var(--r-edge), 0 12px 16px -9px var(--r-drop); }
+  .btn.danger { box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -4px 8px -3px var(--r-in), 0 5px 0 rgba(200, 68, 47, .5), 0 12px 16px -9px var(--r-drop); }
+  .btn.sec:active:not(:disabled), .btn.danger:active:not(:disabled) { box-shadow: inset 0 2px 0 var(--r-hi), 0 1px 0 var(--r-edge); }
+  .fab { background-image: var(--dome); transition: transform .1s ease, box-shadow .1s ease;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), inset 0 -5px 8px -3px rgba(0, 0, 0, .3), 0 6px 0 #0a4046, 0 14px 20px -8px rgba(0, 0, 0, .6); }
+  @media (prefers-color-scheme: dark) { .fab { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .28), inset 0 -5px 8px -3px rgba(0, 0, 0, .4), 0 6px 0 #0c3a40, 0 14px 20px -8px rgba(0, 0, 0, .85); } }
+  .fab:active { transform: translateX(-50%) translateY(5px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .3), 0 1px 0 #0a4046; }
+  .puce, .pas button { background-image: var(--dome); box-shadow: inset 0 2px 0 var(--r-hi), inset 0 -4px 6px -3px var(--r-in), 0 4px 0 var(--r-edge), 0 9px 12px -8px var(--r-drop); }
+  .couleur { box-shadow: inset 0 3px 4px rgba(255, 255, 255, .5), inset 0 -4px 6px rgba(0, 0, 0, .3), 0 3px 4px rgba(0, 0, 0, .35); }
   .couleur[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--c); }
   /* champs et résumés : creux (enfoncés) */
-  .champ input, .champ select, .vsaisie input, .resume { box-shadow: inset 0 2px 5px var(--r-in); }
+  .champ input, .champ select, .vsaisie input, .resume { box-shadow: inset 0 3px 6px var(--r-in), inset 0 -1px 0 var(--r-hi); }
   /* feuilles (réglages, congé, versement) : bord haut éclairé */
-  .feuille { box-shadow: inset 0 1.5px 0 var(--r-hi), 0 -12px 30px rgba(0, 0, 0, .35); }
-  @media (prefers-reduced-motion: reduce) { .cpt, .aposer, .periode, .rond, .ligne, .bloc summary, .jour, .btn, .fab { transition: none; } }
+  .feuille { box-shadow: inset 0 2px 0 var(--r-hi), 0 -14px 34px rgba(0, 0, 0, .4); }
+  @media (prefers-reduced-motion: reduce) { .cpt, .aposer, .periode, .rond, .ligne, .bloc summary, .jour, .btn, .fab { transition: none; } .cal { transform: none; } }
   @media print { .fab, .rond, .petit { display: none !important; } }
 </style>
 </head>
@@ -1362,7 +1378,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V27", "date": "07/12/2026", "cache": "conges-app-", "nouveautes": ["Relief 3D partout : tuiles, anneaux, calendrier, tiroirs et boutons ont de l'épaisseur, des reflets et s'enfoncent quand on les touche.", "Réglages : bouton « Démarrer la nouvelle année » : congés, RTT et ancienneté repartent à zéro, le CET garde ses jours.", "Le CET est limité à 60 jours : on ne peut pas en verser plus.", "Les tiroirs du bas ont chacun leur couleur (À venir, Déjà pris, Pris avant l'appli, CET) pour les reconnaître d'un coup d'œil."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V28", "date": "07/12/2026", "cache": "conges-app-", "nouveautes": ["Relief 3D plus prononcé : dessus bombé et brillant, épaisseur plus marquée, calendrier légèrement couché en perspective.", "Relief 3D partout : tuiles, anneaux, calendrier, tiroirs et boutons ont de l'épaisseur, des reflets et s'enfoncent quand on les touche.", "Réglages : bouton « Démarrer la nouvelle année » : congés, RTT et ancienneté repartent à zéro, le CET garde ses jours.", "Le CET est limité à 60 jours : on ne peut pas en verser plus."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

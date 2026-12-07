@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **suivre mes congés** : combien de jours il reste (un anneau par compteur : congés payés, RTT…), le prochain congé en grand, un calendrier du mois et la liste de ce qui est posé. Pensée pour le téléphone, elle marche aussi sur PC.
-Version actuelle : **V27 · 07/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V28 · 07/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/conges/conges.html
@@ -12,7 +12,7 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 |---|---|
 | `conges.html` | L'appli entière |
 | `conges-manifest.webmanifest` | Nom, icônes, adresse de démarrage (`start_url`) |
-| `conges-sw.js` | Mode hors connexion : garde seulement l'enveloppe de l'appli. Contient `CACHE = 'conges-app-v27'` |
+| `conges-sw.js` | Mode hors connexion : garde seulement l'enveloppe de l'appli. Contient `CACHE = 'conges-app-v28'` |
 | `version.json` | Version et date lues par la pastille ↻ (voir CLAUDE.md) |
 | `conges-icon-192.png`, `-512.png`, `-masque-512.png`, `conges-apple-touch-icon.png` | Icônes (soleil sur la mer) |
 
@@ -33,7 +33,7 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 - **Calcul** : dimanches et jours fériés français (Pâques, Ascension, Pentecôte calculés) jamais comptés ; samedis comptés seulement en mode « jours ouvrables » (Réglages). « Pris » = jusqu'à aujourd'hui inclus, « prévus » = après aujourd'hui.
 - **Année de congés** : civile par défaut ; réglable (ex. juin → mai) dans Réglages. Les flèches du haut passent d'une année à l'autre. Le report est saisi par année (lien « Reprendre le solde de l'année précédente » quand l'année d'avant contient des congés).
 - **Calendrier du mois** (fond toujours gris clair `#d6dadf`, même si le téléphone est en mode sombre : variables CSS redéfinies sur `#calendrier`) : jours de congé en couleur (demi-journée = moitié), week-end/fériés d'un congé en teinte claire, case rouge remplie = jour férié (avec une barre de la couleur du congé en bas s'il tombe pendant un congé), cercle = aujourd'hui.
-- **Relief 3D (V27)** : tout en CSS, sans bibliothèque 3D, dans le bloc « V27 : relief 3D partout » à la fin du `<style>` (cartes, tuiles, tiroirs, boutons, jours du calendrier, anneaux, champs en creux ; variables `--r-hi`, `--r-edge`, `--r-drop`, `--r-glow`, `--r-in` ; `--ext` = épaisseur des jours du calendrier). Les cartes s'enfoncent et s'inclinent un peu au toucher (`:active`), désactivé si le téléphone demande moins d'animations. Les couleurs et les fonctions n'ont pas changé.
+- **Relief 3D (V27, renforcé en V28)** : tout en CSS, sans bibliothèque 3D, dans le bloc « V28 : relief 3D prononcé » à la fin du `<style>` : dessus bombé et brillant (`--dome` : reflet en haut, ombre en bas), forte épaisseur sous les cartes/tuiles/boutons/tiroirs (celle des tiroirs prend leur couleur), anneaux avec disque bombé, champs en creux, jours du calendrier en tuiles bombées (`--ext` = épaisseur ; les jours vides restent à plat) et calendrier couché en perspective (`.cal` rotateX 8°). Au toucher les cartes s'enfoncent et s'inclinent (`:active`) ; tout est désactivé si le téléphone demande moins d'animations. Les couleurs et les fonctions n'ont pas changé. Pour atténuer : réduire les `0 6px 0` / `0 7px 0` (épaisseur) et `.cal { transform }`.
 - **Plafond du CET : 60 jours** (`PLAFOND_CET`) : on ne peut pas verser plus que la place libre (60 − jours restants dans le CET) ni dans « Verser dans le CET » (le bouton « Tout » s'arrête à la place libre) ni dans « Mon bilan » (enregistrement bloqué avec un message) ; le réglage « Jours déjà dans le CET » est limité à 60. La tuile CET affiche « limite 60 j » (ou « plein »). Les jours consommés libèrent de la place.
 - **Nouvelle année de congés** (Réglages › « Nouvelle année de congés », bouton « Démarrer la nouvelle année », confirmation en deux touches) : on choisit le mois de début (par défaut le mois où commence déjà l'année de congés) ; la nouvelle année commence le 1er de ce mois le plus proche de demain. Le bouton règle `debut` (mois de début de l'année de congés) et mémorise `anneeEnCours` (clé de la nouvelle année) pour afficher tout de suite la nouvelle année, même si son premier jour n'est pas encore arrivé (`cleCourante()` = la plus grande de cette clé et de l'année d'aujourd'hui). Les compteurs annuels repartent de leurs jours acquis, sans report ni « déjà pris » ; le CET n'est pas touché (stock cumulé, sans date de fin). Changer le mois de début dans les réglages remet `anneeEnCours` à vide.
 - **Sauvegarde** (Réglages) : « Sauvegarder » télécharge un fichier `conges-sauvegarde-AAAA-MM-JJ.json` ; « Restaurer » le relit ; « Tout effacer » (confirmation en deux touches).
@@ -79,3 +79,4 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 - 02/12/2026 — V25 : les tiroirs sous le calendrier ont chacun leur couleur pour se différencier (demande de Manuel) : À venir = accent, Déjà pris = rose, Pris avant l'appli = orange, CET = couleur du compteur CET. Cache conges-app-v25.
 - 07/12/2026 — V26 : plafond du CET à 60 jours (versements, bilan, réglage, tuile) et bouton « Démarrer la nouvelle année » dans les réglages (compteurs à zéro, CET conservé) à la demande de Manuel. Cache conges-app-v26.
 - 07/12/2026 — V27 : relief 3D partout (épaisseur, ombres, reflets, enfoncement au toucher), uniquement en CSS, à la demande de Manuel. Cache conges-app-v27.
+- 07/12/2026 — V28 : relief 3D plus prononcé, dessus bombé et arrondi, calendrier en perspective (demande de Manuel). Cache conges-app-v28.

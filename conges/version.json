@@ -1,17 +1,17 @@
 {
  "nom": "Congés",
- "version": "V27",
+ "version": "V28",
  "date": "07/12/2026",
  "nouveautes": [
+  "Relief 3D plus prononcé : dessus bombé et brillant, épaisseur plus marquée, calendrier légèrement couché en perspective.",
   "Relief 3D partout : tuiles, anneaux, calendrier, tiroirs et boutons ont de l'épaisseur, des reflets et s'enfoncent quand on les touche.",
   "Réglages : bouton « Démarrer la nouvelle année » : congés, RTT et ancienneté repartent à zéro, le CET garde ses jours.",
-  "Le CET est limité à 60 jours : on ne peut pas en verser plus.",
-  "Les tiroirs du bas ont chacun leur couleur (À venir, Déjà pris, Pris avant l'appli, CET) pour les reconnaître d'un coup d'œil."
+  "Le CET est limité à 60 jours : on ne peut pas en verser plus."
  ],
  "cache": "conges-app-",
  "sw": {
   "fichier": "conges-sw.js",
-  "cache": "conges-app-v27"
+  "cache": "conges-app-v28"
  },
  "fichiers": [
   "conges.html"
