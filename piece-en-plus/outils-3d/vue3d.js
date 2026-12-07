@@ -161,6 +161,8 @@ function matieres(acier) {
     voletBlanc: relief("voletBlanc", [1, 1], 0xffffff, { roughness: 0.55, bumpScale: 1.5 }),
     boisChene: relief("bois", [1, 1], 0xE2A862, { roughness: 0.6, bumpScale: 0.5 }),
     rainure: new MeshStandardMaterial({ color: 0x5E3E24, roughness: 0.8 }),
+    rainureBlanc: new MeshStandardMaterial({ color: 0xCFCFC8, roughness: 0.6 }),
+    rainureAlu: new MeshStandardMaterial({ color: 0x24272B, roughness: 0.6, metalness: 0.4 }),
     laqueBlanc: new MeshStandardMaterial({ color: 0xF4F4F0, roughness: 0.35, metalness: 0.1, side: DoubleSide }),
     herbe: relief("herbe", [14, 14], 0xffffff, { roughness: 1, bumpScale: 2 }),
     dalle: relief("dalle", [3, 3], 0xffffff, { roughness: 0.85, bumpScale: 0.6 }),
@@ -271,6 +273,8 @@ function construire(d, mat) {
   function montagneSol() {
     /* s : distance au-delà du mur de la maison, côté rocher (négatif côté jardin) */
     function cote(x) { return cr === "d" ? x - Math.max(hd, A) : Math.min(hg, 0) - x; }
+    /* distance au mur de la pièce (là où partent la porte et l'escalier) : différente de cote(x) quand la maison dépasse la pièce côté rocher */
+    function coteP(x) { return cr === "d" ? x - A : -x; }
     var sg = cr === "d" ? -1 : 1, eG = cr === "d" ? 0 : A, LP = 1.6, BAS = -1.2, NM = 7, GM = 0.28;
     /* côté rocher : l'escalier part de la porte et descend tout droit, face à la porte ; puis le chemin descend.
        côté jardin : un petit palier devant la porte, de plain-pied avec le jardin. */
@@ -307,12 +311,12 @@ function construire(d, mat) {
       return sol0(x, z);
     }
     function sol0(x, z) {
-      var n = fbm(x * 0.33, z * 0.33), s = cote(x), t = adoucir(-1.2, -0.2, z);
-      var hr = rocher(s, z, n) * (1 - t) + devantR(s, z, n) * t, w = adoucir(-0.3, 1.3, s) * (1 - t) + adoucir(-0.5, 0.15, s) * t;
+      var n = fbm(x * 0.33, z * 0.33), s = cote(x), sp = coteP(x), t = adoucir(-1.2, -0.2, z);
+      var hr = rocher(s, z, n) * (1 - t) + devantR(sp, z, n) * t, w = adoucir(-0.3, 1.3, s) * (1 - t) + adoucir(-0.5, 0.15, sp) * t;
       var h = jardin(x, z, n) * (1 - w) + hr * w;
       if (x > tg - 0.1 && x < td + 0.1 && z > -0.1 && z < tp + 0.1) h = Math.min(h, -0.2);
       if (pJ && (x - eG) * sg > -0.1 && (x - eG) * sg < LJ + 0.1 && z > zj0 - 0.1 && z < zj1 + 0.1) h = Math.min(h, -0.16);
-      if (s > -0.2 && s < 10 && dansBande(z, 0.12)) h = s < FIN ? Math.min(h, chemin(s) - 0.12) : chemin(s) - 0.06;
+      if (sp > -0.2 && sp < 10 && dansBande(z, 0.12)) h = sp < FIN ? Math.min(h, chemin(sp) - 0.12) : chemin(sp) - 0.06;
       return h;
     }
     /* le terrain : une grille de 35 cm, couleur d'herbe ou de roche */
@@ -536,8 +540,9 @@ function construire(d, mat) {
       var n = o.type === "baie" ? (l >= 3 ? 3 : 2) : o.type === "fenetre" ? (l > 1 ? 2 : 1) : 1;
       for (var i = 1; i < n; i++) piece(cad * 1.3, h, l * i / n, h / 2);
       if (o.type === "porte") { var pl = new Mesh(uvMetres(new BoxGeometry(l - 2 * cad, h - cad, 0.045), 1), mMen); pl.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); g.add(pl);
-        /* porte pleine en bois : quatre rainures verticales */
-        if (enBois) for (var rn = 1; rn <= 4; rn++) g.add(boite(0.008, h - cad - 0.3, 0.05, mat.rainure, u + cad + (l - 2 * cad) * rn / 5, o.allege + h / 2, wz + ep / 2 + 0.001)); }
+        /* porte pleine : quatre rainures verticales, d'un ton plus foncé */
+        var mRain = enBois ? mat.rainure : d.menuiserie === "blanc" ? mat.rainureBlanc : mat.rainureAlu;
+        for (var rn = 1; rn <= 4; rn++) g.add(boite(0.008, h - cad - 0.3, 0.05, mRain, u + cad + (l - 2 * cad) * rn / 5, o.allege + h / 2, wz + ep / 2 + 0.001)); }
       else { var v = new Mesh(new PlaneGeometry(l - 2 * cad, h - 2 * cad), mat.vitre); v.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); v.castShadow = false; g.add(v); }
       if (o.type === "porte" || o.type === "portev") { var poi = boite(0.03, 0.2, 0.05, mat.zinc, u + (sens < 0 ? l * 0.12 : l * 0.88), o.allege + 1.0, wz + ep + 0.02); g.add(poi); }
       g.add(boite(l + 0.04, 0.035, 0.24, mMen, u + l / 2, o.allege - 0.0175 + (o.type === "fenetre" ? 0 : 0.01), 0.04));

@@ -460,7 +460,7 @@ function modifier() {
         if (num(op.pos, 0, 20)) o.pos = op.pos; if (num(op.l, 0.3, 20)) o.l = op.l; if (num(op.h, 0.3, 4)) o.h = op.h; if (num(op.allege, 0, 3)) o.allege = op.allege;
         if (JSON.stringify([o.pos, o.l, o.h, o.allege]) !== place) dits.push("à " + dist(o));
         if (TYPES[op.en] && o.type !== op.en) { o.type = op.en; dits.push("devient " + TYPES[op.en].toLowerCase()); }
-        if (typeof op.bois === "boolean" && !!o.bois !== op.bois) { o.bois = op.bois; dits.push(op.bois ? "en bois" : "plus en bois"); }
+        if (typeof op.bois === "boolean" && !!o.bois !== op.bois) { o.bois = op.bois; dits.push(op.bois ? "en bois" : "comme les fenêtres (" + (c.menuiserie === "blanc" ? "blanche" : "anthracite") + ")"); }
         if (JSON.stringify(o) !== avant) faits.push(TYPES[op.type] + " " + COTE_MUR[o.mur] + " : " + dits.join(", "));
       });
     } else if (op.f === "ajout" && num(op.pos, 0, 20) && num(op.l, 0.3, 20) && num(op.h, 0.3, 4)) {
@@ -984,7 +984,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "6c95b465";
+var VERSION_3D = "8e631031";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -3199,7 +3199,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V30", "date": "07/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Porte en bois au choix (sous chaque porte), contour du toit (anthracite, blanc ou comme le toit), gouttière blanche ou anthracite, volets bleus ou blancs.", "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats.", "3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit.", "Nouveau dossier « Mes documents » (bouton sur l'accueil) : toutes les demandes de prix, les plans et les listes au même endroit, toujours à jour."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V31", "date": "07/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D : l'escalier côté rocher ne disparaît plus sous l'herbe quand la maison dépasse la pièce ; la porte pleine a des rainures dans toutes les couleurs.", "Porte en bois au choix (sous chaque porte), contour du toit (anthracite, blanc ou comme le toit), gouttière blanche ou anthracite, volets bleus ou blancs.", "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats.", "3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
