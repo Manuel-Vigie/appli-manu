@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V31",
- "date": "07/12/2026",
+ "version": "V32",
+ "date": "08/12/2026",
  "nouveautes": [
+  "Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent.",
   "3D : l'escalier côté rocher ne disparaît plus sous l'herbe quand la maison dépasse la pièce ; la porte pleine a des rainures dans toutes les couleurs.",
   "Porte en bois au choix (sous chaque porte), contour du toit (anthracite, blanc ou comme le toit), gouttière blanche ou anthracite, volets bleus ou blancs.",
-  "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats.",
-  "3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit."
+  "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v31"
+  "cache": "piece-en-plus-app-v32"
  },
  "fichiers": [
   "piece-en-plus.html"

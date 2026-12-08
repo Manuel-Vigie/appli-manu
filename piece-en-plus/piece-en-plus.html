@@ -563,8 +563,9 @@ function conseils() {
 }
 
 /* ===================== Liste du matériel ===================== */
-/* Prix de départ en € TTC, relevés en ligne le 30/11/2026 pour les principaux postes (détail et sources : JOURNAL.md),
-   estimés pour les petites fournitures. Modifiables dans l'écran Matériel. */
+/* Prix (V32, demande du 08/12/2026) : aucun prix de départ n'est affiché ni compté. Seuls les prix mis par Manuel
+   (écran Matériel, « Mettre mes prix », rangés dans D.prix) comptent. Les anciens prix estimés (relevés le 30/11/2026,
+   détail dans JOURNAL.md) restent dans le code (x.estime) mais ne servent plus. */
 /* Le matériel compté, pour l'instant (demande du 02/12/2026) : la structure bois ou acier (avec ses vis et équerres),
    les ouvertures (baie, portes) et le toit en bac acier isolé 10 cm (avec ses fixations). Le reste sera ajouté au fur
    et à mesure : les autres lignes restent écrites dans materielTout() mais ne sont plus comptées ni affichées. */
@@ -582,8 +583,8 @@ function materielTout() {
   var L = [], os = ouvertures(), H = D.H, Hf = D.Hf, Hm = Math.max(H, Hf), A = D.A, B = D.B;
   function add(groupe, cle, nom, q, unite, pu) {
     if (!(q > 0)) return;
-    var p = Object.prototype.hasOwnProperty.call(D.prix, cle) ? D.prix[cle] : pu;
-    L.push({ groupe: groupe, cle: cle, nom: nom, q: q, unite: unite, pu: p, total: q * p });
+    var p = Object.prototype.hasOwnProperty.call(D.prix, cle) ? D.prix[cle] : null;
+    L.push({ groupe: groupe, cle: cle, nom: nom, q: q, unite: unite, pu: p, total: p === null ? 0 : q * p, estime: pu });
   }
   var murs = ["g", "f", "d"].filter(function (k) { return D.fermer[k]; }).map(function (k) {
     var o = os.filter(function (x) { return x.mur === k; }), lg = longueur(k), brut = k === "f" ? lg * Hf : lg * (H + Hf) / 2;
@@ -692,6 +693,10 @@ function materielTout() {
   return L;
 }
 function total(L) { return L.reduce(function (s, x) { return s + x.total; }, 0); }
+function aPrix(x) { return x.pu !== null && x.pu !== undefined; }
+function sansPrix(L) { return L.filter(function (x) { return !aPrix(x); }).length; }
+/* le total des prix mis, ou « Prix à mettre » s'il n'y en a aucun */
+function totalTexte(L) { return L.some(aPrix) ? eur(total(L)) : "Prix à mettre"; }
 
 /* ===================== Plan 2D vu de dessus ===================== */
 var POLICE = 'font-family="Roboto,Arial,sans-serif"';
@@ -2163,14 +2168,14 @@ var FICHES = [
   { id: "lisse", on: "mur", cles: ["bois.lisse"], nom: "Lisses hautes et traverses", court: "Le bois à plat en haut des murs et sur les ouvertures.", quoi: "Des pièces de bois posées à plat en haut des murs et au-dessus des ouvertures.", sert: "Elles relient les montants et ferment le cadre des ouvertures.", demander: "Bois d'ossature sec 45 × 145 mm, traité classe 2", note: "", poser: "Visser dans chaque montant.", photos: "ossature bois lisse haute linteau", dessin: function () { return DESSINS.barres(2, BOIS_T, 50, 20, ["45 × 145", "4 m"]); } },
   { id: "rail-bas", on: "mur", cles: ["acier.assise"], nom: "Rails du bas", court: "Des profils en U : les montants s'emboîtent dedans.", quoi: "Des profils en acier galvanisé en forme de U.", sert: "Fixés sur la terrasse, ils reçoivent le pied des montants.", demander: "Rails en acier galvanisé assortis aux montants (150 mm)", note: "", poser: "Bande d'étanchéité dessous, puis chevilles dans la terrasse.", photos: "rail U acier galvanisé 150 ossature métallique", dessin: function () { return DESSINS.profil("U", ACIER_T, ["150 mm", "4 m"]); } },
   { id: "rail-haut", on: "mur", cles: ["acier.lisse"], nom: "Rails du haut et traverses", court: "Les U qui coiffent les montants et les ouvertures.", quoi: "Les mêmes profils en U, posés en haut des murs et sur les ouvertures.", sert: "Ils relient les montants et ferment le cadre des ouvertures.", demander: "Rails en acier galvanisé assortis aux montants (150 mm)", note: "", poser: "Visser dans chaque montant avec des vis qui percent l'acier.", photos: "rail U acier galvanisé linteau ossature métallique", dessin: function () { return DESSINS.profil("U", ACIER_T, ["150 mm", "4 m"]); } },
-  { id: "divers-bois", on: "mur", cles: ["bois.divers"], nom: "Vis, équerres, bandes, joints", court: "Toutes les petites fournitures.", quoi: "Tout ce qui sert à assembler.", sert: "Fixer le bois et les panneaux, étancher le bas et finir les joints.", demander: "Vis pour ossature bois, équerres, bande d'étanchéité, bande et enduit à joint", note: "Prix estimé au mètre carré de mur.", poser: "", photos: "vis équerres ossature bois", dessin: function () { return DESSINS.visserie(); } },
-  { id: "divers-acier", on: "mur", cles: ["acier.divers"], nom: "Vis, équerres, bandes, joints", court: "Les vis qui percent l'acier et le reste.", quoi: "Les petites fournitures, dont des vis qui percent elles-mêmes l'acier.", sert: "Assembler les profils, fixer les panneaux et finir les joints.", demander: "Vis autoperceuses protégées contre la rouille, équerres, bande d'étanchéité, bande et enduit à joint", note: "Prix estimé au mètre carré de mur.", poser: "", photos: "vis autoperceuses ossature métallique", dessin: function () { return DESSINS.visserie(); } },
+  { id: "divers-bois", on: "mur", cles: ["bois.divers"], nom: "Vis, équerres, bandes, joints", court: "Toutes les petites fournitures.", quoi: "Tout ce qui sert à assembler.", sert: "Fixer le bois et les panneaux, étancher le bas et finir les joints.", demander: "Vis pour ossature bois, équerres, bande d'étanchéité, bande et enduit à joint", note: "Un seul prix pour toutes ces petites fournitures (à mettre dans l'écran Matériel).", poser: "", photos: "vis équerres ossature bois", dessin: function () { return DESSINS.visserie(); } },
+  { id: "divers-acier", on: "mur", cles: ["acier.divers"], nom: "Vis, équerres, bandes, joints", court: "Les vis qui percent l'acier et le reste.", quoi: "Les petites fournitures, dont des vis qui percent elles-mêmes l'acier.", sert: "Assembler les profils, fixer les panneaux et finir les joints.", demander: "Vis autoperceuses protégées contre la rouille, équerres, bande d'étanchéité, bande et enduit à joint", note: "Un seul prix pour toutes ces petites fournitures (à mettre dans l'écran Matériel).", poser: "", photos: "vis autoperceuses ossature métallique", dessin: function () { return DESSINS.visserie(); } },
   /* murs en alu et vitres */
   { id: "alu-poteau", on: "mur", cles: ["alu.poteau"], nom: "Poteaux en alu", court: "Les montants des parois vitrées.", quoi: "Des tubes en aluminium.", sert: "Ils portent le toit et tiennent les vitrages.", demander: "Poteaux alu pour véranda, section à faire calculer", note: "", poser: "Bien d'aplomb, fixés en haut et en bas.", photos: "poteau aluminium véranda", dessin: function () { return DESSINS.profil("tube", ALU_T); } },
   { id: "alu-rail", on: "mur", cles: ["alu.rail"], nom: "Profils alu haut et bas", court: "Ils tiennent le haut et le pied des parois.", quoi: "Des profils en aluminium posés à plat.", sert: "Ils relient les poteaux en haut et en bas.", demander: "Profils bas et haut assortis aux poteaux", note: "", poser: "Joint d'étanchéité sous le profil du bas.", photos: "profilé aluminium véranda lisse", dessin: function () { return DESSINS.profil("U", ALU_T); } },
   { id: "alu-vitre", on: "mur", cles: ["alu.vitre"], nom: "Châssis fixes vitrés", court: "Les grandes vitres qui ne s'ouvrent pas.", quoi: "Des cadres alu avec double vitrage, sans ouverture.", sert: "Ils ferment les murs en laissant entrer la lumière.", demander: "Châssis fixes alu, double vitrage, sur mesure", note: "Commander après avoir mesuré le montage fini.", poser: "À deux, avec des cales.", photos: "châssis fixe aluminium double vitrage", dessin: function () { return DESSINS.ouverture("fenetre", 2, 1.6); } },
   { id: "alu-joint", on: "mur", cles: ["alu.joint"], nom: "Joints et mastic", court: "Pour que l'eau et l'air ne passent pas.", quoi: "Des joints souples et du mastic en cartouche.", sert: "Ils ferment les passages d'eau et d'air.", demander: "Joints de véranda et mastic pour l'extérieur", note: "", poser: "Sur des surfaces propres et sèches.", photos: "mastic étanchéité extérieur cartouche véranda", dessin: function () { return DESSINS.mastic(); } },
-  { id: "alu-divers", on: "mur", cles: ["alu.divers"], nom: "Fixations et finitions", court: "Vis, chevilles, caches.", quoi: "Les petites fournitures.", sert: "Fixer les profils et cacher les raccords.", demander: "Vis inoxydables, chevilles, caches alu", note: "Prix estimé au mètre carré de mur.", poser: "", photos: "visserie inox véranda aluminium", dessin: function () { return DESSINS.visserie(); } },
+  { id: "alu-divers", on: "mur", cles: ["alu.divers"], nom: "Fixations et finitions", court: "Vis, chevilles, caches.", quoi: "Les petites fournitures.", sert: "Fixer les profils et cacher les raccords.", demander: "Vis inoxydables, chevilles, caches alu", note: "Un seul prix pour toutes ces petites fournitures (à mettre dans l'écran Matériel).", poser: "", photos: "visserie inox véranda aluminium", dessin: function () { return DESSINS.visserie(); } },
   /* murs en parpaing */
   { id: "par-bloc", on: "mur", cles: ["par.bloc"], nom: "Parpaings", court: "Les blocs de béton du mur.", quoi: "Des blocs creux en béton.", sert: "Empilés et collés au mortier, ils font le mur.", demander: "Blocs béton creux 20 × 20 × 50 cm", note: "C'est lourd : faire vérifier la dalle et les fondations.", poser: "De niveau, joints décalés d'un rang à l'autre.", photos: "parpaing 20x20x50", dessin: function () { return DESSINS.parpaing(); } },
   { id: "par-mortier", on: "mur", cles: ["par.mortier"], nom: "Mortier", court: "La colle des parpaings.", quoi: "Un mélange de ciment et de sable en sac.", sert: "Il lie les blocs entre eux.", demander: "Mortier prêt à l'emploi, sacs de 25 kg", note: "", poser: "Ajouter l'eau indiquée sur le sac.", photos: "sac de mortier 25 kg", dessin: function () { return DESSINS.sac("MORTIER"); } },
@@ -2179,7 +2184,7 @@ var FICHES = [
   { id: "par-linteau", on: "mur", cles: ["par.linteau"], nom: "Linteaux", court: "La poutre courte au-dessus de chaque ouverture.", quoi: "Une pièce en béton armé.", sert: "Elle porte le mur au-dessus d'une porte ou d'une fenêtre.", demander: "Linteau béton, plus long que l'ouverture (20 cm de chaque côté)", note: "Les grandes portées sont à faire calculer.", poser: "À deux, bien de niveau.", photos: "linteau béton préfabriqué", dessin: function () { return DESSINS.barres(1, ["#BDB9AF", "#D6D2C8", "#9F9A8F", "#4a463d"], 40, 34); } },
   { id: "par-enduit", on: "mur", cles: ["par.enduit"], nom: "Enduit pour parpaing", court: "La finition dehors.", quoi: "Un enduit de façade en sac.", sert: "Il protège les parpaings de la pluie.", demander: "Enduit de façade pour parpaing, sacs de 25 kg", note: "", poser: "Après séchage du mur. Jamais sous la pluie ni quand il gèle.", photos: "enduit de façade sac 25 kg", dessin: function () { return DESSINS.sac("ENDUIT"); } },
   { id: "par-doublage", on: "mur", cles: ["par.doublage"], nom: "Doublage isolant", court: "Plâtre et isolant collés, pour l'intérieur.", quoi: "Une plaque de plâtre avec un isolant déjà collé derrière.", sert: "Il isole et fait le mur intérieur en une pose.", demander: "Doublage isolant 2,50 × 1,20 m", note: "", poser: "Collé au mortier adhésif sur le mur.", photos: "doublage isolant plâtre polystyrène", dessin: function () { return DESSINS.plaque("rigide", ["2,50 m", "1,20 m", ""], 22); } },
-  { id: "par-divers", on: "mur", cles: ["par.divers"], nom: "Colle, ancrages, finitions", court: "Les petites fournitures.", quoi: "Colle, chevilles et petites pièces.", sert: "Ancrer le mur et finir les raccords.", demander: "Mortier adhésif, chevilles, bandes à joint", note: "Prix estimé au mètre carré de mur.", poser: "", photos: "cheville scellement chimique maçonnerie", dessin: function () { return DESSINS.visserie(); } },
+  { id: "par-divers", on: "mur", cles: ["par.divers"], nom: "Colle, ancrages, finitions", court: "Les petites fournitures.", quoi: "Colle, chevilles et petites pièces.", sert: "Ancrer le mur et finir les raccords.", demander: "Mortier adhésif, chevilles, bandes à joint", note: "Un seul prix pour toutes ces petites fournitures (à mettre dans l'écran Matériel).", poser: "", photos: "cheville scellement chimique maçonnerie", dessin: function () { return DESSINS.visserie(); } },
   /* toit */
   { id: "appui", on: "toit", cles: ["toit.lambourde"], nom: "Appui contre la maison", court: "Le bois fixé au mur, qui porte l'arrière du toit.", quoi: "Une longue pièce de bois fixée sur le mur de la maison.", sert: "Elle porte l'arrière du toit.", demander: "Pièce de charpente et fixations adaptées à votre mur", note: "La section et les fixations sont à faire calculer.", poser: "De niveau, avec des ancrages prévus pour votre mur.", photos: "muralière bois fixation mur toit appentis", dessin: function () { return DESSINS.barres(1, BOIS_T, 30, 48); } },
   { id: "appui-acier", on: "toit", cles: ["acier.lambourde"], nom: "Appui contre la maison", court: "Le profil fixé au mur, qui porte l'arrière du toit.", quoi: "Un long profil en acier fixé sur le mur de la maison.", sert: "Il porte l'arrière du toit.", demander: "Profil porteur galvanisé et fixations adaptées à votre mur", note: "La section et les fixations sont à faire calculer.", poser: "De niveau, avec des ancrages prévus pour votre mur.", photos: "profilé acier fixation mur toiture appentis", dessin: function () { return DESSINS.profil("U", ACIER_T); } },
@@ -2191,7 +2196,7 @@ var FICHES = [
   { id: "chevron", on: "toit", cles: ["toit.chevron"], nom: "Chevrons", court: "Les pièces en pente sous le toit.", quoi: "Des pièces de bois posées dans la pente.", sert: "Ils soutiennent la couverture quand la pièce est profonde.", demander: "Bois de charpente, section à faire calculer", note: "", poser: "De l'appui à la poutre, bien répartis.", photos: "chevrons toiture appentis bois", dessin: function () { return DESSINS.barres(3, BOIS_T, 18, 38); } },
   { id: "chevron-acier", on: "toit", cles: ["acier.chevron"], nom: "Chevrons en acier", court: "Les pièces en pente sous le toit.", quoi: "Des profils en acier posés dans la pente.", sert: "Ils soutiennent la couverture quand la pièce est profonde.", demander: "Profils porteurs galvanisés, section à faire calculer", note: "", poser: "De l'appui à la poutre, bien répartis.", photos: "chevron acier galvanisé toiture", dessin: function () { return DESSINS.profil("C", ACIER_T); } },
   { id: "plafond", on: "toit", cles: ["toit.plafond"], nom: "Plafond en plâtre", court: "Les plaques sous les chevrons.", quoi: "Les mêmes plaques de plâtre que pour les murs.", sert: "Elles font le plafond de la pièce.", demander: "Plaque BA13 · 2,50 × 1,20 m", note: "", poser: "À deux, vissées sous les chevrons.", photos: "plafond plaque de plâtre BA13", dessin: function () { return DESSINS.plaque("platre", ["2,50 m", "1,20 m", "13 mm"]); } },
-  { id: "toit-divers", on: "toit", cles: ["toit.divers"], nom: "Fixations de toiture", court: "Vis à rondelle et petites pièces.", quoi: "Des vis avec une rondelle en caoutchouc et des pièces de finition.", sert: "Tenir les panneaux sans laisser passer l'eau.", demander: "Vis de toiture avec rondelle, assez longues pour un panneau de 10 cm", note: "Prix estimé au mètre carré.", poser: "", photos: "vis toiture bac acier rondelle étanchéité", dessin: function () { return DESSINS.visserie(); } },
+  { id: "toit-divers", on: "toit", cles: ["toit.divers"], nom: "Fixations de toiture", court: "Vis à rondelle et petites pièces.", quoi: "Des vis avec une rondelle en caoutchouc et des pièces de finition.", sert: "Tenir les panneaux sans laisser passer l'eau.", demander: "Vis de toiture avec rondelle, assez longues pour un panneau de 10 cm", note: "Un seul prix pour toutes ces fixations (à mettre dans l'écran Matériel).", poser: "", photos: "vis toiture bac acier rondelle étanchéité", dessin: function () { return DESSINS.visserie(); } },
   /* sol, de dessus vers dessous */
   { id: "stratifie", on: "sol", cles: ["sol.revetement"], nom: "Sol stratifié", court: "Les lames sur lesquelles on marche.", quoi: "Des lames qui s'emboîtent, à l'aspect du bois.", sert: "C'est le sol fini de la pièce.", demander: "Stratifié classe AC4", note: "« AC4 » : résistant au passage.", poser: "Laisser un petit vide tout autour, caché par les plinthes.", photos: "sol stratifié AC4 lames", dessin: function () { return DESSINS.plaque("stratifie"); } },
   { id: "souscouche", on: "sol", cles: ["sol.souscouche"], nom: "Sous-couche", court: "La mousse mince sous le stratifié.", quoi: "Une feuille mince et souple en rouleau.", sert: "Elle atténue le bruit et rattrape les petits défauts.", demander: "Sous-couche pour sol stratifié", note: "", poser: "Dérouler bord à bord, juste avant les lames.", photos: "sous-couche parquet stratifié rouleau", dessin: function () { return DESSINS.rouleau("#CFE3D3", "#8fb59a"); } },
@@ -2249,7 +2254,7 @@ function ecranExpliquer(z) {
   function rang(id) {
     var f = fiche(id), q = quantite(f, L), n = P.num[id];
     return '<button type="button" class="rang' + (id === ficheChoisie ? " ici" : "") + '" data-fiche="' + id + '">' + (n ? '<span class="n">' + n + '</span>' : "") +
-      '<span class="t"><b>' + f.nom + '</b>' + f.court + '<small>' + q.texte + ' · ' + eur(q.total) + '</small></span><span class="fl" aria-hidden="true">›</span></button>';
+      '<span class="t"><b>' + f.nom + '</b>' + f.court + '<small>' + q.texte + (q.lignes.length && q.lignes.every(aPrix) ? ' · ' + eur(q.total) : "") + '</small></span><span class="fl" aria-hidden="true">›</span></button>';
   }
   var dessin = P.couches.length ? (onglet === "mur" ? dessinMurCouches(P.couches, ficheChoisie) : dessinSolCouches(P.couches, ficheChoisie))
     : onglet === "toit" ? dessinToitCote(P.points, ficheChoisie) : "";
@@ -2381,7 +2386,7 @@ var ACHATS = {
     poids: x.q * 10, fixe: [["cheville", x.q * 8], ["arase", x.q * 4], ["equerre", coinsMurs() * 2], ["vis55x25", coinsMurs() * 2 * 8], ["chevMaison", chevillesMaison()]], savoir: ["Une bande d'étanchéité dessous.", "Coupez-le au droit des portes et de la baie."] }; },
   "rail-haut": function (x) { return { rayon: "acier", ref: "Rail en U 150 mm galvanisé · 4,00 m", ligne: "U 150 · 4,00 m", specs: [["epaisseur", "Largeur", "150 mm", "profil en U"], ["longueur", "Longueur", "4,00 m"], ["poids", "Poids", "≈ 10 kg", "la pièce"]],
     poids: x.q * 10, savoir: ["Vissez-le dans chaque montant (vis autoperceuses)."] }; },
-  "divers-bois": function (x) { return { rayon: "fixations", ref: "Vis, chevilles, bandes et joints des murs", ligne: "Détail dans « Vis et fixations »", divers: true, specs: [], savoir: ["Le détail (tailles et nombres) est dans chaque fiche, partie « Pour le fixer », et dans la liste de courses.", "Prix estimé au mètre carré de mur."] }; },
+  "divers-bois": function (x) { return { rayon: "fixations", ref: "Vis, chevilles, bandes et joints des murs", ligne: "Détail dans « Vis et fixations »", divers: true, specs: [], savoir: ["Le détail (tailles et nombres) est dans chaque fiche, partie « Pour le fixer », et dans la liste de courses.", "Un seul prix pour toutes ces petites fournitures (à mettre dans l'écran Matériel)."] }; },
   "divers-acier": function (x) { return ACHATS["divers-bois"](x); },
   /* ---- alu ---- */
   "alu-poteau": function (x) { return { rayon: "menuiserie", ref: "Poteau aluminium de véranda, section à faire calculer, hauteur " + m(Math.max(D.H, D.Hf)) + " m", ligne: "Section à calculer · couleur au choix",
@@ -2428,7 +2433,7 @@ var ACHATS = {
   chevron: function (x) { var l = longueurCle(x); return { rayon: "bois", ref: "Chevron C24 · " + m(l) + " m · section à faire calculer", ligne: "Longueur " + m(l) + " m", specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", "à calculer"]], fixe: [["sabots", 1]], savoir: ["Bien répartis, de l'appui à la poutre."] }; },
   "chevron-acier": function (x) { var l = longueurCle(x); return { rayon: "acier", ref: "Profilé porteur galvanisé · " + m(l) + " m · section à faire calculer", ligne: "Longueur " + m(l) + " m", specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", "à calculer"]], savoir: [] }; },
   plafond: function (x) { return ACHATS.platre(x); },
-  "toit-divers": function (x) { return { rayon: "fixations", ref: "Vis de couverture, closoirs, mastic", ligne: "Détail dans « Vis et fixations »", divers: true, specs: [], savoir: ["Prix estimé au mètre carré de toit."] }; },
+  "toit-divers": function (x) { return { rayon: "fixations", ref: "Vis de couverture, closoirs, mastic", ligne: "Détail dans « Vis et fixations »", divers: true, specs: [], savoir: ["Un seul prix pour toutes ces fixations (à mettre dans l'écran Matériel)."] }; },
   /* ---- sol ---- */
   stratifie: function (x) { var n = par(x.q, 2.22); return { rayon: "sol", ref: "Sol stratifié 8 mm · AC4 (classe 23/32) · paquets de 2,22 m²", ligne: pieces(n, "paquets") + " de 2,22 m² · lames ≈ 1,29 × 0,19 m", q: n, u: "paquets",
     specs: [["epaisseur", "Épaisseur", "8 mm"], ["qualite", "Résistance", "AC4 · 23/32", "fort passage"], ["longueur", "Lames", "≈ 1,29 × 0,19 m", "9 par paquet"], ["poids", "Poids", "≈ 16,5 kg", "le paquet"]],
@@ -2489,7 +2494,7 @@ function courses() {
     var f = ficheDeLigne(x); if (!f) return;
     var a = achatDe(f, x);
     if (a.divers) return;
-    lignes.push({ cle: x.cle, rayon: a.rayon, fiche: f.id, nom: a.ref.split(" · ")[0], detail: a.ligne, q: a.q, u: sing(a.q, a.u), prix: x.total, poids: a.poids || 0, ref: a.ref });
+    lignes.push({ cle: x.cle, rayon: a.rayon, fiche: f.id, nom: a.ref.split(" · ")[0], detail: a.ligne, q: a.q, u: sing(a.q, a.u), prix: aPrix(x) ? x.total : null, poids: a.poids || 0, ref: a.ref });
   });
   var divers = L.filter(function (x) { var f = ficheDeLigne(x); return f && achatDe(f, x).divers; });
   fixations(L).forEach(function (t) {
@@ -2608,11 +2613,11 @@ function ecranFiche(z) {
     if (b.divers) {
       var fx = fixations(L.filter(function (y) { return y.groupe === x.groupe; }));
       return '<div class="etiq"><div class="dem">Ce poste comprend</div>' + (fx.length ? fx.map(function (t) { var q = FIXATIONS[t.k]; return '<div class="fixe"><span>' + q.nom + ' · ' + q.taille + '</span><b>' + t.cond + '</b></div>'; }).join("") : '<p>' + f.demander + '</p>') +
-        '</div><div class="besoin"><span class="u"><b>Prix estimé</b>' + qte(x) + '</span><span class="px"><b>' + eur(x.total) + '</b></span></div>';
+        '</div><div class="besoin"><span class="u"><b>Prix</b>' + qte(x) + '</span><span class="px"><b>' + (aPrix(x) ? eur(x.total) : "à mettre") + '</b></span></div>';
     }
     return '<div class="etiq"><div class="dem">Au magasin, demandez</div><strong>' + b.ref + '</strong>' + (b.specs.length ? '<div class="specs">' + b.specs.map(spec).join("") + '</div>' : "") + '</div>' +
       '<div class="besoin"><span class="gros">' + dec(b.q) + '</span><span class="u"><b>' + sing(b.q, b.u) + '</b>' + (b.u !== x.unite || b.q !== x.q ? "il vous faut " + qte(x) : "pour votre projet") + '</span>' +
-      '<span class="px">' + dec(x.pu) + ' € / ' + sing(1, x.unite) + '<b>' + eur(x.total) + '</b></span></div>' +
+      '<span class="px">' + (aPrix(x) ? dec(x.pu) + ' € / ' + sing(1, x.unite) + '<b>' + eur(x.total) + '</b>' : 'Prix<b>à mettre</b>') + '</span></div>' +
       (b.poids >= 30 ? '<div class="transport">' + icone("camion", 26) + '<span><b>≈ ' + kg(b.poids) + ' en tout</b> : ' + (b.poids > 400 ? "faites livrer." : b.poids > 120 ? "plusieurs voyages, ou faites livrer." : "à deux pour charger.") + '</span></div>' : "") +
       (b.note ? '<p class="note">' + b.note + '</p>' : "");
   }).join("");
@@ -2651,29 +2656,37 @@ function ecranCourses(z) {
       (x.fiche ? vignetteFiche(x.fiche) : '<span class="vign">' + icone("vis", 26) + '</span>') +
       '<' + (x.fiche ? 'button type="button" data-fiche="' + x.fiche + '"' : "span") + ' class="t"><b>' + x.nom + '</b><span>' + x.detail + '</span></' + (x.fiche ? "button" : "span") + '>' +
       '<span class="q"><b>' + x.q + '</b><small>' + x.u + '</small>' + (x.prix !== null ? '<small>' + eur(x.prix) + '</small>' : "") + '</span></div>' +
-      (modePrix && idx >= 0 ? '<div class="article prix-ligne"><div class="bas"><label>Prix l\'unité (' + L[idx].unite.replace(/s$/, "") + ') <input type="text" inputmode="decimal" data-prix="' + idx + '" value="' + dec(L[idx].pu).replace(/\s/g, "") + '"> €</label><span id="t' + idx + '">' + eur(L[idx].total) + '</span></div></div>' : "");
+      (modePrix && idx >= 0 ? '<div class="article prix-ligne"><div class="bas"><label>Prix l\'unité (' + L[idx].unite.replace(/s$/, "") + ') <input type="text" inputmode="decimal" data-prix="' + idx + '" placeholder="à mettre" value="' + (aPrix(L[idx]) ? dec(L[idx].pu).replace(/\s/g, "") : "") + '"> €</label><span id="t' + idx + '">' + (aPrix(L[idx]) ? eur(L[idx].total) : "") + '</span></div></div>' : "");
   }
+  /* les « divers » (vis et pattes) : un seul prix pour tout le rayon des fixations */
+  function prixRayon() {
+    return L.map(function (y, k) {
+      var f = ficheDeLigne(y); if (!f || !achatDe(f, y).divers) return "";
+      return '<div class="article prix-ligne"><div class="bas"><label>' + y.nom + ', prix total <input type="text" inputmode="decimal" data-prixtot="' + k + '" placeholder="à mettre" value="' + (aPrix(y) ? dec(y.total).replace(/\s/g, "") : "") + '"> €</label></div></div>';
+    }).join("");
+  }
+  var manque = sansPrix(L);
   z.innerHTML = alertes() +
     '<p class="note">' + PAS_COMPTE + '</p>' +
-    '<div class="ctete"><div class="l1"><span>' + MATIERES[D.murs] + ' · ' + n + ' articles</span><b id="total">≈ ' + eur(total(L)) + '</b></div>' +
+    '<div class="ctete"><div class="l1"><span>' + MATIERES[D.murs] + ' · ' + n + ' articles</span><b id="total">' + totalTexte(L) + '</b></div>' +
     '<div class="barre" role="progressbar" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + faits + '"><i style="width:' + Math.round(faits / Math.max(1, n) * 100) + '%"></i></div>' +
-    '<small>' + faits + ' acheté' + (faits > 1 ? "s" : "") + ' sur ' + n + (faits ? ' · reste ≈ ' + eur(reste) : "") + ' · ≈ ' + kg(C.poids) + ' à transporter</small></div>' +
+    '<small>' + faits + ' acheté' + (faits > 1 ? "s" : "") + ' sur ' + n + (faits && reste > 0 ? ' · reste ' + eur(reste) : "") + (manque && manque < L.length ? ' · ' + manque + ' prix à mettre' : "") + ' · ≈ ' + kg(C.poids) + ' à transporter</small></div>' +
     '<div class="filtres" role="group" aria-label="Afficher">' + [["tout", "Tout"], ["reste", "À acheter"], ["faits", "Achetés"]].map(function (v) { return '<button type="button" data-filtre="' + v[0] + '" aria-pressed="' + (filtreCourses === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
     C.rayons.map(function (r) {
       var corps = r.lignes.map(ligne).join("");
       if (!corps) return "";
-      return '<div class="rayon"><div class="rayon-t"><span class="ri">' + icone(r.icone, 22) + '</span><div><h2>' + r.nom + '</h2><small>' + pieces(r.lignes.length, "articles") + (r.poids >= 30 ? ' · ≈ ' + kg(r.poids) : "") + '</small></div><span class="rt">' + eur(r.prix) + '</span></div>' + corps +
-        (r.id === "fixations" ? '<p class="note pad">Prix global estimé pour ce rayon. Les tailles viennent des fiches (partie « Pour le fixer »).</p>' : "") + '</div>';
+      return '<div class="rayon"><div class="rayon-t"><span class="ri">' + icone(r.icone, 22) + '</span><div><h2>' + r.nom + '</h2><small>' + pieces(r.lignes.length, "articles") + (r.poids >= 30 ? ' · ≈ ' + kg(r.poids) : "") + '</small></div><span class="rt">' + (r.prix > 0 ? eur(r.prix) : "") + '</span></div>' + corps +
+        (r.id === "fixations" ? (modePrix ? prixRayon() : "") + '<p class="note pad">Un seul prix pour tout ce rayon (vis et pattes), à mettre avec « Mettre mes prix ». Les tailles viennent des fiches (partie « Pour le fixer »).</p>' : "") + '</div>';
     }).join("") +
     (filtreCourses !== "tout" && !C.lignes.some(function (x) { return filtreCourses === "faits" ? achete(x.cle) : !achete(x.cle); }) ? '<div class="carte"><p>' + (filtreCourses === "faits" ? "Rien de coché pour le moment : touchez le rond d'un article quand il est acheté." : "Tout est acheté !") + '</p></div>' : "") +
     '<div class="deux"><button type="button" class="bouton" data-aller="vendeur">Montrer au vendeur</button><button type="button" class="bouton clair" id="partager">Envoyer la liste</button></div>' +
     '<button type="button" class="bouton clair" data-aller="expliquer">C\'est quoi ? Le matériel expliqué</button>' +
-    '<button type="button" class="bouton clair" id="modifier">' + (modePrix ? "Fermer les prix" : "Modifier les prix") + '</button>' +
+    '<button type="button" class="bouton clair" id="modifier">' + (modePrix ? "Fermer les prix" : "Mettre mes prix") + '</button>' +
     '<button type="button" class="bouton clair" id="imprimer">Imprimer ou enregistrer en PDF</button>' +
-    (Object.keys(D.prix).length ? '<button type="button" class="bouton clair" id="raz">Remettre les prix de départ</button>' : "") +
-    '<p class="note">Touchez le rond quand un article est acheté, et son nom pour ouvrir sa fiche. Prix relevés en ligne le 30/11/2026 pour les gros postes, estimés pour les petites fournitures : remplacez-les par ceux de votre magasin. Les quantités comprennent une petite marge pour les chutes.</p>' +
+    (Object.keys(D.prix).length ? '<button type="button" class="bouton clair" id="raz">Effacer mes prix</button>' : "") +
+    '<p class="note">Touchez le rond quand un article est acheté, et son nom pour ouvrir sa fiche. Les prix sont vides au départ : touchez « Mettre mes prix » et entrez ceux de votre magasin ou de vos devis, seuls ceux-là comptent. Les quantités comprennent une petite marge pour les chutes.</p>' +
     '<p class="conseil">' + NON_COMPRIS + '</p>' +
-    (enAcier() ? '<p class="conseil">Acier : le prix des profilés porteurs et de la poutre est estimé, demandez un devis. Les montants fins pour cloisons de plâtre ne conviennent pas.</p>' : "");
+    (enAcier() ? '<p class="conseil">Acier : pour les profilés porteurs et la poutre, demandez un devis (« Mes documents »). Les montants fins pour cloisons de plâtre ne conviennent pas.</p>' : "");
   z.querySelectorAll("[data-achat]").forEach(function (b) { b.addEventListener("click", function () { D.achetes = D.achetes || {}; if (D.achetes[b.dataset.achat]) delete D.achetes[b.dataset.achat]; else D.achetes[b.dataset.achat] = true; sauver(); var y = window.scrollY; rendre(); window.scrollTo(0, y); }); });
   z.querySelectorAll("[data-filtre]").forEach(function (b) { b.addEventListener("click", function () { filtreCourses = b.dataset.filtre; rendre(); }); });
   z.querySelectorAll("button[data-fiche]").forEach(function (b) { b.addEventListener("click", function () { ficheChoisie = b.dataset.fiche; aller("fiche"); }); });
@@ -2681,17 +2694,28 @@ function ecranCourses(z) {
     var x = L[+inp.dataset.prix];
     inp.addEventListener("focus", function () { inp.select(); });
     inp.addEventListener("input", function () {
-      var v = lire(inp.value); if (!(v >= 0 && v < 1e6)) return;
-      D.prix[x.cle] = v; sauver(); x.pu = v; x.total = x.q * v;
-      $("#t" + inp.dataset.prix).textContent = eur(x.total); $("#total").textContent = "≈ " + eur(total(L));
+      if (!inp.value.trim()) { delete D.prix[x.cle]; x.pu = null; x.total = 0; }
+      else { var v = lire(inp.value); if (!(v >= 0 && v < 1e6)) return; D.prix[x.cle] = v; x.pu = v; x.total = x.q * v; }
+      sauver(); $("#t" + inp.dataset.prix).textContent = aPrix(x) ? eur(x.total) : ""; $("#total").textContent = totalTexte(L);
     });
-    inp.addEventListener("change", function () { inp.value = dec(x.pu).replace(/\s/g, ""); });
+    inp.addEventListener("change", function () { inp.value = aPrix(x) ? dec(x.pu).replace(/\s/g, "") : ""; });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
+  });
+  z.querySelectorAll("input[data-prixtot]").forEach(function (inp) {
+    var x = L[+inp.dataset.prixtot];
+    inp.addEventListener("focus", function () { inp.select(); });
+    inp.addEventListener("input", function () {
+      if (!inp.value.trim()) { delete D.prix[x.cle]; x.pu = null; x.total = 0; }
+      else { var v = lire(inp.value); if (!(v >= 0 && v < 1e6)) return; D.prix[x.cle] = v / x.q; x.pu = v / x.q; x.total = v; }
+      sauver(); $("#total").textContent = totalTexte(L);
+    });
+    inp.addEventListener("change", function () { var y = window.scrollY; rendre(); window.scrollTo(0, y); });
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
   });
   $("#partager").addEventListener("click", partager);
   $("#imprimer").addEventListener("click", imprimer);
   $("#modifier").addEventListener("click", function () { modePrix = !modePrix; rendre(); });
-  if ($("#raz")) $("#raz").addEventListener("click", function () { if (confirm("Remettre tous les prix de départ ?")) { D.prix = {}; sauver(); rendre(); } });
+  if ($("#raz")) $("#raz").addEventListener("click", function () { if (confirm("Effacer tous les prix que vous avez mis ?")) { D.prix = {}; sauver(); rendre(); } });
 }
 
 /* ---- pour le vendeur : gros caractères, ce qui reste à acheter ---- */
@@ -2712,7 +2736,7 @@ function texteListe() {
   return "Terrasse à fermer : " + m(D.A) + " × " + m(D.B) + " m, hauteur " + m(D.H) + " m contre la maison, " + m(D.Hf) + " m devant (" + MATIERES[D.murs] + ")\n" + "Pour l'instant : structure, baie, portes et toit en bac acier (le reste sera ajouté)\n" +
     C.rayons.map(function (r) {
       return "\n" + r.nom.toUpperCase() + "\n" + r.lignes.map(function (x) { return (achete(x.cle) ? "[acheté] " : "- ") + x.q + " " + x.u + " : " + x.ref + (x.prix !== null ? " (" + eur(x.prix) + ")" : ""); }).join("\n");
-    }).join("\n") + "\n\nTotal indicatif, sans la pose : " + eur(C.total) + "\nTailles et poids courants, à confirmer en magasin.";
+    }).join("\n") + (C.total > 0 ? "\n\nTotal de mes prix, sans la pose : " + eur(C.total) + (sansPrix(materiel()) ? " (" + sansPrix(materiel()) + " prix encore à mettre)" : "") : "") + "\nTailles et poids courants, à confirmer en magasin.";
 }
 
 /* ===================== Photos (IndexedDB, dans le téléphone) ===================== */
@@ -2790,11 +2814,11 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
       }).join("") + '<p class="note">Dessin de principe. ' + aCalculer() + '</p></div>' : "") +
     '<div class="resume3"><div><small>Surface</small><b>' + dec(surface(), 1) + ' m²</b><span>' + m(D.A) + " × " + m(D.B) + ' m</span></div>' +
     '<div><small>' + (D.H === D.Hf ? "Hauteur" : "Toit") + '</small><b>' + (D.H === D.Hf ? m(D.H) + " m" : m(D.H) + " → " + m(D.Hf)) + '</b><span>' + (D.toit ? "toit déjà là" : D.H === D.Hf ? "toit plat" : "pente " + dec(pente() * 100, 1) + " %") + '</span></div>' +
-    '<div><small>Matériel</small><b>≈ ' + eur(total(L)) + '</b><span>sans la pose</span></div></div>' +
+    '<div><small>Matériel</small><b>' + (L.some(aPrix) ? eur(total(L)) : "—") + '</b><span>' + (!L.some(aPrix) ? "prix à mettre" : sansPrix(L) ? sansPrix(L) + " prix à mettre" : "sans la pose") + '</span></div></div>' +
     (oss ? '<div class="carte"><h2>Bois ou acier ?</h2><div class="choix compare" role="group" aria-label="Matière de la structure">' + [["bois", "Bois"], ["acier", "Acier"]].map(function (v) {
         var x = resume(v[0]);
-        return '<button type="button" data-matiere="' + v[0] + '" aria-pressed="' + (D.murs === v[0]) + '"><span>' + v[1] + '</span><b>≈ ' + eur(x.prix) + '</b><small>' + x.pieces + ' pièces de structure</small></button>';
-      }).join("") + '</div><p class="note">Touchez pour voir toute la pièce dans l\'une ou l\'autre. Structure, baie, portes et toit, sans la pose.</p></div>' : "") +
+        return '<button type="button" data-matiere="' + v[0] + '" aria-pressed="' + (D.murs === v[0]) + '"><span>' + v[1] + '</span>' + (x.prix > 0 ? '<b>' + eur(x.prix) + '</b>' : "") + '<small>' + x.pieces + ' pièces de structure</small></button>';
+      }).join("") + '</div><p class="note">Touchez pour voir toute la pièce dans l\'une ou l\'autre.' + (L.some(aPrix) ? " Prix : ceux que vous avez mis, sans la pose." : "") + '</p></div>' : "") +
     etapesProjet() +
     '<div class="outils">' + [["photos", "photo", "Photos"], ["murs", "ossature", "Mur par mur"], ["mairie", "mairie", "Mairie"]].map(function (o) {
       return '<button type="button" class="outil" data-aller="' + o[0] + '"><span class="oi">' + icone(o[1], 24) + '</span><span id="s-' + o[0] + '">' + o[2] + '</span></button>';
@@ -3106,11 +3130,11 @@ function preparerImpression() {
     '<div class="liste"><h1>Liste du matériel (pour l\'instant)</h1><table><tr><th>Article</th><th>Quantité</th><th>Prix l\'unité</th><th>Total</th></tr>' +
     L.map(function (x) {
       var f = ficheDeLigne(x), a = f && achatDe(f, x);
-      return '<tr><td>' + x.nom + (a && !a.divers ? '<br><small>' + a.ref + '</small>' : "") + '</td><td>' + qte(x) + (a && !a.divers && (a.u !== x.unite || a.q !== x.q) ? '<br><small>soit ' + a.q + " " + a.u + '</small>' : "") + '</td><td>' + dec(x.pu) + ' €</td><td>' + eur(x.total) + '</td></tr>';
+      return '<tr><td>' + x.nom + (a && !a.divers ? '<br><small>' + a.ref + '</small>' : "") + '</td><td>' + qte(x) + (a && !a.divers && (a.u !== x.unite || a.q !== x.q) ? '<br><small>soit ' + a.q + " " + a.u + '</small>' : "") + '</td><td>' + (aPrix(x) ? dec(x.pu) + ' €' : "—") + '</td><td>' + (aPrix(x) ? eur(x.total) : "—") + '</td></tr>';
     }).join("") +
-    '<tr><th>Total indicatif, sans la pose</th><th></th><th></th><th>' + eur(total(L)) + '</th></tr></table>' +
+    '<tr><th>Total de mes prix, sans la pose' + (sansPrix(L) ? " (" + sansPrix(L) + " prix encore à mettre)" : "") + '</th><th></th><th></th><th>' + (L.some(aPrix) ? eur(total(L)) : "—") + '</th></tr></table>' +
     '<h1>Vis et fixations</h1><table><tr><th>Article</th><th>Taille</th><th>À prendre</th></tr>' + fixations(L).map(function (t) { var f = FIXATIONS[t.k]; return '<tr><td>' + f.nom + '</td><td>' + f.taille + '</td><td>' + t.cond + '</td></tr>'; }).join("") + '</table>' +
-    '<p>Prix relevés en ligne le 30/11/2026 ou estimés, et quantités : à confirmer en magasin. ' + NON_COMPRIS + ' Ce document ne remplace pas l\'étude d\'un professionnel.</p></div>';
+    '<p>Prix : ceux que j\'ai mis (un tiret = prix à demander). Quantités à confirmer en magasin. ' + NON_COMPRIS + ' Ce document ne remplace pas l\'étude d\'un professionnel.</p></div>';
 }
 function imprimer() { preparerImpression(); window.print(); }
 window.addEventListener("beforeprint", preparerImpression);
@@ -3199,7 +3223,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V31", "date": "07/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D : l'escalier côté rocher ne disparaît plus sous l'herbe quand la maison dépasse la pièce ; la porte pleine a des rainures dans toutes les couleurs.", "Porte en bois au choix (sous chaque porte), contour du toit (anthracite, blanc ou comme le toit), gouttière blanche ou anthracite, volets bleus ou blancs.", "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats.", "3D en plein écran : touchez le carré en haut à droite de la 3D (accueil et montage). La croix ou « retour » la remet en petit."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V32", "date": "08/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent.", "3D : l'escalier côté rocher ne disparaît plus sous l'herbe quand la maison dépasse la pièce ; la porte pleine a des rainures dans toutes les couleurs.", "Porte en bois au choix (sous chaque porte), contour du toit (anthracite, blanc ou comme le toit), gouttière blanche ou anthracite, volets bleus ou blancs.", "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
