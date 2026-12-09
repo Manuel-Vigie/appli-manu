@@ -214,7 +214,7 @@
   .pbar .bcarte{border:1px solid #E2D8BE;border-radius:12px;padding:10px}
   .pbar .bdessin{background:#F6F4EE;border-radius:10px;padding:2px}.pbar .bdessin svg{height:120px}
   .pbar .btete{display:flex;align-items:center;gap:8px;margin:8px 0 6px}.pbar .btete h3{margin:0}
-  .pbar .bn{width:26px;height:26px;border-radius:50%;background:var(--marine);color:var(--dore);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+  .pbar .bn{min-width:26px;height:26px;padding:0 5px;box-sizing:border-box;border-radius:13px;background:var(--marine);color:var(--dore);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
   .pbar .binfos{display:flex;gap:8px;margin:0 0 6px}.pbar .binfos div{flex:1;background:#EEF2F7;border-radius:8px;padding:5px 9px}
   .pbar .binfos small{display:block;color:#5A6372;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}.pbar .binfos b{font-size:19px;color:var(--marine)}
   .pbar .binfos .bor{background:#FBF3DC}.pbar .binfos .bor b{color:#7A5B10}
@@ -223,6 +223,23 @@
   .pbar .bprix i,.pbar .bbas i{display:inline-block;width:56px;border-bottom:1px dotted #8A8F99;margin:0 3px}
   .pbar .bbas{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0 4px;border:1px solid #E4D6AE;background:#FBF7EC;border-radius:10px;padding:9px 11px;font-weight:700;color:var(--marine)}
   .pbar .bbas i{display:block;width:auto;height:22px;margin:0}
+  .pcomp .dlettre{font-size:14px;line-height:1.5;margin:0 0 10px}
+  .pcomp .dcoord{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin:0 0 12px}
+  .pcomp .dcoord div{border-bottom:1px dotted #8A8F99;padding:3px 0;min-height:20px;overflow-wrap:anywhere}
+  .pcomp .dcoord small{display:block;color:#5A6372;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+  .pcomp .dbordbox{overflow-x:auto;margin:0 0 8px}
+  .pcomp table.dbord{width:100%;min-width:560px;border-collapse:collapse;font-size:11.5px;margin:0}
+  .pcomp table.dbord th{background:var(--marine);color:#fff;text-align:left;padding:5px;font-weight:700}
+  .pcomp table.dbord td{padding:4px 5px;border-bottom:1px solid #E3DDCF;vertical-align:top}
+  .pcomp table.dbord td.vide{min-width:44px;border-left:1px dotted #C9C2AE}
+  .pcomp table.dbord td small{display:block;color:#4A5262;font-size:11px;line-height:1.35;margin-top:2px}
+  .pcomp table.dbord td.ddessin{width:96px;padding:3px}.pcomp table.dbord td.ddessin svg{display:block;width:96px;height:auto;max-height:64px}
+  .pcomp table.dbord td.dqte{font-weight:700;color:#7A5B10}
+  .pcomp table.dbord tr.dlot td{background:#EEF2F7;color:var(--marine);font:700 13px Georgia,"Noto Serif",serif;padding-top:7px}
+  .pcomp table.dbord tr.dsous td{font-weight:700;color:var(--marine);background:#FBF7EC}
+  .pcomp .bbas{grid-template-columns:1fr 1fr}
+  .champ-contact{display:block;font-size:14px;color:var(--gris);margin:8px 0 0}
+  .champ-contact input{display:block;width:100%;box-sizing:border-box;font-size:16px;padding:8px 10px;border:1px solid var(--bord);border-radius:8px;margin-top:3px;background:#fff;color:#1d2430}
   .pbar .bfixes h2{margin-top:14px}
   .pbar .bbadge{font:600 11px system-ui,sans-serif;color:#7A5B10;background:#FBF3DC;border-radius:999px;padding:2px 7px;vertical-align:middle;white-space:nowrap}
   .pbar .btoitplan{margin-top:10px}
@@ -272,7 +289,7 @@
     #impression .pbar .bcarte{break-inside:avoid;border-radius:4mm;padding:3mm 4mm 4mm}
     #impression .pbar .bdessin svg{height:29mm}
     #impression .pbar .btete h3{font-size:14pt}
-    #impression .pbar .bn{width:7mm;height:7mm;font-size:10pt}
+    #impression .pbar .bn{min-width:7mm;width:auto;height:7mm;padding:0 1.6mm;border-radius:3.5mm;font-size:10pt}
     #impression .pbar .binfos small{font-size:7.5pt}#impression .pbar .binfos b{font-size:15pt}
     #impression .pbar ul{font-size:9.4pt;line-height:1.38;margin-bottom:2.5mm}
     #impression .pbar .bprix{font-size:9.6pt;white-space:nowrap;flex-wrap:nowrap}
@@ -280,6 +297,20 @@
     #impression .pbar .bbas{margin-top:4mm;font-size:10.5pt;border-radius:4mm;padding:4mm 5mm}
     #impression .pbar .bbas i{height:6mm}
     #impression .pbar .bfixes{break-before:page}
+    #impression .pcomp .dlettre{font-size:10.2pt;margin-bottom:4mm}
+    #impression .pcomp .dcoord{gap:1mm 8mm;margin-bottom:4mm}#impression .pcomp .dcoord div{min-height:6mm}
+    #impression .pcomp .dcoord small{font-size:7pt}
+    #impression .pcomp .dbordbox{overflow:visible;margin-bottom:3mm}
+    #impression .pcomp table.dbord{font-size:8.8pt;min-width:0}
+    #impression .pcomp table.dbord thead{display:table-header-group}
+    #impression .pcomp table.dbord tr{break-inside:avoid}
+    #impression .pcomp table.dbord th,#impression .pcomp table.dbord td{padding:1.3mm 1.8mm;text-align:left}
+    #impression .pcomp table.dbord td.vide{width:19mm}
+    #impression .pcomp table.dbord th:nth-child(1){width:8mm}#impression .pcomp table.dbord th:nth-child(4){width:24mm}
+    #impression .pcomp table.dbord td.ddessin{width:34mm;padding:1mm}#impression .pcomp table.dbord td.ddessin svg{width:34mm;max-height:22mm}
+    #impression .pcomp table.dbord td small{font-size:8pt}#impression .pcomp table.dbord td{vertical-align:middle}
+    #impression .pcomp table.dbord tr.dlot td{font-size:10.5pt;padding-top:2.5mm}
+    #impression .pcomp .dboite,#impression .pcomp .bbas{break-inside:avoid}
     #impression .pbar .btoitplan{width:118mm;margin:4mm auto 0;break-inside:avoid}
     #impression .pbar .bbadge{font-size:7.5pt}
     #impression .pbar .bmurs{margin:0 0 1mm;break-inside:avoid}
@@ -297,7 +328,8 @@
     #impression .pbar .bfix .btete h3{font-size:10pt;line-height:1.15}
     #impression .pbar .bfixes .bgrille{gap:2.5mm}
     #impression .pbar .bgrille.b4{grid-template-columns:repeat(4,minmax(0,1fr))}
-    #impression .pbar .b4 .btete h3{font-size:9.2pt}#impression .pbar .b4 .bn{width:5.5mm;height:5.5mm;font-size:8pt}
+    #impression .pbar .b4 .btete h3{font-size:9.2pt}#impression .pbar .b4 .bn{min-width:5.5mm;width:auto;padding:0 1.2mm;height:5.5mm;font-size:8pt}
+    #impression .pbar .b4 ul{font-size:8pt;padding-left:3.5mm}#impression .pbar .b4 .binfos{gap:1.5mm}#impression .pbar .b4 .binfos div{padding:1mm 1.6mm}#impression .pbar .b4 .binfos b{font-size:11pt}
     #impression .pbar .b4 .bprix i{width:14mm}
     #impression .pbar .bfixes .bcarte{padding:2mm 2.5mm 2.5mm}
     #impression .pbar .bfix .binfos{margin-bottom:1.2mm}#impression .pbar .bfix .binfos b{font-size:11pt}
@@ -347,7 +379,7 @@ var DEPART = {
     { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
   ] },
   decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite", bordToit: "anthracite", gouttiere: "anthracite", volets: "bleu",
-  prix: {}, coches: {}, achetes: {}
+  prix: {}, coches: {}, achetes: {}, contact: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
 function charger() {
@@ -1655,6 +1687,50 @@ function devisPages() {
     return '<section class="pdev"><div class="dtete">' + p[0] + '</div>' + p[1] + '<div class="dpied"><span>' + titre + ' · plan pour devis · ' + date + '</span><span>Dessin de principe : mesures à vérifier sur place · page ' + (i + 1) + ' / ' + pages.length + '</span></div></section>';
   }).join("");
 }
+/* ---- la demande de devis complète (V33) : une lettre, puis tout le matériel à acheter, ligne par ligne, avec le dessin
+   de chaque article et les cases de prix en face. Pas de plans. Les lignes viennent des demandes de prix seules
+   (barres, toit, murs) : pendant qu'on les fait, REC est rempli et noter() y range chaque carte (numéro, nom, dessin…). ---- */
+var REC = null;
+function noter(def, nom, carac, qte, dessin) {
+  if (!REC) return def;
+  REC.n++; var no = REC.lot + "." + REC.n; REC.lignes.push([no, nom, (carac || "").replace(/<[^>]+>/g, ""), qte, dessin || ""]); return no;
+}
+function caracCarte(lg, puces) { return (lg ? "longueur " + lg + " · " : "") + puces.slice(0, 3).join(" · "); }
+function texteSur(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+var CHAMPS_CONTACT = [["nom", "Nom"], ["tel", "Téléphone"], ["mail", "Mail"], ["lieu", "Lieu du chantier"]];
+function devisComplet() {
+  var acier = enAcier(), date = new Date().toLocaleDateString("fr-FR"), C = D.contact || {}, lots = [];
+  function lot(titre, f) {
+    REC = { lot: lots.length + 1, n: 0, lignes: [] };
+    try { f(); if (REC.lignes.length) lots.push({ no: REC.lot, titre: titre, lignes: REC.lignes }); } finally { REC = null; }
+  }
+  lot(acier ? "Structure métallique" : "Structure en bois", devisBarres);
+  if (!D.toit) lot("Toiture", devisToitPrix);
+  if (mursFermes().length) lot("Murs", devisMursPrix);
+  var noms = lots.map(function (l) { return { "Structure métallique": "la structure métallique", "Structure en bois": "la structure en bois", "Toiture": "la toiture", "Murs": "les murs" }[l.titre]; });
+  var listeNoms = noms.length > 1 ? noms.slice(0, -1).join(", ") + " et " + noms[noms.length - 1] : noms[0];
+  var vide = '<td class="vide"></td>', lieu = C.lieu ? " (" + texteSur(C.lieu) + ")" : "";
+  var corps = lots.map(function (l) {
+    return '<tr class="dlot"><td colspan="6">' + l.no + '. ' + l.titre + '</td></tr>' +
+      l.lignes.map(function (x) {
+        return '<tr><td class="dno"><b>' + x[0] + '</b></td><td class="ddessin">' + x[4] + '</td><td><b>' + x[1] + '</b><small>' + x[2] + '</small></td><td class="dqte">' + x[3] + '</td>' + vide + vide + '</tr>';
+      }).join("") +
+      '<tr class="dsous"><td colspan="5">Sous-total ' + l.titre.toLowerCase() + ', HT</td>' + vide + '</tr>';
+  }).join("");
+  return '<section class="pdev pbar pcomp"><div class="dtete"><div class="dsur">Demande de devis · le ' + date + '</div><h1>Matériel à fournir pour une pièce en plus</h1></div>' +
+    '<div class="dcoord">' + CHAMPS_CONTACT.map(function (c) { return '<div><small>' + c[1] + '</small>' + texteSur(C[c[0]] || "") + '</div>'; }).join("") + '</div>' +
+    '<p class="dlettre">Madame, Monsieur,<br>Je construis moi-même une pièce fermée de <b>' + m(D.A) + ' × ' + m(D.B) + ' m</b> contre ma maison' + lieu +
+    (D.toit ? "" : ', hauteur ' + m(D.H) + ' m contre la maison et ' + m(D.Hf) + ' m devant') + '. Pourriez-vous m\'établir un <b>devis pour la fourniture du matériel ci-dessous</b> : ' + listeNoms + ' ? ' +
+    'Fourniture seule, sans la pose, <b>livraison comprise</b>. Merci d\'indiquer le prix de chaque ligne, le délai et la durée de validité de votre offre, et de me signaler tout article manquant ou mieux adapté.<br>Je vous remercie par avance.</p>' +
+    '<div class="dbordbox"><table class="dbord"><thead><tr><th>N°</th><th>Dessin</th><th>Article</th><th>Quantité</th><th>Prix unit. HT</th><th>Total HT</th></tr></thead><tbody>' + corps + '</tbody></table></div>' +
+    '<div class="bbas">' + ["Total HT", "Livraison", "TVA", "Total TTC", "Délai de livraison", "Offre valable jusqu'au"].map(function (t) { return '<div>' + t + '<i></i></div>'; }).join("") + '</div>' +
+    '<div class="dboite"><b>Merci de préciser dans votre devis</b><ul>' +
+    '<li>' + (acier ? "L'épaisseur des barres" : "La section et la classe du bois") + (D.toit ? "" : ", et la section de la poutre du devant et de l'appui contre la maison") + ', selon la neige et le vent du lieu.</li>' +
+    (D.toit ? "" : '<li>Un panneau de toit qui accepte une pente de ' + dec(pente() * 100, 1) + ' %.</li>') +
+    (mursFermes().length ? '<li>L\'épaisseur et la couleur des panneaux de façade proposés.</li>' : "") +
+    '<li>Les nombres de vis et de pattes sont estimés : merci de les ajuster.</li></ul></div>' +
+    '<div class="dpied"><span>Demande de devis · matériel à fournir · ' + date + '</span><span>Dessins de principe · quantités comptées avec les chutes</span></div></section>';
+}
 /* ---- la demande de prix simple : les barres de la structure, avec leur dessin (V20) ---- */
 var devisMode = "barres";
 /* dessins des pattes et de la résine (V22) */
@@ -1691,13 +1767,14 @@ function devisBarres() {
     /* même profil, même longueur : une seule carte (ex. rails du bas + rails du haut) */
     var cle = a.ligne.split(" · ").slice(0, 2).join(" · "), deja = acier && cartes.filter(function (c) { return c.cle === cle && /^acier\.(assise|lisse)/.test(x.cle) && /^acier\.(assise|lisse)/.test(c.x.cle); })[0];
     if (deja) { deja.n += a.q; deja.nom = "Rails"; deja.puces = deja.puces.filter(function (p) { return !/^Coupés/.test(p); }); return; }
-    cartes.push({ cle: cle, x: x, f: f, nom: f.nom.replace(/ en (acier|bois)$/, ""), lg: lg, n: a.q, puces: puces });
+    cartes.push({ cle: cle, x: x, f: f, nom: f.nom.replace(/ en (acier|bois)$/, ""), lg: lg, n: a.q, puces: puces, carac: (acier ? "acier galvanisé · " : "") + a.ligne.replace("à calculer", "à me conseiller") });
   });
   var mot = acier ? "barre" : "pièce", baie = D.ouvertures.filter(function (o) { return o.mur === "f"; }).sort(function (a, b) { return b.l - a.l; })[0];
   var html = cartes.map(function (c, i) {
     if (/poutre/.test(c.x.cle) && baie) c.puces[0] = "Porte le toit au-dessus de la " + TYPES[baie.type].toLowerCase() + " de " + m(baie.l) + " m";
-    return '<div class="bcarte"><div class="bdessin">' + cadreDessin(c.f.dessin(), c.nom, "0 0 312 178") + '</div>' +
-      '<div class="btete"><span class="bn">' + (i + 1) + '</span><h3>' + c.nom + '</h3></div>' +
+    var dz = cadreDessin(c.f.dessin(), c.nom, "0 0 312 178");
+    return '<div class="bcarte"><div class="bdessin">' + dz + '</div>' +
+      '<div class="btete"><span class="bn">' + noter(i + 1, c.nom, c.carac, c.n + " " + mot + (c.n > 1 ? "s" : ""), dz) + '</span><h3>' + c.nom + '</h3></div>' +
       '<div class="binfos">' + (c.lg ? '<div><small>Longueur</small><b>' + c.lg + '</b></div>' : "") + '<div class="bor"><small>Nombre</small><b>' + c.n + " " + mot + (c.n > 1 ? "s" : "") + '</b></div></div>' +
       '<ul>' + c.puces.map(function (p) { return '<li>' + p + '</li>'; }).join("") + '</ul>' +
       '<div class="bprix"><span>Prix l' + (acier ? "a barre" : "a pièce") + ' : <i></i> €</span><span>Total : <i></i> €</span></div></div>';
@@ -1720,7 +1797,7 @@ function devisBarres() {
   var fixHtml = fx.map(function (t, i) {
     var f = FIXATIONS[t.k], dessin = dessinFix(t.k);
     return '<div class="bcarte bfix">' + (dessin ? '<div class="bdessin">' + dessin + '</div>' : "") +
-      '<div class="btete"><span class="bn">' + String.fromCharCode(65 + i) + '</span><h3>' + f.nom + '</h3></div>' +
+      '<div class="btete"><span class="bn">' + noter(String.fromCharCode(65 + i), f.nom, f.taille, f.unite === "lot" ? "1 lot" : t.n + " " + motFix(t.k), dessin) + '</span><h3>' + f.nom + '</h3></div>' +
       '<div class="binfos"><div class="bor"><small>Il en faut</small><b>' + (f.unite === "lot" ? "1 lot" : t.n + " " + motFix(t.k)) + '</b></div></div>' +
       '<ul><li>Taille : <b>' + f.taille + '</b></li>' + (f.boites ? '<li>Soit ' + t.cond + '</li>' : "") + '<li>Pour : ' + t.pour.join(", ").toLowerCase() + '</li></ul>' +
       '<div class="bprix"><span>Prix : <i></i> €</span></div></div>';
@@ -1749,8 +1826,9 @@ function devisToitPrix() {
   if (!pan) return '<section class="pdev pbar"><p>Le toit existe déjà : rien à chiffrer pour la toiture.</p></section>';
   var t = panneauxToit(), pc = Math.round(pente() * 1000) / 10, P = ossature();
   function carte(i, f, nom, lg, nb, puces, option) {
-    return '<div class="bcarte' + (option ? " bopt" : "") + '"><div class="bdessin">' + cadreDessin(f.dessin(), nom, "0 0 312 178") + '</div>' +
-      '<div class="btete"><span class="bn">' + i + '</span><h3>' + nom + (option ? ' <em class="bbadge">si possible</em>' : "") + '</h3></div>' +
+    var dz = cadreDessin(f.dessin(), nom, "0 0 312 178");
+    return '<div class="bcarte' + (option ? " bopt" : "") + '"><div class="bdessin">' + dz + '</div>' +
+      '<div class="btete"><span class="bn">' + noter(i, nom + (option ? " (si possible)" : ""), caracCarte(lg, puces), nb, dz) + '</span><h3>' + nom + (option ? ' <em class="bbadge">si possible</em>' : "") + '</h3></div>' +
       '<div class="binfos">' + (lg ? '<div><small>Longueur</small><b>' + lg + '</b></div>' : "") + '<div class="bor"><small>Nombre</small><b>' + nb + '</b></div></div>' +
       '<ul>' + puces.map(function (p) { return '<li>' + p + '</li>'; }).join("") + '</ul>' +
       '<div class="bprix"><span>Prix : <i></i> €</span><span>Total : <i></i> €</span></div></div>';
@@ -1760,6 +1838,11 @@ function devisToitPrix() {
   var html = carte(1, fp, "Panneaux de toit", m(t.long) + " m", pieces(t.n, "panneaux"), puces, false), i = 2;
   var sol = LT.filter(function (x) { return x.cle === "toit.solin"; })[0], gou = LT.filter(function (x) { return x.cle === "toit.gouttiere"; })[0];
   if (sol) { var as = achatDe(fiche("solin"), sol); html += carte(i++, fiche("solin"), "Solin contre la maison", "", as.q + " bandes de 2 m", ["Bande pliée qui recouvre le haut des panneaux, fixée et jointée sur le mur", "Alu ou acier laqué, " + (D.bordToit === "tuile" ? "couleur du toit (ex. RAL 8004)" : D.bordToit === "blanc" ? "blanc" : "anthracite"), "Longueur à couvrir : " + m(sol.q) + " m", "Avec 2 cartouches de mastic extérieur"], true); }
+  /* les rives : les deux côtés du toit, en bandes de 2 m (V33) */
+  var coulBord = D.bordToit === "tuile" ? ["#A9502F", "#8E4228", "couleur du toit (ex. RAL 8004)"] : D.bordToit === "blanc" ? ["#F1F1EC", "#D6D6CF", "blanc"] : ["#5A6068", "#40454C", "anthracite"];
+  var dessinRive = { dessin: function () { return forme([[60, 120], [250, 40], [262, 46], [72, 126]], coulBord[0], "#4a5560") + forme([[72, 126], [262, 46], [262, 70], [72, 150]], coulBord[1], "#4a5560") + etiquette(240, 100, "bande pliée"); } };
+  var nRive = 2 * Math.ceil(t.long / 2);
+  html += carte(i++, dessinRive, "Rives (les deux côtés du toit)", "2,00 m", nRive + " bandes", ["Bande pliée qui finit le bord des panneaux, à gauche et à droite", "Acier laqué, " + coulBord[2], "Longueur à couvrir : 2 × " + m(t.long) + " m"], false);
   if (gou) { var ag = achatDe(fiche("gouttiere"), gou); html += carte(i++, fiche("gouttiere"), "Gouttière et descente", "", ag.q + " longueurs de 4 m", ["Demi-ronde PVC, développé 25 cm, couleur " + (D.gouttiere === "blanc" ? "blanche" : "anthracite"), "1 naissance Ø 80, 2 fonds, 2 coudes, tuyau de descente Ø 80", "Avec " + (Math.ceil(gou.q / 0.5) + 1) + " crochets"], true); }
   var fx = fixations([pan]), motFix = function (k) { var f = FIXATIONS[k]; return f.unite || (f.type === "goujon" ? "chevilles" : "vis"); };
   var fixHtml = fx.map(function (u, j) {
@@ -1767,7 +1850,7 @@ function devisToitPrix() {
     var nb = u.k === "closoir" ? Math.ceil(u.n) + " m" : u.n + " " + motFix(u.k);
     var pour = u.k === "visToit" ? ["Environ 4 par panneau à chaque appui (contre la maison et sur la poutre)", "Longueur : celle du fabricant pour un panneau de 100 mm (souvent 160 à 200 mm)"] : u.k === "closoir" ? ["Contre le mur de la maison et au bord de la gouttière", "À la forme du panneau choisi"] : ["Pour : " + u.pour.join(", ").toLowerCase()];
     return '<div class="bcarte bfix">' + (dessin ? '<div class="bdessin">' + dessin + '</div>' : "") +
-      '<div class="btete"><span class="bn">' + String.fromCharCode(65 + j) + '</span><h3>' + f.nom + '</h3></div>' +
+      '<div class="btete"><span class="bn">' + noter(String.fromCharCode(65 + j), f.nom, f.taille, nb, dessin) + '</span><h3>' + f.nom + '</h3></div>' +
       '<div class="binfos"><div class="bor"><small>Il en faut</small><b>' + nb + '</b></div></div>' +
       '<ul><li>Taille : <b>' + f.taille + '</b></li>' + (f.boites ? '<li>Soit ' + u.cond + '</li>' : "") + pour.map(function (p) { return '<li>' + p + '</li>'; }).join("") + '</ul>' +
       '<div class="bprix"><span>Prix : <i></i> €</span></div></div>';
@@ -1775,7 +1858,7 @@ function devisToitPrix() {
   var appuis = D.fermer.f ? dessinMur("f", P).montants.map(function (q) { return q.u; }) : [];
   return '<section class="pdev pbar"><div class="dtete"><div class="dsur">Demande de prix</div><h1>Toiture en bac acier isolé</h1></div>' +
     '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour la couverture ci-dessous (panneaux de bac acier isolé de 10 cm, aspect tuile) et ses fixations, livraison comprise ? C\'est pour le toit à une pente d\'une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m, contre une maison. Merci.</p>' +
-    '<div class="bgrille b3">' + html + '</div>' +
+    '<div class="bgrille ' + (i > 4 ? "b4" : "b3") + '">' + html + '</div>' +
     '<div class="dcarte btoitplan">' + devisToit(P, appuis) + '</div>' +
     (fixHtml ? '<div class="bfixes"><h2>Fixations du toit</h2><p class="bintro">Pour fixer les panneaux sur l\'appui contre la maison et sur la poutre du devant. Nombres estimés : merci de me conseiller.</p><div class="bgrille b3">' + fixHtml + '</div></div>' : "") +
     '<div class="bbas"><div>Total<i></i></div><div>Livraison<i></i></div><div>Délai<i></i></div></div>' +
@@ -1876,7 +1959,7 @@ function devisMursPrix() {
   if (!murs.length) return '<section class="pdev pbar"><p>Aucun mur à fermer : rien à chiffrer.</p></section>';
   var acier = enAcier(), pf = panneauxFacade(), html = "";
   function carte(i, dessin, nom, lg, nb, puces) {
-    return '<div class="bcarte"><div class="bdessin">' + dessin + '</div><div class="btete"><span class="bn">' + i + '</span><h3>' + nom + '</h3></div>' +
+    return '<div class="bcarte"><div class="bdessin">' + dessin + '</div><div class="btete"><span class="bn">' + noter(i, nom, caracCarte(lg, puces), nb, dessin) + '</span><h3>' + nom + '</h3></div>' +
       '<div class="binfos">' + (lg ? '<div><small>Longueur</small><b>' + lg + '</b></div>' : "") + '<div class="bor"><small>Nombre</small><b>' + nb + '</b></div></div>' +
       '<ul>' + puces.map(function (p) { return '<li>' + p + '</li>'; }).join("") + '</ul><div class="bprix"><span>Prix : <i></i> €</span><span>Total : <i></i> €</span></div></div>';
   }
@@ -1898,7 +1981,8 @@ function devisMursPrix() {
   var kv = acier ? "visFacadeA" : "visFacadeB", fx = [[kv, pf.vis], ["mastic", Math.max(1, Math.ceil((encad + appuis + bas) / 8))]];
   var fixHtml = fx.map(function (u, j) {
     var f = FIXATIONS[u[0]], n = u[1];
-    return '<div class="bcarte bfix"><div class="bdessin">' + dessinFix(u[0]) + '</div><div class="btete"><span class="bn">' + String.fromCharCode(65 + j) + '</span><h3>' + f.nom + '</h3></div>' +
+    var dz = dessinFix(u[0]);
+    return '<div class="bcarte bfix"><div class="bdessin">' + dz + '</div><div class="btete"><span class="bn">' + noter(String.fromCharCode(65 + j), f.nom, f.taille, n + " " + (f.unite || "vis"), dz) + '</span><h3>' + f.nom + '</h3></div>' +
       '<div class="binfos"><div class="bor"><small>Il en faut</small><b>' + n + " " + (f.unite || "vis") + '</b></div></div>' +
       '<ul><li>Taille : <b>' + f.taille + '</b></li>' + (f.boites ? '<li>Soit ' + conditionnement(f, n) + '</li>' : "") + '<li>' + f.ou + '</li></ul><div class="bprix"><span>Prix : <i></i> €</span></div></div>';
   }).join("");
@@ -1916,26 +2000,32 @@ var devisMat = null;
 function matDevis() { if (devisMat !== "acier" && devisMat !== "bois") devisMat = D.murs === "bois" ? "bois" : "acier"; return devisMat; }
 function devisDoc() {
   var avant = D.murs; D.murs = matDevis();
-  try { return devisMode === "toit" && !D.toit ? devisToitPrix() : devisMode === "murs" ? devisMursPrix() : devisMode === "plan" ? devisPages() : devisBarres(); }
+  try { return devisMode === "complet" ? devisComplet() : devisMode === "toit" && !D.toit ? devisToitPrix() : devisMode === "murs" ? devisMursPrix() : devisMode === "plan" ? devisPages() : devisBarres(); }
   finally { D.murs = avant; }
 }
 function ecranDevis(z) {
   if (!enOssature()) { z.innerHTML = SANS_BOIS; return; }
   var mat = matDevis(), avant = D.murs; D.murs = mat;
   if (devisMode === "toit" && D.toit) devisMode = "barres";
-  var mode = devisMode, desc = { barres: "Une page simple, avec le dessin de chaque " + (enAcier() ? "barre" : "pièce") + " et ses fixations, pour demander un prix au vendeur.", toit: "Une page simple pour le toit : les panneaux de bac acier, le solin, la gouttière et leurs fixations, avec leur dessin.", murs: "Une page simple pour les murs en bac acier isolé : les panneaux de façade, leurs finitions et leurs fixations, avec le dessin des murs.", plan: "Le plan de votre ossature, avec les pièces à couper et la liste des pièces, à envoyer pour <b>un devis</b>." };
+  var mode = devisMode, desc = { complet: "La demande de devis à donner au fournisseur : une lettre, puis tout le matériel à acheter (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Sans les plans.", barres: "Une page simple, avec le dessin de chaque " + (enAcier() ? "barre" : "pièce") + " et ses fixations, pour demander un prix au vendeur.", toit: "Une page simple pour le toit : les panneaux de bac acier, le solin, la gouttière et leurs fixations, avec leur dessin.", murs: "Une page simple pour les murs en bac acier isolé : les panneaux de façade, leurs finitions et leurs fixations, avec le dessin des murs.", plan: "Le plan de votre ossature, avec les pièces à couper et la liste des pièces, à envoyer pour <b>un devis</b>." };
   var htmlEnTete = '<p class="note" style="margin:0 0 4px">La structure :</p><div class="choix" role="group" aria-label="Acier ou bois" style="margin:0 0 10px">' +
     [["acier", "Acier"], ["bois", "Bois"]].map(function (v) { return '<button type="button" data-devis-mat="' + v[0] + '" aria-pressed="' + (mat === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
     '<p class="note" style="margin:0 0 4px">Le document :</p>';
   D.murs = avant;
   z.innerHTML = alertes() + htmlEnTete + '<div class="choix" role="group" aria-label="Quel document" style="margin:0 0 10px">' +
-    [["barres", "Ossature"]].concat(D.toit ? [] : [["toit", "Toit"]], [["murs", "Murs"], ["plan", "Plan complet"]]).map(function (v) { return '<button type="button" data-devis="' + v[0] + '" aria-pressed="' + (devisMode === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
+    [["complet", "Demande complète"], ["barres", "Ossature"]].concat(D.toit ? [] : [["toit", "Toit"]], [["murs", "Murs"], ["plan", "Plan complet"]]).map(function (v) { return '<button type="button" data-devis="' + v[0] + '" aria-pressed="' + (devisMode === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
     '<div class="carte"><p style="margin-top:0">' + desc[mode] + ' Il suit vos mesures : refaites-le après chaque changement.</p>' +
+    (mode === "complet" ? '<p style="margin:0 0 2px"><b>Vos coordonnées</b>, imprimées en haut de la demande (elles restent sur ce téléphone) :</p>' +
+      CHAMPS_CONTACT.map(function (c) { return '<label class="champ-contact">' + c[1] + '<input type="' + (c[0] === "mail" ? "email" : c[0] === "tel" ? "tel" : "text") + '" data-contact="' + c[0] + '" maxlength="80" value="' + texteSur((D.contact || {})[c[0]] || "") + '"></label>'; }).join("") + '<p></p>' : "") +
     '<button type="button" class="bouton" id="pdfDevis">Enregistrer en PDF</button><p class="note">Dans la fenêtre qui s\'ouvre, choisissez « Enregistrer au format PDF », puis envoyez le fichier par mail ou par message.</p></div>' +
     '<div class="devis-ecran">' + devisDoc() + '</div>';
   $("#pdfDevis").addEventListener("click", function () { preparerImpression(); window.print(); });
   z.querySelectorAll("[data-devis-mat]").forEach(function (b) { b.addEventListener("click", function () { devisMat = b.dataset.devisMat; rendre(); }); });
   z.querySelectorAll("[data-devis]").forEach(function (b) { b.addEventListener("click", function () { devisMode = b.dataset.devis; rendre(); }); });
+  z.querySelectorAll("input[data-contact]").forEach(function (inp) {
+    inp.addEventListener("input", function () { D.contact = D.contact || {}; D.contact[inp.dataset.contact] = inp.value.slice(0, 80); sauver(); });
+    inp.addEventListener("change", function () { var e = z.querySelector(".devis-ecran"); if (e) e.innerHTML = devisDoc(); });
+  });
 }
 
 /* ===================== Le matériel expliqué : dessins ===================== */
@@ -3005,6 +3095,9 @@ ECRANS.devis = { titre: "Plan pour devis", faire: ecranDevis };
 function ecranDossier(z) {
   var oss = enOssature(), G = [];
   if (oss) {
+    G.push(["Demande de devis complète", "tout le matériel en un seul document, pour un fournisseur", [
+      ["acier:complet", "dossier", "Structure acier, toit et murs", "chaque article avec son dessin et les cases de prix en face"],
+      ["bois:complet", "dossier", "Structure bois, toit et murs", "la même chose avec une structure en bois"]]]);
     G.push(["Demandes de prix", "à envoyer au vendeur pour avoir un prix", [
       ["acier:barres", "ossature", "Ossature en acier", "barres, plan des montants, pattes et vis · 3 pages"],
       ["bois:barres", "bois", "Ossature en bois", "pièces de bois, plan des montants, pattes et vis · 3 pages"]].concat(
@@ -3223,7 +3316,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V32", "date": "08/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent.", "3D : l'escalier côté rocher ne disparaît plus sous l'herbe quand la maison dépasse la pièce ; la porte pleine a des rainures dans toutes les couleurs.", "Porte en bois au choix (sous chaque porte), contour du toit (anthracite, blanc ou comme le toit), gouttière blanche ou anthracite, volets bleus ou blancs.", "Portes et fenêtres : choix de couleur Anthracite ou Blanc (« Mes mesures », carte « Les ouvertures »), dans la 3D et la liste d'achats."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V33", "date": "09/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit.", "Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent.", "3D : l'escalier côté rocher ne disparaît plus sous l'herbe quand la maison dépasse la pièce ; la porte pleine a des rainures dans toutes les couleurs.", "Porte en bois au choix (sous chaque porte), contour du toit (anthracite, blanc ou comme le toit), gouttière blanche ou anthracite, volets bleus ou blancs."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
