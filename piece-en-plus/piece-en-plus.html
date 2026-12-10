@@ -378,7 +378,7 @@ var DEPART = {
     { type: "fenetre", pos: 0.9, l: 0.9, h: 1.1, allege: 3.4 },
     { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
   ] },
-  decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite", bordToit: "anthracite", gouttiere: "anthracite", volets: "bleu",
+  decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite", bordToit: "anthracite", gouttiere: "anthracite", volets: "bleu", murMaison: "beton",
   prix: {}, coches: {}, achetes: {}, contact: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
@@ -426,7 +426,7 @@ function nettoyer(r) {
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: parmi(r.fini, ["enduit", "bardage"], "enduit"),
     decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"), ravin: parmi(r.ravin, ["oui", "non"], "oui"),
     menuiserie: parmi(r.menuiserie, ["anthracite", "blanc"], "anthracite"),
-    bordToit: parmi(r.bordToit, ["anthracite", "blanc", "tuile"], "anthracite"), gouttiere: parmi(r.gouttiere, ["anthracite", "blanc"], "anthracite"), volets: parmi(r.volets, ["bleu", "blanc"], "bleu"),
+    bordToit: parmi(r.bordToit, ["anthracite", "blanc", "tuile"], "anthracite"), gouttiere: parmi(r.gouttiere, ["anthracite", "blanc"], "anthracite"), volets: parmi(r.volets, ["bleu", "blanc"], "bleu"), murMaison: parmi(r.murMaison, ["beton", "pierre"], "beton"),
     ouvertures: liste(r.ouvertures).map(function (o, i) {
       return { id: i + 1, type: parmi(o.type, Object.keys(TYPES), "fenetre"), mur: parmi(o.mur, ["g", "f", "d"], "f"),
         l: nb(o.l, 0.3, 20, 1), h: nb(o.h, 0.3, 4, 1), pos: nb(o.pos, 0, 20, 0), allege: nb(o.allege, 0, 3, 0), bois: o.bois === true };
@@ -456,7 +456,8 @@ var REGLAGES_LIEN = {
   menuiserie: ["Couleur des portes et fenêtres", { anthracite: "Anthracite", blanc: "Blanc" }],
   bordToit: ["Contour du toit", { anthracite: "Anthracite", blanc: "Blanc", tuile: "Comme le toit" }],
   gouttiere: ["Gouttière", { anthracite: "Anthracite", blanc: "Blanche" }],
-  volets: ["Volets de la maison", { bleu: "Bleus", blanc: "Blancs" }]
+  volets: ["Volets de la maison", { bleu: "Bleus", blanc: "Blancs" }],
+  murMaison: ["Le mur de la maison", { beton: "Béton ou parpaing", pierre: "Pierre montée à la chaux" }]
 };
 function modifier() {
   var r = /^#modifier=([A-Za-z0-9_-]*)/.exec(location.hash);
@@ -1768,7 +1769,7 @@ function devisComplet() {
   }).join("");
   return '<section class="pdev pbar pcomp"><div class="dtete"><div class="dsur">Demande de devis · le ' + date + '</div><h1>Matériel à fournir pour une pièce en plus</h1></div>' +
     '<div class="dcoord">' + CHAMPS_CONTACT.map(function (c) { return '<div><small>' + c[1] + '</small>' + texteSur(C[c[0]] || "") + '</div>'; }).join("") + '</div>' +
-    '<p class="dlettre">Madame, Monsieur,<br>Je construis moi-même une pièce fermée de <b>' + m(D.A) + ' × ' + m(D.B) + ' m</b> contre ma maison' + lieu +
+    '<p class="dlettre">Madame, Monsieur,<br>Je construis moi-même une pièce fermée de <b>' + m(D.A) + ' × ' + m(D.B) + ' m</b> contre ma maison' + (murPierre() ? " (murs en pierre de 60 cm montés à la chaux)" : "") + lieu +
     (D.toit ? "" : ', hauteur ' + m(D.H) + ' m contre la maison et ' + m(D.Hf) + ' m devant') + '. Pourriez-vous m\'établir un <b>devis pour la fourniture du matériel ci-dessous</b> : ' + listeNoms + ' ? ' +
     'Fourniture seule, sans la pose, <b>livraison comprise</b>. Merci d\'indiquer le prix de chaque ligne, le délai et la durée de validité de votre offre, et de me signaler tout article manquant ou mieux adapté.<br>Je vous remercie par avance.</p>' +
     '<div class="dbordbox"><table class="dbord"><thead><tr><th>N°</th><th>Dessin</th><th>Article</th><th>Quantité</th><th>Prix unit. HT</th><th>Total HT</th></tr></thead><tbody>' + corps + '</tbody></table></div>' +
@@ -1777,6 +1778,7 @@ function devisComplet() {
     '<li>Les sections sont des propositions courantes : merci de les confirmer, ou de m\'en proposer d\'autres, selon la neige et le vent du lieu' + (D.toit ? "" : " (poutre du devant : " + m(porteePoutre()) + " m sans appui)") + '.</li>' +
     (D.toit ? "" : '<li>Un panneau de toit qui accepte une pente de ' + dec(pente() * 100, 1) + ' %.</li>') +
     (mursFermes().length ? '<li>Si le panneau de façade de 200 mm n\'existe pas chez vous, la plus forte épaisseur proposée, et sa couleur.</li>' : "") +
+    (murPierre() ? '<li>Le mur de la maison est en pierre montée à la chaux : merci de me confirmer la résine, les tamis et la longueur des tiges pour bien tenir dans la pierre.</li>' : "") +
     '<li>Les nombres de vis et de pattes sont estimés : merci de les ajuster.</li></ul></div>' +
     '<div class="dpied"><span>Demande de devis · matériel à fournir · ' + date + '</span><span>Dessins de principe · quantités comptées avec les chutes</span></div></section>';
 }
@@ -1796,8 +1798,13 @@ function dessinCartouche(txt) {
     forme([[204, 44], [218, 48], [218, 64], [204, 68]], "#c9c4b8", "#2c3540") + forme([[218, 51], [282, 56], [218, 61]], "#E8E4DA", "#2c3540") + boite(46, 40, 8, 32, "#9aa4ad", "#2c3540");
   return cadreDessin(t, txt, "0 0 312 108");
 }
-function dessinFix(k) { var f = FIXATIONS[k]; return f.type === "equerre" ? dessinEquerre() : f.type === "cartouche" ? dessinCartouche(k === "scellement" ? "RÉSINE" : "MASTIC") : dessinFixation(k); }
-var ORDRE_FIX_DEVIS = ["equerre", "vis55x25", "vis6x120", "visConnecteur", "cheville", "chevMaison", "ancrage", "scellement", "sabots"];
+function dessinTamis() {
+  var t = boite(40, 42, 230, 22, "#E9ECEF", "#4a5560", ' rx="4"');
+  for (var x = 46; x < 266; x += 9) t += tracer("M" + x + " 42l9 22", "#8a939b", 1) + tracer("M" + (x + 9) + " 42l-9 22", "#8a939b", 1);
+  return cadreDessin(t + etiquette(155, 88, "à couper : 30 cm par trou"), "Tamis d'injection", "0 0 312 108");
+}
+function dessinFix(k) { var f = FIXATIONS[k]; return f.type === "tamis" ? dessinTamis() : f.type === "equerre" ? dessinEquerre() : f.type === "cartouche" ? dessinCartouche(k === "scellement" ? "RÉSINE" : "MASTIC") : dessinFixation(k); }
+var ORDRE_FIX_DEVIS = ["equerre", "vis55x25", "vis6x120", "visConnecteur", "cheville", "chevMaison", "ancrage", "scellement", "tamis", "sabots"];
 function devisBarres() {
   var acier = enAcier(), S = materiel().filter(function (x) { return CLE_OSSATURE.test(x.cle) && !/\.divers$/.test(x.cle); });
   var cartes = [];
@@ -2066,9 +2073,10 @@ function ecranDevis(z) {
     '<div class="carte"><p style="margin-top:0">' + desc[mode] + ' Il suit vos mesures : refaites-le après chaque changement.</p>' +
     (mode === "complet" ? '<p style="margin:0 0 2px"><b>Vos coordonnées</b>, imprimées en haut de la demande (elles restent sur ce téléphone) :</p>' +
       CHAMPS_CONTACT.map(function (c) { return '<label class="champ-contact">' + c[1] + '<input type="' + (c[0] === "mail" ? "email" : c[0] === "tel" ? "tel" : "text") + '" data-contact="' + c[0] + '" maxlength="80" value="' + texteSur((D.contact || {})[c[0]] || "") + '"></label>'; }).join("") + '<p></p>' : "") +
-    '<button type="button" class="bouton" id="pdfDevis">Enregistrer en PDF</button><p class="note">Dans la fenêtre qui s\'ouvre, choisissez « Enregistrer au format PDF », puis envoyez le fichier par mail ou par message.</p></div>' +
+    '<div class="deux"><button type="button" class="bouton" id="impDevis">Imprimer</button><button type="button" class="bouton clair" id="pdfDevis">Enregistrer en PDF</button></div><p class="note">Imprimer : choisissez votre imprimante. Enregistrer en PDF : dans la fenêtre qui s\'ouvre, choisissez « Enregistrer au format PDF » ; le fichier se range dans vos téléchargements, prêt à envoyer par mail.</p></div>' +
     '<div class="devis-ecran">' + devisDoc() + '</div>';
   $("#pdfDevis").addEventListener("click", function () { preparerImpression(); window.print(); });
+  $("#impDevis").addEventListener("click", function () { preparerImpression(); window.print(); });
   z.querySelectorAll("[data-devis-mat]").forEach(function (b) { b.addEventListener("click", function () { devisMat = b.dataset.devisMat; rendre(); }); });
   z.querySelectorAll("[data-devis]").forEach(function (b) { b.addEventListener("click", function () { devisMode = b.dataset.devis; rendre(); }); });
   z.querySelectorAll("input[data-contact]").forEach(function (inp) {
@@ -2453,11 +2461,18 @@ var FIXATIONS = {
   chevilleSol: { nom: "Chevilles à frapper pour béton", taille: "Ø 8 × 120 mm", d: 8, l: 120, type: "goujon", ou: "Environ une tous les 80 cm le long de chaque lambourde, après l'avoir calée de niveau.", boites: [25, 50, 100] },
   collePlinthe: { nom: "Colle de fixation (ou pointes sans tête)", taille: "cartouche 300 ml", type: "cartouche", ou: "Sur le mur, jamais sur le sol.", unite: "cartouches" },
   fixMenuiserie: { nom: "Vis de fixation de menuiserie + mousse ou compribande", taille: "selon la notice de la menuiserie", type: "autre", ou: "Pattes ou vis de bâti dans l'ossature, cales, puis joint tout autour.", unite: "lot" },
-  ancrage: { nom: "Tiges d'ancrage dans le mur de la maison (tiges filetées + écrous)", taille: "tiges filetées M12 × 160 mm classe 5.8 galvanisées, avec écrou et rondelle", type: "goujon", d: 12, l: 160, ou: "Une tous les 50 cm environ le long de l'appui contre la maison, scellées dans le mur.", unite: "tiges" },
-  scellement: { nom: "Scellement chimique (résine)", taille: "résine vinylester sans styrène, cartouche 300 ml, avec canules (+ tamis Ø 16 si mur creux)", type: "cartouche", ou: "Pour sceller les tiges d'ancrage dans le mur de la maison (avec tamis si le mur est creux).", unite: "cartouches" },
+  /* dans la maison : béton ou parpaing, ou pierre montée à la chaux (V37 : tiges plus longues, tamis, plus de résine) */
+  ancrage: { get nom() { return murPierre() ? "Tiges d'ancrage scellées dans la pierre (tiges filetées + écrous)" : "Tiges d'ancrage dans le mur de la maison (tiges filetées + écrous)"; },
+    get taille() { return "tiges filetées M12 × " + (murPierre() ? 300 : 160) + " mm classe 5.8 galvanisées, avec écrou et rondelle"; }, type: "goujon", d: 12, get l() { return murPierre() ? 300 : 160; },
+    get ou() { return murPierre() ? "Une tous les 40 cm le long de l'appui contre la maison. Percez Ø 18 mm jusqu'à la pierre : au moins 25 cm dans la pierre, jamais dans un joint à la chaux. Faites un essai sur une tige avant le reste." : "Une tous les 50 cm environ le long de l'appui contre la maison, scellées dans le mur."; }, unite: "tiges" },
+  scellement: { nom: "Scellement chimique (résine)", get taille() { return murPierre() ? "résine vinylester pour maçonnerie et pierre, cartouche 300 ml (ou 410 ml), avec canules" : "résine vinylester sans styrène, cartouche 300 ml, avec canules (+ tamis Ø 16 si mur creux)"; }, type: "cartouche",
+    get ou() { return murPierre() ? "Pour sceller les tiges dans la pierre, avec un tamis dans chaque trou. Comptez large : la résine se perd dans les vides du mur." : "Pour sceller les tiges d'ancrage dans le mur de la maison (avec tamis si le mur est creux)."; }, unite: "cartouches" },
+  tamis: { nom: "Tamis d'injection pour maçonnerie (douilles grillagées)", taille: "Ø 16 mm (tige M12) et Ø 12 mm (tige M10), en longueurs de 1 m à couper", type: "tamis", ou: "Un morceau de 30 cm dans chaque trou du mur en pierre, avant la résine : elle remplit le tamis au lieu de se perdre dans les vides.", unite: "longueurs de 1 m" },
   sabots: { nom: "Sabots ou équerres de charpente renforcés", taille: "sabots à ailes extérieures, à la largeur de la poutre, galvanisés", type: "autre", ou: "Pour poser la poutre sur ses poteaux et l'appui contre la maison.", unite: "lot" },
   equerre: { nom: "Équerres de fixation renforcées (pattes)", taille: "90 × 90 × 65 mm, galvanisées, avec renfort", type: "equerre", ou: "Deux à chaque appui de la poutre (aux bouts et de chaque côté de la baie), et deux à chaque coin des murs. Nombre à faire valider.", unite: "équerres", pour: ["coins des murs", "appuis de la poutre"] },
-  chevMaison: { nom: "Chevilles à béton (montants contre la maison)", taille: "vis à béton Ø 10 × 100 mm tête hexagonale (mur creux : cheville chimique)", d: 10, l: 120, type: "goujon", ou: "Le premier montant de chaque côté est fixé dans le mur de la maison : une cheville tous les 50 à 60 cm.", boites: [10, 25, 50], pour: ["montants contre la maison"] },
+  chevMaison: { get nom() { return murPierre() ? "Tiges scellées dans la pierre (montants contre la maison)" : "Chevilles à béton (montants contre la maison)"; },
+    get taille() { return murPierre() ? "tiges filetées M10 × 250 mm galvanisées, avec écrou et rondelle, scellées avec tamis et résine" : "vis à béton Ø 10 × 100 mm tête hexagonale (mur creux : cheville chimique)"; }, d: 10, get l() { return murPierre() ? 250 : 120; }, type: "goujon",
+    get ou() { return murPierre() ? "Le premier montant de chaque côté est fixé dans le mur de la maison : une tige tous les 50 à 60 cm, à au moins 20 cm dans la pierre." : "Le premier montant de chaque côté est fixé dans le mur de la maison : une cheville tous les 50 à 60 cm."; }, get boites() { return murPierre() ? undefined : [10, 25, 50]; }, get unite() { return murPierre() ? "tiges" : undefined; }, pour: ["montants contre la maison"] },
   visFacadeA: { nom: "Vis autoperceuses de façade avec rondelle étanche (sur acier)", taille: "5,5 × 250 mm, pointe n° 3, rondelle EPDM Ø 19", d: 5.5, l: 250, type: "auto", ou: "Deux à chaque montant, en haut et en bas de chaque panneau (dans le joint). Longueur : épaisseur du panneau + 50 mm.", boites: [100, 250, 500] },
   visFacadeB: { nom: "Vis à bois de façade avec rondelle étanche", taille: "6,5 × 250 mm, rondelle EPDM Ø 19", d: 6.5, l: 250, type: "bois", ou: "Deux à chaque montant, en haut et en bas de chaque panneau (dans le joint). Longueur : épaisseur du panneau + 50 mm.", boites: [100, 250, 500] },
   visConnecteur: { nom: "Vis pour équerres (connecteurs)", taille: "5 × 40 mm", d: 5, l: 40, type: "bois", ou: "Dans tous les trous des équerres.", boites: [100, 200, 500], pour: ["équerres"] },
@@ -2515,14 +2530,14 @@ var ACHATS = {
     savoir: ["À deux : une plaque pèse environ 25 kg.", "Stockez-les à plat, au sec.", "Bande et enduit sur tous les joints, puis ponçage avant peinture."] }; },
   assise: function (x) { var pu = bois(145, 4, "", 560); return { rayon: "bois", ref: "Lisse 45 × 145 mm traitée classe 4 · 4,00 m", ligne: "Longueur 4,00 m · traitée classe 4 (verte ou marron)",
     specs: [["epaisseur", "Section", "45 × 145 mm"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Qualité", "classe 4", "résiste à l'humidité du sol"], ["poids", "Poids", "≈ " + kg(pu), "la pièce"]],
-    poids: x.q * pu, fixe: [["cheville", x.q * 8], ["arase", x.q * 4], ["equerre", coinsMurs() * 2], ["visConnecteur", coinsMurs() * 2 * 10], ["chevMaison", chevillesMaison()]],
+    poids: x.q * pu, fixe: [["cheville", x.q * 8], ["arase", x.q * 4], ["equerre", coinsMurs() * 2], ["visConnecteur", coinsMurs() * 2 * 10], ["chevMaison", chevillesMaison()]].concat(resine(chevillesMaison(), true)),
     savoir: ["Une bande d'arase dessous : le bois ne doit pas toucher le béton.", "Coupez-la au droit des portes et de la baie.", "Avant tout, faites vérifier que la terrasse peut porter la pièce."] }; },
   lisse: function (x) { var pu = bois(145, 4); return { rayon: "bois", ref: "Lisse 45 × 145 mm · C24 · traitée classe 2 · 4,00 m", ligne: "Longueur 4,00 m · C24 · traitée classe 2",
     specs: [["epaisseur", "Section", "45 × 145 mm"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Qualité", "C24 · classe 2"], ["poids", "Poids", "≈ " + kg(pu), "la pièce"]],
     poids: x.q * pu, savoir: ["Même bois que les montants.", "Coupez les traverses au-dessus des ouvertures à la largeur exacte."] }; },
   "rail-bas": function (x) { return { rayon: "acier", ref: "Rail " + PROFILS.u + " galvanisé (150 mm à l'intérieur : les montants C 150 s'emboîtent dedans) · 4,00 m", ligne: PROFILS.u + " · 4,00 m",
     specs: [["epaisseur", "Profil", PROFILS.u, "150 mm à l'intérieur"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Acier", "S350GD galvanisé Z275"], ["poids", "Poids", "≈ 16 kg", "la pièce"]],
-    poids: x.q * 16, fixe: [["cheville", x.q * 8], ["arase", x.q * 4], ["equerre", coinsMurs() * 2], ["vis55x25", coinsMurs() * 2 * 8], ["chevMaison", chevillesMaison()]], savoir: ["Une bande d'étanchéité dessous.", "Coupez-le au droit des portes et de la baie."] }; },
+    poids: x.q * 16, fixe: [["cheville", x.q * 8], ["arase", x.q * 4], ["equerre", coinsMurs() * 2], ["vis55x25", coinsMurs() * 2 * 8], ["chevMaison", chevillesMaison()]].concat(resine(chevillesMaison(), true)), savoir: ["Une bande d'étanchéité dessous.", "Coupez-le au droit des portes et de la baie."] }; },
   "rail-haut": function (x) { return { rayon: "acier", ref: "Rail " + PROFILS.u + " galvanisé (150 mm à l'intérieur) · 4,00 m", ligne: PROFILS.u + " · 4,00 m", specs: [["epaisseur", "Profil", PROFILS.u, "150 mm à l'intérieur"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Acier", "S350GD galvanisé Z275"], ["poids", "Poids", "≈ 16 kg", "la pièce"]],
     poids: x.q * 16, savoir: ["Vissez-le dans chaque montant (vis autoperceuses)."] }; },
   "divers-bois": function (x) { return { rayon: "fixations", ref: "Vis, chevilles, bandes et joints des murs", ligne: "Détail dans « Vis et fixations »", divers: true, specs: [], savoir: ["Le détail (tailles et nombres) est dans chaque fiche, partie « Pour le fixer », et dans la liste de courses.", "Un seul prix pour toutes ces petites fournitures (à mettre dans l'écran Matériel)."] }; },
@@ -2547,10 +2562,10 @@ var ACHATS = {
   "par-divers": function (x) { return { rayon: "fixations", ref: "Mortier adhésif, chevilles, bandes à joint", ligne: "Petites fournitures", divers: true, specs: [], savoir: [] }; },
   /* ---- toit ---- */
   appui: function (x) { var l = longueurCle(x); return { rayon: "bois", ref: "Muralière " + PROFILS.muraliere + " C24 traitée classe 2 (appui contre la maison) · " + m(l) + " m", ligne: PROFILS.muraliere + " · " + m(l) + " m · C24 classe 2",
-    specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", PROFILS.muraliere, "C24, proposée"], ["attention", "Fixation", "tiges M12 tous les 50 cm", "selon votre mur"]], fixe: [["ancrage", tigesAncrage(l)], ["scellement", Math.ceil(tigesAncrage(l) / 8)]],
+    specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Section", PROFILS.muraliere, "C24, proposée"], ["attention", "Fixation", murPierre() ? "tiges M12 × 300 tous les 40 cm" : "tiges M12 tous les 50 cm", murPierre() ? "scellées dans la pierre" : "selon votre mur"]], fixe: [["ancrage", tigesAncrage(l)]].concat(resine(tigesAncrage(l))),
     savoir: ["La fixation dépend du mur de la maison (parpaing creux, brique, béton) : dites-le au vendeur.", "Posez-la bien de niveau : c'est elle qui donne la hauteur du toit côté maison."] }; },
   "appui-acier": function (x) { var l = longueurCle(x); return { rayon: "acier", ref: "Profilé " + PROFILS.appui + " galvanisé, fixé contre la maison (percé tous les 50 cm pour les tiges M12) · " + m(l) + " m", ligne: PROFILS.appui + " · " + m(l) + " m",
-    specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Profil", PROFILS.appui, "galvanisé, proposé"], ["poids", "Poids", "≈ " + kg(5.9 * l)]], poids: x.q * 5.9 * l, fixe: [["ancrage", tigesAncrage(l)], ["scellement", Math.ceil(tigesAncrage(l) / 8)]], savoir: ["La fixation dépend du mur de la maison : dites-le au vendeur."] }; },
+    specs: [["longueur", "Longueur", m(l) + " m"], ["qualite", "Profil", PROFILS.appui, "galvanisé, proposé"], ["poids", "Poids", "≈ " + kg(5.9 * l)]], poids: x.q * 5.9 * l, fixe: [["ancrage", tigesAncrage(l)]].concat(resine(tigesAncrage(l))), savoir: [murPierre() ? "Mur en pierre à la chaux : tiges M12 × 300 scellées à la résine avec tamis, au moins 25 cm dans la pierre. Essayez une tige avant le reste." : "La fixation dépend du mur de la maison : dites-le au vendeur."] }; },
   panneau: function (x) { var t = panneauxToit(), pc = Math.round(pente() * 1000) / 10; return { rayon: "toiture", ref: "Panneau sandwich de toiture imitation tuile · 100 mm · largeur utile 1,00 m · longueur " + m(t.long) + " m", ligne: pieces(t.n, "panneaux") + " de " + m(t.long) + " m · 100 mm · couleur tuile",
     q: t.n, u: "panneaux",
     specs: [["epaisseur", "Épaisseur", "100 mm", "isolant compris"], ["largeur", "Largeur utile", "1,00 m"], ["longueur", "Longueur", m(t.long) + " m", "d'un seul tenant"], ["poids", "Poids", "≈ 12 kg/m²", "≈ " + kg(12.2 * t.long) + " le panneau"], ["couleur", "Couleur", "tuile", "ex. RAL 8004"], ["pente", "Pente mini", "10 % souvent", "votre toit : " + dec(pc, 1) + " %"]],
@@ -2613,7 +2628,13 @@ function ficheDeLigne(x) { return FICHES.filter(function (f) { return lignesDe(f
 function coinsMurs() { return (D.fermer.f && D.fermer.g ? 1 : 0) + (D.fermer.f && D.fermer.d ? 1 : 0); }
 function appuisPoutre() { return 2 + 2 * D.ouvertures.filter(function (o) { return o.mur === "f" && o.l > 1.2; }).length; }
 function chevillesMaison() { return ((D.fermer.g ? 1 : 0) + (D.fermer.d ? 1 : 0)) * (Math.ceil(Math.max(D.H, D.Hf) / 0.6) + 1); }
-function tigesAncrage(l) { return Math.ceil(l / 0.5) + 1; }
+function tigesAncrage(l) { return Math.ceil(l / (murPierre() ? 0.4 : 0.5)) + 1; }
+function murPierre() { return D.murMaison === "pierre"; }
+/* la résine (et en pierre, les tamis) pour n trous dans la maison */
+function resine(n, avecChevilles) {
+  var t = murPierre() ? [["scellement", Math.ceil(n / 3)], ["tamis", Math.ceil(n * 0.3)]] : [["scellement", Math.ceil(n / 8)]];
+  return avecChevilles && !murPierre() ? [] : t;
+}
 function fixations(L) {
   var tout = {};
   (L || materiel()).forEach(function (x) {
@@ -3057,6 +3078,8 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
       champ("Du coin gauche de la maison à la pièce", "m.dec", M.dec, 0, 20) +
       champ("Profondeur de la maison (pour la 3D)", "m.p", M.p >= 2 ? M.p : 8, 2, 20) +
       champ("Hauteur au faîtage, le haut du toit (pour la 3D)", "m.faite", M.faite > M.h ? M.faite : Math.round((M.h + 0.32 * ((M.p >= 2 ? M.p : 8) / 2 + 0.45)) * 100) / 100, 2, 25) +
+      '<p class="question">Le mur de la maison (pour les fixations)</p>' + choix("murMaison", [["beton", "Béton ou parpaing"], ["pierre", "Pierre à la chaux"]], D.murMaison) +
+      (D.murMaison === "pierre" ? '<p class="note">Mur en pierre : tout ce qui se fixe dans la maison est scellé à la résine, avec un tamis, au moins 25 cm dans la pierre (jamais dans un joint).</p>' : "") +
       '<p class="question">Toit de la maison (pour la 3D)</p>' + choix("toitMaison", [["tuiles", "Tuiles"], ["tole", "Bac acier"]], D.toitMaison) +
       '<p class="question">Volets de la maison (pour la 3D)</p>' + choix("volets", [["bleu", "Bleus"], ["blanc", "Blancs"]], D.volets) +
       M.ouv.map(function (o, i) {
@@ -3380,7 +3403,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V36", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison.", "Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées.", "Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles.", "Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V37", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Mur de la maison en pierre à la chaux (Mes mesures) : tiges M12 × 300 et M10 × 250 scellées à la résine avec tamis. Boutons « Imprimer » et « Enregistrer en PDF » sur les devis.", "Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison.", "Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées.", "Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
