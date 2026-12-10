@@ -378,7 +378,7 @@ var DEPART = {
     { type: "fenetre", pos: 0.9, l: 0.9, h: 1.1, allege: 3.4 },
     { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
   ] },
-  decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite", bordToit: "anthracite", gouttiere: "anthracite", volets: "bleu", murMaison: "beton",
+  decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite", bordToit: "anthracite", gouttiere: "anthracite", volets: "bleu", murMaison: "beton", jardinHaut: "non",
   prix: {}, coches: {}, achetes: {}, contact: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
@@ -426,7 +426,7 @@ function nettoyer(r) {
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: parmi(r.fini, ["enduit", "bardage"], "enduit"),
     decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"), ravin: parmi(r.ravin, ["oui", "non"], "oui"),
     menuiserie: parmi(r.menuiserie, ["anthracite", "blanc"], "anthracite"),
-    bordToit: parmi(r.bordToit, ["anthracite", "blanc", "tuile"], "anthracite"), gouttiere: parmi(r.gouttiere, ["anthracite", "blanc"], "anthracite"), volets: parmi(r.volets, ["bleu", "blanc"], "bleu"), murMaison: parmi(r.murMaison, ["beton", "pierre"], "beton"),
+    bordToit: parmi(r.bordToit, ["anthracite", "blanc", "tuile"], "anthracite"), gouttiere: parmi(r.gouttiere, ["anthracite", "blanc"], "anthracite"), volets: parmi(r.volets, ["bleu", "blanc"], "bleu"), murMaison: parmi(r.murMaison, ["beton", "pierre"], "beton"), jardinHaut: parmi(r.jardinHaut, ["oui", "non"], "non"),
     ouvertures: liste(r.ouvertures).map(function (o, i) {
       return { id: i + 1, type: parmi(o.type, Object.keys(TYPES), "fenetre"), mur: parmi(o.mur, ["g", "f", "d"], "f"),
         l: nb(o.l, 0.3, 20, 1), h: nb(o.h, 0.3, 4, 1), pos: nb(o.pos, 0, 20, 0), allege: nb(o.allege, 0, 3, 0), bois: o.bois === true };
@@ -451,6 +451,7 @@ var REGLAGES_LIEN = {
   decor: ["Autour de la maison", { plat: "Plat, avec pelouse", montagne: "En montagne" }],
   rocher: ["Le rocher", { g: "À gauche", d: "À droite" }],
   ravin: ["Un vide (ravin) devant", { oui: "Oui", non: "Non" }],
+  jardinHaut: ["Jardin en hauteur, en haut d'un escalier", { oui: "Oui", non: "Non" }],
   murs: ["Les murs", MATIERES],
   sol: ["Refaire le sol (plancher isolé)", { oui: "Oui", non: "Non" }, function (v) { return v === "oui"; }],
   menuiserie: ["Couleur des portes et fenêtres", { anthracite: "Anthracite", blanc: "Blanc" }],
@@ -1061,7 +1062,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "6c734875";
+var VERSION_3D = "864fb5dd";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -1076,7 +1077,7 @@ function charger3D(fini) {
 function fermer3D() { if (vue3d) { try { vue3d.detruire(); } catch (e) {} vue3d = null; } }
 function donnees3D(plus) {
   return Object.assign({ A: D.A, B: D.B, H: D.H, Hf: D.Hf, fermer: D.fermer, toit: D.toit, sol: D.sol, murs: D.murs, fini: D.fini, maison: D.maison,
-    decor: D.decor, rocher: D.rocher, toitMaison: D.toitMaison, ravin: D.ravin, menuiserie: D.menuiserie, bordToit: D.bordToit, gouttiere: D.gouttiere, volets: D.volets,
+    decor: D.decor, rocher: D.rocher, toitMaison: D.toitMaison, ravin: D.ravin, jardinHaut: D.jardinHaut, menuiserie: D.menuiserie, bordToit: D.bordToit, gouttiere: D.gouttiere, volets: D.volets,
     ouvertures: ouvertures(), acier: enAcier() }, plus || {});
 }
 /* monte la 3D dans el ; siEchec() redonne le dessin de repli */
@@ -3091,6 +3092,7 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
       (D.decor === "montagne" ? '<p class="question">Le rocher, vu de face</p>' + choix("rocher", [["g", "À gauche"], ["d", "À droite"]], D.rocher) +
         '<p class="note">En montagne, la pièce prend toute la terrasse. Côté rocher : l\'escalier part de la porte, face à elle, et le chemin descend le long du rocher. Côté jardin : un petit palier devant la porte. Sous la pièce, devant : un mur de pierres (sauf s\'il y a un vide).</p>' : "") +
       '<p class="question">Un vide (ravin) devant la terrasse (pour la 3D)</p>' + choix("ravin", [["oui", "Oui"], ["non", "Non"]], D.ravin) +
+      (D.decor === "montagne" ? '<p class="question">Côté jardin : un jardin en hauteur, en haut d\'un escalier (pour la 3D)</p>' + choix("jardinHaut", [["oui", "Oui"], ["non", "Non"]], D.jardinHaut) : "") +
       '<p class="note">Le sol s\'arrête au bord de la pièce et tombe d\'une dizaine de mètres, sans mur de pierres. Le fond est boisé et l\'autre rive remonte plus loin.</p></div>' +
     '<button type="button" class="bouton" data-aller="accueil">Terminé</button><p class="note">Tout est enregistré au fur et à mesure, sur ce téléphone.</p>';
   z.querySelectorAll("input[data-cle]").forEach(function (i) {
@@ -3403,7 +3405,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V37", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Mur de la maison en pierre à la chaux (Mes mesures) : tiges M12 × 300 et M10 × 250 scellées à la résine avec tamis. Boutons « Imprimer » et « Enregistrer en PDF » sur les devis.", "Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison.", "Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées.", "Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V38", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures.", "Mur de la maison en pierre à la chaux (Mes mesures) : tiges M12 × 300 et M10 × 250 scellées à la résine avec tamis. Boutons « Imprimer » et « Enregistrer en PDF » sur les devis.", "Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison.", "Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

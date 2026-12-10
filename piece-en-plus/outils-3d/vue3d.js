@@ -184,6 +184,8 @@ function matieres(acier) {
     roche: new MeshStandardMaterial({ vertexColors: true, map: texture("grain", [0.7, 0.7], true), bumpMap: texture("grain", [0.7, 0.7], false), bumpScale: 4, roughness: 0.92 }),
     lames: relief("lames", [1, 1], 0xffffff, { roughness: 0.8, bumpScale: 1 }),
     pierres: relief("pierres", [0.8, 0.8], 0xffffff, { roughness: 0.95, bumpScale: 2.5 }),
+    pierresSeches: relief("pierres", [0.9, 0.9], 0x8C877E, { roughness: 1, bumpScale: 3 }),
+    dalleGrise: relief("dalle", [2, 2], 0xA19C93, { roughness: 0.9, bumpScale: 0.8 }),
     fer: new MeshStandardMaterial({ color: 0x23272C, roughness: 0.45, metalness: 0.6 }),
     marche: new MeshStandardMaterial({ color: 0x3E454E, roughness: 0.55, metalness: 0.35 }),
     toitExistant: new MeshStandardMaterial({ color: 0x6D7685, roughness: 0.6, metalness: 0.3 })
@@ -228,7 +230,7 @@ function construire(d, mat) {
   /* sol : pelouse plate, ou flanc de montagne (jardin d'un côté, rocher de l'autre) */
   var hg = M ? -M.dec : 0, hd = M ? M.l - M.dec : A;
   var tg = Math.min(-0.6, hg - 0.2), td = Math.max(A + 0.6, hd + 0.2), tp = B + 1.4;
-  var montagne = d.decor === "montagne", cr = d.rocher === "g" ? "g" : "d", PROF = M ? 8 : 0.3;
+  var montagne = d.decor === "montagne", cr = d.rocher === "g" ? "g" : "d", PROF = M ? (M.p >= 2 ? M.p : 8) : 0.3;
   if (montagne) { tg = 0; td = A; tp = B; }
   /* le vide (ravin) devant la terrasse : le sol s'arrête au bord, tombe de PRAV mètres presque à la verticale,
      le fond est plat sur LV mètres, puis l'autre rive remonte. u = distance depuis le bord (en mètres). */
@@ -283,6 +285,12 @@ function construire(d, mat) {
     var pR = porteDe(cr), pJ = porteDe(cr === "d" ? "g" : "d");
     var zc = pR ? Math.min(B - LE / 2 - 0.05, Math.max(LE / 2 + 0.05, pR.pos + pR.l / 2)) : B / 2, zd0 = zc - LE / 2, zd1 = zc + LE / 2;
     var zj0 = pJ ? Math.max(0, pJ.pos - 0.2) : 0, zj1 = pJ ? Math.min(B, pJ.pos + pJ.l + 0.2) : 0, LJ = 1.2;
+    /* côté jardin, en hauteur (V38) : le jardin est à JH au-dessus de la terrasse, à côté et derrière la maison, tenu par un mur
+       de pierres sèches ; un escalier de pierre part du palier et monte vers l'arrière, le long du pignon de la maison. */
+    var JH = d.jardinHaut === "oui" ? 2.2 : 0, gab = M ? (cr === "d" ? Math.max(0, -hg) : Math.max(0, hd - A)) : 0;
+    var uS0 = gab, uS1 = gab + 1.0, NJ = 12, GJ = 0.27, zS0 = pJ ? Math.max(0.6, zj0) : 0.6, zS1 = zS0 - NJ * GJ, zAv = 0.4, uFin = uS1 + 10;
+    function uJ(x) { return (x - eG) * sg; }
+    function enHaut(u, z) { return z < zAv && ((u > uS1 + 0.3 && u < uFin) || (u > uS0 - 0.05 && u <= uS1 + 0.3 && z < zS1)); }
     function chemin(s) { return s <= 0 ? -0.12 : s < FIN ? Math.max(BAS, -ME * s / GE) : BAS - (s - FIN) * 0.13; }
     function dansBande(z, m) { return z > zd0 - m && z < zd1 + m; }
     function jardin(x, z, n) {
@@ -315,6 +323,12 @@ function construire(d, mat) {
       var hr = rocher(s, z, n) * (1 - t) + devantR(sp, z, n) * t, w = adoucir(-0.3, 1.3, s) * (1 - t) + adoucir(-0.5, 0.15, sp) * t;
       var h = jardin(x, z, n) * (1 - w) + hr * w;
       if (x > tg - 0.1 && x < td + 0.1 && z > -0.1 && z < tp + 0.1) h = Math.min(h, -0.2);
+      if (JH) {
+        var u = uJ(x);
+        if (enHaut(u, z)) h = Math.max(h, JH - 0.1 + n * 0.08);
+        else if (u >= uFin && z < zAv) h = Math.max(h, JH - 0.1 + (u - uFin) * 0.35 + n * 0.3);
+        else if (u > uS0 - 0.1 && u < uS1 + 0.35 && z >= zS1 - 0.1 && z < zS0 + 0.2) h = Math.min(h, -0.15);
+      }
       if (pJ && (x - eG) * sg > -0.1 && (x - eG) * sg < LJ + 0.1 && z > zj0 - 0.1 && z < zj1 + 0.1) h = Math.min(h, -0.16);
       if (sp > -0.2 && sp < 10 && dansBande(z, 0.12)) h = sp < FIN ? Math.min(h, chemin(sp) - 0.12) : chemin(sp) - 0.06;
       return h;
@@ -371,6 +385,29 @@ function construire(d, mat) {
     var xs = cr === "d" ? A : 0, ms = boite(0.3, 2.8, B, mat.pierres, xs, -1.4, B / 2, false); decor.add(ms);
     /* côté jardin : le petit palier en pierre devant la porte */
     if (pJ) { var palier = boite(LJ, 0.14, zj1 - zj0, mat.dalle, eG + sg * LJ / 2, -0.07, (zj0 + zj1) / 2, false); palier.receiveShadow = true; decor.add(palier); }
+    if (JH) {
+      var xu = function (u) { return eG + sg * u; };
+      /* le mur de pierres sèches : le long de l'escalier, puis devant le jardin */
+      var m1 = boite(0.4, JH + 0.45, zAv + 0.4 - zS1, mat.pierresSeches, xu(uS1 + 0.2), (JH - 0.3) / 2 + 0.05, (zAv + 0.4 + zS1) / 2, false); decor.add(m1);
+      var m2 = boite(uFin - uS1, JH + 0.45, 0.4, mat.pierresSeches, xu((uS1 + uFin) / 2), (JH - 0.3) / 2 + 0.05, zAv + 0.2, false); decor.add(m2);
+      decor.add(boite(0.5, 0.08, zAv + 0.45 - zS1, mat.dalleGrise, xu(uS1 + 0.2), JH + 0.16, (zAv + 0.45 + zS1) / 2, false));
+      decor.add(boite(uFin - uS1, 0.08, 0.5, mat.dalleGrise, xu((uS1 + uFin) / 2), JH + 0.16, zAv + 0.2, false));
+      /* l'escalier de pierre, plein dessous */
+      for (var k = 0; k < NJ; k++) {
+        var hk = (k + 1) * JH / NJ, zk = zS0 - (k + 0.5) * GJ;
+        var mk = boite(uS1 - uS0, hk + 0.15, GJ + 0.01, mat.pierresSeches, xu((uS0 + uS1) / 2), (hk - 0.15) / 2, zk, false); decor.add(mk);
+        var dk = boite(uS1 - uS0 + 0.02, 0.05, GJ + 0.03, mat.dalleGrise, xu((uS0 + uS1) / 2), hk + 0.01, zk, false); decor.add(dk);
+      }
+      /* dans le jardin : des buissons taillés, un banc, un arbre */
+      var rj = hasard(31), vert = new Color(0x6F9A3A), vert2 = new Color(0x4F7A2E);
+      [[uS1 + 1.4, zAv - 0.9, 0.75], [uS1 + 3.2, zAv - 0.8, 0.6], [uS1 + 6.5, zAv - 1.0, 0.8], [uS1 + 8.6, -2.2, 0.9], [uS1 + 7.8, -5.5, 0.85], [uS1 + 2.6, -6.4, 0.95], [uS0 + 0.6, zS1 - 1.6, 0.7], [uS1 + 5.0, -7.0, 0.8]].forEach(function (b) {
+        boule(b[2], 2, xu(b[0]), JH + b[2] * 0.85, b[1], vert.clone().lerp(vert2, rj()), 1.15);
+      });
+      var xb4 = xu(uS1 + 4.8), zb4 = -4.6;
+      decor.add(boite(1.5, 0.05, 0.42, mat.bois, xb4, JH + 0.45, zb4, false)); decor.add(boite(1.5, 0.4, 0.05, mat.bois, xb4, JH + 0.75, zb4 - 0.2, false));
+      [-0.65, 0.65].forEach(function (dx) { decor.add(boite(0.05, 0.45, 0.42, mat.fer, xb4 + dx, JH + 0.22, zb4, false)); });
+      arbre(xu(uS1 + 9.2), -6.5, 1.15, JH - 0.1);
+    }
     /* côté rocher : l'escalier face à la porte (limons en bois clair, marches grises ajourées, rampes noires) */
     var fers = [], bois = [], mar = [];
     function xs2(sv) { return xR + sr * sv; }
@@ -626,7 +663,7 @@ function construire(d, mat) {
       arbre(qx, qz, 2.0 + rg() * 1.4, hRavin(qu, fbm(qx * 0.33, qz * 0.33)), 7);
     }
   }
-  function prof3() { return M ? 8 : 2; }
+  function prof3() { return M ? (M.p >= 2 ? M.p : 8) : 2; }
   if (troncsG.length) { var mt = new Mesh(mergeGeometries(troncsG), mat.tronc); mt.castShadow = true; decor.add(mt); }
   if (feuillesG.length) { var mfe = new Mesh(mergeGeometries(feuillesG), mat.feuillesV); mfe.castShadow = true; mfe.receiveShadow = true; decor.add(mfe); }
 
