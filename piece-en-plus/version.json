@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V34",
+ "version": "V35",
  "date": "10/12/2026",
  "nouveautes": [
+  "Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées.",
   "Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles.",
   "Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit.",
-  "Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent.",
-  "3D : l'escalier côté rocher ne disparaît plus sous l'herbe quand la maison dépasse la pièce ; la porte pleine a des rainures dans toutes les couleurs."
+  "Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v34"
+  "cache": "piece-en-plus-app-v35"
  },
  "fichiers": [
   "piece-en-plus.html"

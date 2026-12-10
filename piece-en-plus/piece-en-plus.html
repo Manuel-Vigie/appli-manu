@@ -517,12 +517,29 @@ function importer() {
   try {
     var b = r[1].replace(/-/g, "+").replace(/_/g, "/");
     while (b.length % 4) b += "=";
-    var recu = JSON.parse(atob(b));
+    var t = atob(b); try { t = decodeURIComponent(escape(t)); } catch (e2) { /* ancien lien, sans accents */ }
+    var recu = JSON.parse(t);
     if (!recu || typeof recu.A !== "number") throw new Error("projet");
-    p = nettoyer(recu);
+    p = nettoyer(recu); var extra = extrasRecus(recu);
   } catch (e) { dire("Ce lien de projet est incomplet : touchez-le de nouveau en entier."); return; }
-  if (D.saisi && !confirm("Charger le projet reçu ? Il remplace les mesures enregistrées sur ce téléphone.")) return;
-  Object.assign(D, p, { saisi: true }); sauver(); dire("Projet chargé.");
+  var tout = Object.keys(extra).length > 0;
+  if (D.saisi && !confirm("Charger le projet reçu ? Il remplace " + (tout ? "le projet enregistré sur cet appareil (mesures, couleurs, prix, coordonnées)." : "les mesures enregistrées sur cet appareil."))) return;
+  Object.assign(D, p, extra, { saisi: true }); sauver(); dire("Projet chargé.");
+}
+/* Envoyer son projet sur un autre appareil (V35) : tout le projet dans un lien #projet=…, en UTF-8.
+   Les prix, coches, achats et coordonnées suivent ; les photos non (trop lourdes). */
+function extrasRecus(r) {
+  var e = {};
+  function objet(o, f) { var res = {}; if (o && typeof o === "object") Object.keys(o).slice(0, 500).forEach(function (k) { if (k.length <= 80) { var v = f(o[k]); if (v !== undefined) res[k] = v; } }); return res; }
+  if (r.prix) e.prix = objet(r.prix, function (v) { return typeof v === "number" && v >= 0 && v < 1e6 ? v : undefined; });
+  if (r.coches) e.coches = objet(r.coches, function (v) { return typeof v === "boolean" ? v : undefined; });
+  if (r.achetes) e.achetes = objet(r.achetes, function (v) { return v === true ? true : undefined; });
+  if (r.contact) e.contact = objet(r.contact, function (v) { return typeof v === "string" ? v.slice(0, 80) : undefined; });
+  return e;
+}
+function lienProjet() {
+  var j = JSON.stringify(D), b = btoa(unescape(encodeURIComponent(j))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return location.origin + location.pathname + "#projet=" + b;
 }
 
 /* ===================== Outils ===================== */
@@ -3129,7 +3146,20 @@ function ecranDossier(z) {
       return '<div class="etapes dossier"><h2>' + g[0] + '</h2>' + (g[1] ? '<p class="note" style="margin:-4px 0 6px">' + g[1] + '</p>' : "") + g[2].map(function (d) {
         return '<button type="button" class="etape" data-doc="' + d[0] + '"><span class="nr">' + icone(d[1], 22) + '</span><span class="tx"><b>' + d[2] + '</b><span>' + d[3] + '</span></span><span class="et" aria-hidden="true">›</span></button>';
       }).join("") + '</div>';
-    }).join("");
+    }).join("") +
+    '<div class="etapes dossier"><h2>Sur le PC ou un autre appareil</h2><p class="note" style="margin:-4px 0 6px">Votre projet est gardé dans cet appareil. Pour le retrouver ailleurs, envoyez-vous ce lien (par mail par exemple) et ouvrez-le sur l\'autre appareil. Les photos ne suivent pas.</p>' +
+    '<button type="button" class="etape" id="envoyerProjet"><span class="nr">' + icone("partage", 22) + '</span><span class="tx"><b>Envoyer mon projet</b><span>mesures, couleurs, prix, coordonnées</span></span><span class="et" aria-hidden="true">›</span></button>' +
+    '<div id="boiteLien" hidden><textarea id="texteLien" readonly rows="3" style="width:100%;box-sizing:border-box;font-size:13px;margin:8px 0 6px;padding:8px;border:1px solid var(--bord);border-radius:8px"></textarea>' +
+    '<button type="button" class="bouton clair" id="copierLien">Copier le lien</button></div></div>';
+  $("#envoyerProjet").addEventListener("click", function () {
+    var url = lienProjet();
+    $("#texteLien").value = url; $("#boiteLien").hidden = false;
+    if (navigator.share) navigator.share({ title: "Ma pièce en plus : mon projet", text: "Mon projet « Ma pièce en plus » : ouvrez ce lien sur l'autre appareil.", url: url }).catch(function () {});
+  });
+  $("#copierLien").addEventListener("click", function () {
+    var t = $("#texteLien"); t.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { dire("Lien copié : collez-le dans un mail pour vous l'envoyer."); }, function () { try { document.execCommand("copy"); dire("Lien copié."); } catch (e) { dire("Appuyez longuement sur le lien pour le copier."); } });
+  });
   z.querySelectorAll("[data-doc]").forEach(function (b) {
     b.addEventListener("click", function () {
       var v = b.dataset.doc;
@@ -3326,7 +3356,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V34", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles.", "Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit.", "Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent.", "3D : l'escalier côté rocher ne disparaît plus sous l'herbe quand la maison dépasse la pièce ; la porte pleine a des rainures dans toutes les couleurs."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V35", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées.", "Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles.", "Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit.", "Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
