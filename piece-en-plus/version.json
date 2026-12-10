@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V35",
+ "version": "V36",
  "date": "10/12/2026",
  "nouveautes": [
+  "Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison.",
   "Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées.",
   "Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles.",
-  "Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit.",
-  "Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent."
+  "Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v35"
+  "cache": "piece-en-plus-app-v36"
  },
  "fichiers": [
   "piece-en-plus.html"

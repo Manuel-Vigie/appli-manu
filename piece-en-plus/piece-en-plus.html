@@ -431,7 +431,7 @@ function nettoyer(r) {
       return { id: i + 1, type: parmi(o.type, Object.keys(TYPES), "fenetre"), mur: parmi(o.mur, ["g", "f", "d"], "f"),
         l: nb(o.l, 0.3, 20, 1), h: nb(o.h, 0.3, 4, 1), pos: nb(o.pos, 0, 20, 0), allege: nb(o.allege, 0, 3, 0), bois: o.bois === true };
     }),
-    maison: { visible: h.visible === true, l: nb(h.l, 1, 30, 6), h: nb(h.h, 2, 12, 5), dec: nb(h.dec, 0, 20, 0),
+    maison: { visible: h.visible === true, l: nb(h.l, 1, 30, 6), h: nb(h.h, 2, 12, 5), dec: nb(h.dec, 0, 20, 0), p: nb(h.p, 2, 20, 8), faite: nb(h.faite, 0, 25, 0),
       ouv: liste(h.ouv).map(function (o) {
         return { type: parmi(o.type, ["porte", "fenetre"], "fenetre"), pos: nb(o.pos, 0, 30, 0), l: nb(o.l, 0.3, 6, 0.8), h: nb(o.h, 0.3, 4, 1), allege: nb(o.allege, 0, 10, 0) };
       }) }
@@ -443,6 +443,7 @@ function nettoyer(r) {
    { f: "ajout", type, mur, pos, l, h, allege }      : ajoute une ouverture (pas deux fois au même endroit) ;
    { f: "reglage", cle, val }                        : un réglage de la liste REGLAGES_LIEN ;
    ("ouv" peut aussi changer le type avec en: "porte", et la finition avec bois: true/false)
+   { f: "maison", l?, h?, dec?, p?, faite?, ouv?: [{ type, pos, l, h, allege }] } : la maison (la liste ouv remplace ses portes et fenêtres) ;
    { f: "retrait", type, mur, pos? }                 : enlève les ouvertures de ce type sur ce mur (à cette place si pos). */
 var COTE_MUR = { g: "à gauche", f: "en façade", d: "à droite" };
 var REGLAGES_LIEN = {
@@ -476,6 +477,27 @@ function modifier() {
       var R = REGLAGES_LIEN[op.cle];
       var val = R && R[2] ? R[2](op.val) : op.val;
       if (R && R[1].hasOwnProperty(op.val) && c[op.cle] !== val) { c[op.cle] = val; faits.push(R[0] + " : " + R[1][op.val]); }
+      return;
+    }
+    if (op && op.f === "maison") {
+      /* la maison : façade, place de la pièce, et toutes ses portes et fenêtres (la liste remplace l'ancienne) */
+      var h = c.maison, avantM = JSON.stringify(h);
+      if (!h.visible) { h.visible = true; faits.push("Maison dessinée sur le plan et la 3D"); }
+      if ((num(op.l, 1, 30) && Math.abs(h.l - op.l) > 0.004) || (num(op.h, 2, 12) && Math.abs(h.h - op.h) > 0.004)) {
+        if (num(op.l, 1, 30)) h.l = op.l; if (num(op.h, 2, 12)) h.h = op.h;
+        faits.push("Façade de la maison : " + m(h.l) + " m de large, " + m(h.h) + " m de haut");
+      }
+      if (num(op.dec, 0, 20) && Math.abs(h.dec - op.dec) > 0.004) { h.dec = op.dec; faits.push("Place de la pièce : à " + m(h.dec) + " m du coin gauche de la maison"); }
+      if (num(op.p, 2, 20) && Math.abs((h.p || 8) - op.p) > 0.004) { h.p = op.p; faits.push("Profondeur de la maison : " + m(op.p) + " m"); }
+      if (num(op.faite, 2, 25) && Math.abs((h.faite || 0) - op.faite) > 0.004) { h.faite = op.faite; faits.push("Haut du toit de la maison (faîtage) : " + m(op.faite) + " m"); }
+      if (Array.isArray(op.ouv)) {
+        var nv = op.ouv.filter(function (o) { return o && (o.type === "porte" || o.type === "fenetre") && num(o.pos, 0, 30) && num(o.l, 0.3, 6) && num(o.h, 0.3, 4) && num(o.allege, 0, 10); })
+          .map(function (o) { return { type: o.type, pos: o.pos, l: o.l, h: o.h, allege: o.allege }; });
+        if (JSON.stringify(nv) !== JSON.stringify(h.ouv.map(function (o) { return { type: o.type, pos: o.pos, l: o.l, h: o.h, allege: o.allege }; }))) {
+          h.ouv = nv;
+          faits.push("Portes et fenêtres de la maison : " + nv.map(function (o) { return (o.type === "porte" ? "porte " : o.allege >= 1.5 ? "fenêtre à l'étage " : "fenêtre ") + Math.round(o.l * 100) + " × " + Math.round(o.h * 100) + " cm"; }).join(", "));
+        }
+      }
       return;
     }
     if (!op || !TYPES[op.type] || !COTE_MUR[op.mur]) return;
@@ -1038,7 +1060,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "8e631031";
+var VERSION_3D = "6c734875";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -3033,6 +3055,8 @@ ECRANS.cotes = { titre: "Les cotes", faire: function (z) {
     (M.visible ? champ("Largeur de la façade", "m.l", M.l, 1, 30) + champ("Hauteur de la façade", "m.h", M.h, 2, 12) +
       '<p class="question">Place de la pièce, vue de face</p>' + choix("place", [["g", "À gauche"], ["c", "Au centre"], ["d", "À droite"]], placeActuelle()) +
       champ("Du coin gauche de la maison à la pièce", "m.dec", M.dec, 0, 20) +
+      champ("Profondeur de la maison (pour la 3D)", "m.p", M.p >= 2 ? M.p : 8, 2, 20) +
+      champ("Hauteur au faîtage, le haut du toit (pour la 3D)", "m.faite", M.faite > M.h ? M.faite : Math.round((M.h + 0.32 * ((M.p >= 2 ? M.p : 8) / 2 + 0.45)) * 100) / 100, 2, 25) +
       '<p class="question">Toit de la maison (pour la 3D)</p>' + choix("toitMaison", [["tuiles", "Tuiles"], ["tole", "Bac acier"]], D.toitMaison) +
       '<p class="question">Volets de la maison (pour la 3D)</p>' + choix("volets", [["bleu", "Bleus"], ["blanc", "Blancs"]], D.volets) +
       M.ouv.map(function (o, i) {
@@ -3356,7 +3380,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V35", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées.", "Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles.", "Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit.", "Plus aucun prix de départ : liste vide, vous mettez vos vrais prix (« Mettre mes prix » dans Matériel). Seuls vos prix comptent."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V36", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison.", "Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées.", "Chaque article a maintenant une référence précise (proposée, à faire confirmer) : C 150 × 50 × 2, rails U 154 × 50 × 2, appui U 150 × 50 × 3, poutre en tube 120 × 60 × 4, tôles, vis et chevilles.", "Demande de devis pour un fournisseur (Mes documents) : une lettre, puis tout le matériel (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Rives ajoutées au toit."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

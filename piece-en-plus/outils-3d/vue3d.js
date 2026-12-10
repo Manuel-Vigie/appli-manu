@@ -449,10 +449,11 @@ function construire(d, mat) {
 
   /* la maison : volume, fenêtres, volets, toit à deux pentes */
   if (M) {
-    var prof = 8, mh = M.h, x0 = hg, x1 = hd, L = x1 - x0;
+    /* profondeur et hauteur au faîtage : celles saisies (V36), sinon 8 m et une pente de 32 % */
+    var prof = M.p >= 2 ? M.p : 8, mh = M.h, x0 = hg, x1 = hd, L = x1 - x0;
     var corps = new Mesh(uvMetres(new BoxGeometry(L, mh, prof), 1), mat.enduit); corps.position.set((x0 + x1) / 2, mh / 2, -prof / 2); corps.castShadow = corps.receiveShadow = true; maison.add(corps);
     maison.add(boite(L + 0.04, 0.35, prof + 0.04, mat.pierre, (x0 + x1) / 2, 0.06, -prof / 2, false));
-    var debord = 0.45, montee = 0.32 * (prof / 2 + debord), ang = Math.atan2(montee, prof / 2 + debord), lp = Math.hypot(montee, prof / 2 + debord);
+    var debord = 0.45, montee = M.faite > mh + 0.05 ? M.faite - mh : 0.32 * (prof / 2 + debord), ang = Math.atan2(montee, prof / 2 + debord), lp = Math.hypot(montee, prof / 2 + debord);
     /* toit en bac acier : le même panneau imitation tuile que la pièce (demande du 02/12/2026) */
     var bacM = d.toitMaison === "tole";
     if (bacM) {
