@@ -142,6 +142,10 @@
   .leg{display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid #eee7d6;font-size:14px}
   .leg i{width:16px;height:16px;border-radius:4px;border:1px solid #5a4527;flex:none}
   .leg b{margin-left:auto}
+  .surf{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eee7d6;font-size:14.5px}
+  .surf>span{flex:1;min-width:0}.surf small{display:block;color:var(--gris);font-size:12.5px;margin-top:1px}
+  .surf>b{font:700 17px/1.2 Georgia,"Noto Serif",serif;color:var(--marine);white-space:nowrap}
+  .surf.total{border-bottom:0;border-top:2px solid var(--dore);margin-top:2px}.surf.total>b{font-size:20px}
   .pas{display:flex;gap:4px;margin:0 0 4px}
   .pas button{flex:1;border:0;background:none;padding:8px 0;min-height:24px}
   .pas i{display:block;height:6px;border-radius:3px;background:#ddd6c4}
@@ -379,6 +383,7 @@ var DEPART = {
     { type: "fenetre", pos: 3.2, l: 0.9, h: 1.1, allege: 3.4 }
   ] },
   decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite", bordToit: "anthracite", gouttiere: "anthracite", volets: "bleu", murMaison: "beton", jardinHaut: "non",
+  etage: { oui: true, escalier: "g", pied: "facade", niveau: 0 },
   prix: {}, coches: {}, achetes: {}, contact: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
@@ -418,8 +423,9 @@ function nettoyer(r) {
   function nb(v, min, max, def) { return typeof v === "number" && v >= min && v <= max ? v : def; }
   function parmi(v, liste, def) { return liste.indexOf(v) >= 0 ? v : def; }
   function liste(v) { return (Array.isArray(v) ? v : []).slice(0, 20).map(function (o) { return o || {}; }); }
-  var h = r.maison || {}, f = r.fermer || {};
+  var h = r.maison || {}, f = r.fermer || {}, et = r.etage || {};
   return {
+    etage: { oui: et.oui !== false, escalier: parmi(et.escalier, ["g", "d", "non"], "g"), pied: parmi(et.pied, ["facade", "fond"], "facade"), niveau: nb(et.niveau, 0, 8, 0) },
     A: nb(r.A, 0.5, 20, DEPART.A), B: nb(r.B, 0.5, 15, DEPART.B), H: nb(r.H, 1.8, 4, DEPART.H), Hf: nb(r.Hf, 1.8, 4, DEPART.Hf),
     fermer: { g: f.g !== false, f: f.f !== false, d: f.d !== false },
     toit: r.toit === true, sol: r.sol !== false,
@@ -1069,7 +1075,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "864fb5dd";
+var VERSION_3D = "bb37004b";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -1117,12 +1123,12 @@ function sortirPlein(retour) {
 document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-plein]"); if (b) { e.preventDefault(); basculerPlein(); } });
 window.addEventListener("popstate", function () { if (plein3d) sortirPlein(false); });
 document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && plein3d) { appliquerPlein(false); if (history.state && history.state.plein) history.back(); } else if (vue3d && vue3d.taille) setTimeout(vue3d.taille, 60); });
-function monter3D(el, d, options, siEchec) {
+function monter3D(el, d, options, siEchec, quoi) {
   charger3D(function (ok) {
     if (!el.isConnected) return;
     if (!ok) { siEchec(); return; }
     fermer3D();
-    try { vue3d = Piece3D.monter(el, d, options); } catch (e) { vue3d = null; etat3d.echec = true; siEchec(); }
+    try { vue3d = Piece3D[quoi || "monter"](el, d, options); } catch (e) { vue3d = null; etat3d.echec = true; siEchec(); }
   });
 }
 var NOMS_PIECES = { basse: "Lisse basse traitée", montant: "Montant", jambage: "Montant d'ouverture", haute: "Lisse haute", linteau: "Linteau", potelet: "Petit montant",
@@ -3017,6 +3023,7 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
     '<div class="outils">' + [["photos", "photo", "Photos"], ["murs", "ossature", "Mur par mur"], ["mairie", "mairie", "Mairie"]].map(function (o) {
       return '<button type="button" class="outil" data-aller="' + o[0] + '"><span class="oi">' + icone(o[1], 24) + '</span><span id="s-' + o[0] + '">' + o[2] + '</span></button>';
     }).join("") + '<button type="button" class="outil" id="partagerAcc"><span class="oi">' + icone("partage", 24) + '</span>Envoyer la liste</button></div>' +
+    (D.maison.visible ? '<button type="button" class="bouton clair devis-acc" data-aller="surfaces">' + icone("surface", 22) + '<span>Toute la maison : 3D et surfaces</span></button>' : "") +
     '<button type="button" class="bouton clair devis-acc" data-aller="dossier">' + icone("dossier", 22) + '<span>Mes documents : devis et plans</span></button>';
   brancherAccueil(P);
   z.querySelectorAll("[data-mode]").forEach(function (b) { b.addEventListener("click", function () { modeVue = b.dataset.mode; rendre(); }); });
@@ -3195,6 +3202,90 @@ ECRANS.plan = { titre: "Le plan coté", faire: function (z) {
     '<p class="note">Cotes en mètres, prises à l\'extérieur. Ce plan prépare le projet : il ne remplace pas l\'étude d\'un professionnel.</p>';
   $("#imprimer").addEventListener("click", imprimer);
   $("#image").addEventListener("click", enImage);
+} };
+
+/* ===================== Toute la maison (V40) : surfaces habitables et maison ouverte en 3D =====================
+   Repère de la maison : u depuis son coin gauche (vue de face), v depuis la façade vers le fond. Surface habitable :
+   murs, marches et trou de l'escalier enlevés, et seulement là où l'on a au moins 1,80 m sous le toit. */
+function epMaison() { return D.murMaison === "pierre" ? 0.6 : 0.25; }
+/* murs neufs : ossature 15 cm + panneau de façade 20 cm ; parpaing enduit ; alu */
+function epPiece() { return D.murs === "alu" ? 0.07 : D.murs === "parpaing" ? 0.22 : 0.35; }
+function profMaison() { return D.maison.p >= 2 ? D.maison.p : 8; }
+function aEtage() { return D.etage.oui && D.maison.h >= 3.6; }
+/* plancher de l'étage : celui saisi, sinon 70 cm sous la plus basse fenêtre du haut */
+function niveauAuto() {
+  var a = D.maison.ouv.filter(function (o) { return o.type === "fenetre" && o.allege >= 2.2; }).map(function (o) { return o.allege - 0.7; });
+  var n = a.length ? Math.min.apply(null, a) : D.maison.h * 0.56;
+  return Math.round(Math.max(2.2, Math.min(n, D.maison.h - 1)) * 100) / 100;
+}
+function niveauEtage() { return D.etage.niveau >= 2 ? D.etage.niveau : niveauAuto(); }
+function escalier() {
+  if (!aEtage() || D.etage.escalier === "non") return null;
+  var M = D.maison, pm = profMaison(), ep = epMaison(), niv = niveauEtage(), larg = 0.85, n = Math.ceil(niv / 0.2 - 1e-6), hr = niv / n;
+  var g = Math.max(0.15, Math.min(0.26, (pm - 2 * ep - 0.85) / (n - 1))), run = (n - 1) * g;
+  var u0 = D.etage.escalier === "g" ? ep : M.l - ep - larg, avant = D.etage.pied === "facade", v0 = avant ? ep : pm - ep - run;
+  /* les premières marches restent sous le plancher tant qu'il reste 2 m au-dessus de la tête */
+  var kk = Math.max(0, Math.min(n - 2, Math.floor((niv - 0.2 - 2.0) / hr)));
+  return { u0: u0, u1: u0 + larg, larg: larg, n: n, hr: hr, g: g, run: run, avant: avant, v0: v0, v1: v0 + run,
+    t0: avant ? v0 + kk * g : v0, t1: avant ? v0 + run : v0 + run - kk * g, raide: g < 0.2 };
+}
+function surfacesMaison() {
+  var M = D.maison, pm = profMaison(), ep = epMaison(), es = escalier(), niv = niveauEtage(), li = Math.max(0, M.l - 2 * ep), pi = Math.max(0, pm - 2 * ep), brut = li * pi;
+  var S = { ep: ep, epP: epPiece(), li: li, pi: pi, niv: niv, es: es, escRez: es ? es.larg * es.run : 0, rez: 0, etage: 0, bas: 0, tremie: 0 };
+  S.rez = Math.max(0, brut - S.escRez);
+  if (aEtage()) {
+    var montee = M.faite > M.h + 0.05 ? M.faite - M.h : 0.32 * (pm / 2 + 0.45), pente = montee / (pm / 2 + 0.45);
+    var hBord = M.h - niv + pente * (0.45 + ep), bande = hBord >= 1.8 ? 0 : Math.min(pi / 2, (1.8 - hBord) / pente);
+    S.bas = 2 * bande * li; S.tremie = es ? es.larg * (es.t1 - es.t0) : 0;
+    S.etage = Math.max(0, brut - S.bas - S.tremie);
+  }
+  S.pl = Math.max(0, D.A - (D.fermer.g ? S.epP : 0) - (D.fermer.d ? S.epP : 0)); S.pp = Math.max(0, D.B - (D.fermer.f ? S.epP : 0));
+  S.piece = S.pl * S.pp; S.terrasse = D.A * D.B; S.total = S.rez + S.etage + S.piece;
+  return S;
+}
+ECRANS.surfaces = { titre: "Toute la maison", faire: function (z) {
+  var S = surfacesMaison(), M = D.maison, et = aEtage(), es = S.es, vueM = "tout";
+  function choix(cle, valeurs, actuel) {
+    return '<div class="choix" role="group">' + valeurs.map(function (v) { return '<button type="button" data-etage="' + cle + '" data-val="' + v[0] + '" aria-pressed="' + (String(actuel) === String(v[0])) + '">' + v[1] + '</button>'; }).join("") + '</div>';
+  }
+  function ligne(nom, detail, val, total) { return '<div class="surf' + (total ? " total" : "") + '"><span><b>' + nom + '</b>' + (detail ? '<small>' + detail + '</small>' : "") + '</span><b>' + val + '</b></div>'; }
+  var vues = [["tout", "Tout"]].concat(et ? [["etage", "L'étage"]] : [], [["rez", "Rez-de-chaussée"]]);
+  z.innerHTML = (M.visible ? '<div class="scene' + (plein3d ? " plein" : "") + '"><div class="vue-cadre"><div id="vue"><div class="charge3d">Préparation de la 3D…</div></div>' + BOUTON_PLEIN + '</div>' +
+      '<div class="commandes" id="commandes3d">' + vues.map(function (v) { return '<button type="button" data-vuem="' + v[0] + '" aria-pressed="' + (v[0] === vueM) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
+      '<p class="aide3d" id="aide3d"><b>Un doigt</b> : tourner · <b>deux doigts</b> : zoomer. Les murs sont coupés à 1,10 m' + (et ? ", l'étage est soulevé" : "") + '.</p></div>' : "") +
+    '<div class="carte"><h2>Surface habitable</h2>' +
+      ligne("Rez-de-chaussée", m(S.li) + " × " + m(S.pi) + " m dedans" + (es ? ", sans l'escalier" : ""), "≈ " + dec(S.rez, 1) + " m²") +
+      (et ? ligne("Étage", "sans le trou de l'escalier" + (S.bas > 0.05 ? " ni le bas des pentes (moins de 1,80 m)" : ""), "≈ " + dec(S.etage, 1) + " m²") : "") +
+      ligne("Nouvelle pièce", m(S.pl) + " × " + m(S.pp) + " m dedans", "≈ " + dec(S.piece, 1) + " m²") +
+      ligne("Total", "", "≈ " + dec(S.total, 1) + " m²", true) +
+      '<p class="note">La terrasse au sol fait ' + m(D.A) + " × " + m(D.B) + " = " + dec(S.terrasse, 1) + ' m² : les murs neufs (' + Math.round(S.epP * 100) + ' cm' + (enOssature() ? " : montant 15 cm + panneau de façade 20 cm" : "") + ') se posent dessus et en prennent ' + dec(S.terrasse - S.piece, 1) + ' m². Murs de la maison : ' + Math.round(S.ep * 100) + ' cm.</p>' +
+      '<p class="note">Surface habitable : murs, marches et trou de l\'escalier enlevés, et seulement là où l\'on a au moins 1,80 m de haut. C\'est une estimation, pas un métrage officiel.</p></div>' +
+    '<div class="carte"><h2>L\'étage et l\'escalier</h2><p class="question">Un étage dans la maison ?</p>' + choix("oui", [[true, "Oui"], [false, "Non"]], D.etage.oui) +
+      (D.etage.oui ? '<label class="champ"><span>Plancher de l\'étage, depuis le sol</span><span class="unite"><input type="text" inputmode="decimal" autocomplete="off" id="niveauEtage" value="' + m(niveauEtage()) + '">m</span></label>' +
+        (D.etage.niveau >= 2 ? "" : '<p class="note">Calculé : 70 cm sous les fenêtres du haut. Changez-le s\'il n\'est pas juste.</p>') +
+        '<p class="question">L\'escalier intérieur, vu de face</p>' + choix("escalier", [["g", "Pignon gauche"], ["d", "Pignon droit"], ["non", "Pas dedans"]], D.etage.escalier) +
+        (D.etage.escalier !== "non" ? '<p class="question">Le pied de l\'escalier</p>' + choix("pied", [["facade", "Côté façade"], ["fond", "Au fond"]], D.etage.pied) : "") +
+        (es ? '<p class="note">Escalier droit de ' + Math.round(es.larg * 100) + ' cm de large, ' + es.n + ' hauteurs de ' + Math.round(es.hr * 1000) / 10 + ' cm, marches de ' + Math.round(es.g * 100) + ' cm' + (es.raide ? " : il est raide, la maison est peu profonde" : "") + '.</p>' : "") : "") +
+      (!aEtage() && D.etage.oui ? '<p class="note">La maison fait moins de 3,60 m de haut : pas d\'étage dessiné.</p>' : "") + '</div>' +
+    '<button type="button" class="bouton" data-aller="accueil">Terminé</button>';
+  z.querySelectorAll("[data-etage]").forEach(function (b) {
+    b.addEventListener("click", function () { var v = b.dataset.val; D.etage[b.dataset.etage] = v === "true" ? true : v === "false" ? false : v; sauver(); rendre(); });
+  });
+  var ni = $("#niveauEtage");
+  if (ni) ni.addEventListener("change", function () {
+    var v = lire(ni.value);
+    if (!(v >= 2 && v <= Math.max(2.2, M.h - 1))) { ni.classList.add("faux"); return; }
+    D.etage.niveau = v; sauver(); rendre();
+  });
+  if (!M.visible) return;
+  var cmd = $("#commandes3d");
+  cmd.querySelectorAll("[data-vuem]").forEach(function (b) {
+    b.addEventListener("click", function () { if (!vue3d || !vue3d.regarder) return; cmd.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); vue3d.regarder(b.dataset.vuem); });
+  });
+  function texteM2(v) { return "≈ " + dec(v, 1) + " m²"; }
+  monter3D($("#vue"), { maison: Object.assign({}, M, { p: profMaison() }), ep: S.ep, A: D.A, B: D.B, fermer: D.fermer, ouvertures: ouvertures(), epP: S.epP, etage: et, niv: S.niv, es: es,
+      pierre: D.murMaison === "pierre", menuiserie: D.menuiserie, textes: { rez: texteM2(S.rez), etage: et ? texteM2(S.etage) : "", piece: texteM2(S.piece) } },
+    { vue: vueM }, function () { $("#vue").innerHTML = '<div class="charge3d">La 3D ne s\'affiche pas sur cet appareil. Les surfaces ci-dessous restent justes.</div>'; cmd.hidden = true; }, "maison");
 } };
 
 ECRANS.montage = { titre: "Montage pas à pas", faire: ecranMontage };
@@ -3439,7 +3530,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V39", "date": "11/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Panneaux sandwich de façade, cornières, bavettes, encadrements et finitions dans le matériel à acheter. Nouvelle demande de devis « Sans les vis » : le matériel principal seulement.", "3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures.", "Mur de la maison en pierre à la chaux (Mes mesures) : tiges M12 × 300 et M10 × 250 scellées à la résine avec tamis. Boutons « Imprimer » et « Enregistrer en PDF » sur les devis.", "Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V40", "date": "11/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Nouveau : « Toute la maison » (bouton sur l'accueil) : la maison ouverte en 3D, étage soulevé, avec la surface habitable de chaque niveau et de la nouvelle pièce, et l'escalier intérieur réglable.", "Panneaux sandwich de façade, cornières, bavettes, encadrements et finitions dans le matériel à acheter. Nouvelle demande de devis « Sans les vis » : le matériel principal seulement.", "3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures.", "Mur de la maison en pierre à la chaux (Mes mesures) : tiges M12 × 300 et M10 × 250 scellées à la résine avec tamis. Boutons « Imprimer » et « Enregistrer en PDF » sur les devis."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

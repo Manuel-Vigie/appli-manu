@@ -5,7 +5,7 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, BoxGeometry, PlaneGeometry, CylinderGeometry, SphereGeometry, IcosahedronGeometry,
   BufferGeometry, Float32BufferAttribute, ExtrudeGeometry, Shape, Path, Matrix4, Vector3, Color, Fog,
   MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, HemisphereLight, DirectionalLight, AmbientLight, PointLight,
-  CanvasTexture, RepeatWrapping, SRGBColorSpace, ACESFilmicToneMapping, PCFShadowMap, Raycaster, Vector2, PMREMGenerator, BackSide, DoubleSide
+  CanvasTexture, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, ACESFilmicToneMapping, PCFShadowMap, Raycaster, Vector2, PMREMGenerator, BackSide, DoubleSide
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -819,4 +819,151 @@ function monter(el, d, options) {
     }
   };
 }
-window.Piece3D = { monter: monter };
+/* ---------- la maison ouverte (V40) : rez-de-chaussée, nouvelle pièce et étage soulevé, murs coupés à 1,10 m, avec les surfaces ----------
+   d : maison {l, h, dec, p, ouv}, ep (murs de la maison), A, B, fermer, ouvertures (de la pièce), epP (murs neufs), etage (oui/non), niv (plancher de l'étage),
+   es (escalier, dans le repère de la maison : u depuis son coin gauche, v depuis la façade vers le fond), pierre, menuiserie, textes {rez, etage, piece}. */
+function etiquetteSurface(lignes, x, y, z, larg) {
+  var W = 640, H = 64 + 70 * (lignes.length - 1), c = toile(W, H, function (t) {
+    t.fillStyle = "rgba(21,49,92,0.93)"; t.beginPath();
+    if (t.roundRect) t.roundRect(4, 4, W - 8, H - 8, 26); else t.rect(4, 4, W - 8, H - 8);
+    t.fill(); t.strokeStyle = "#C9A646"; t.lineWidth = 5; t.stroke();
+    t.textAlign = "center"; t.textBaseline = "middle";
+    lignes.forEach(function (l, i) { t.fillStyle = i === 0 ? "#FFFFFF" : "#E9D79A"; t.font = i === 0 ? "700 40px Georgia, 'Noto Serif', serif" : "700 54px Georgia, 'Noto Serif', serif"; t.fillText(l, W / 2, 36 + i * 70); });
+  });
+  var tx = new CanvasTexture(c); tx.colorSpace = SRGBColorSpace;
+  var sp = new Sprite(new SpriteMaterial({ map: tx, depthTest: false, depthWrite: false })); sp.position.set(x, y, z); sp.scale.set(larg, larg * H / W, 1); sp.renderOrder = 10;
+  return sp;
+}
+function maisonOuverte(el, d, options) {
+  options = options || {};
+  var M = d.maison, ep = d.ep, P = M.p, A = d.A, B = d.B, epP = d.epP, niv = d.niv, es = d.es, COUPE = 1.1, ECART = d.etage ? 2.9 : 0, X0 = -M.dec;
+  function hauteurPour(l) { if (options.hauteur) return options.hauteur; var pl = el.closest && el.closest(".plein"); return pl && el.clientHeight > 80 ? el.clientHeight : Math.round(l * 0.86); }
+  var largeur = el.clientWidth || 340, hauteurV = hauteurPour(largeur);
+  var rendu = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!options.capture });
+  rendu.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); rendu.setSize(largeur, hauteurV);
+  rendu.toneMapping = ACESFilmicToneMapping; rendu.toneMappingExposure = 1.05; rendu.outputColorSpace = SRGBColorSpace;
+  rendu.shadowMap.enabled = true; rendu.shadowMap.type = PCFShadowMap;
+  el.innerHTML = ""; el.appendChild(rendu.domElement); rendu.domElement.style.display = "block"; rendu.domElement.style.width = "100%"; rendu.domElement.style.height = "auto";
+  var scene = new Scene(); scene.background = new Color(0xF1EFE8);
+  var mat = matieres(false);
+  var mMaison = d.pierre ? mat.pierres : new MeshStandardMaterial({ color: 0xDAD4C8, roughness: 0.95 }), coupeM = new MeshStandardMaterial({ color: 0xB3A68E, roughness: 1 }), coupeN = new MeshStandardMaterial({ color: 0xCDD3D9, roughness: 0.8 });
+  var carrelage = new MeshStandardMaterial({ color: 0xEDE6D8, roughness: 0.55 }), seuil = new MeshStandardMaterial({ color: 0xA9A39A, roughness: 0.9 });
+  var mMen = d.menuiserie === "blanc" ? mat.pvcBlanc : mat.alu, fil = new MeshBasicMaterial({ color: 0x8A8F99 });
+  var vitre = new MeshStandardMaterial({ color: 0x8DB8D6, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false });
+  var herbe = new MeshStandardMaterial({ color: 0x86A862, roughness: 1 }), marche = new MeshStandardMaterial({ color: 0xA67C50, roughness: 0.7 });
+  var rez = new Group(), haut = new Group(), fils = new Group(); scene.add(rez, haut, fils); haut.position.y = niv + ECART; haut.visible = !!d.etage;
+  /* un mur droit le long de X (sens "x") ou de Z (sens "z"), coupé à 1,10 m ; ouvertures {a, l, bas, h, porte} */
+  function mur(g, sens, u0, u1, c, epm, ouv, mt, mc) {
+    function pose(a, b, ya, yb) {
+      if (b - a < 0.005 || yb - ya < 0.005) return;
+      var lx = sens === "x" ? b - a : epm, lz = sens === "x" ? epm : b - a, x = sens === "x" ? (a + b) / 2 : c, z = sens === "x" ? c : (a + b) / 2;
+      g.add(boite(lx, yb - ya, lz, mt, x, (ya + yb) / 2, z));
+      if (yb >= COUPE - 0.001) g.add(boite(lx + 0.002, 0.02, lz + 0.002, mc, x, yb + 0.01, z, false));
+    }
+    var o = (ouv || []).filter(function (w) { return w.a + w.l > u0 && w.a < u1; }).sort(function (p, q) { return p.a - q.a; }), u = u0;
+    o.forEach(function (w) {
+      var a = Math.max(u, w.a), b = Math.min(u1, w.a + w.l), bas = Math.max(0, w.bas), haut2 = Math.min(w.bas + w.h, COUPE);
+      if (b <= a) return;
+      pose(u, a, 0, COUPE); pose(a, b, 0, Math.min(bas, COUPE)); if (w.bas + w.h < COUPE) pose(a, b, w.bas + w.h, COUPE);
+      var x = sens === "x" ? (a + b) / 2 : c, z = sens === "x" ? c : (a + b) / 2;
+      if (w.porte) g.add(boite(sens === "x" ? b - a : epm, 0.02, sens === "x" ? epm : b - a, seuil, x, 0.01, z, false));
+      else if (haut2 > bas) {
+        var v = boite(sens === "x" ? b - a : 0.02, haut2 - bas, sens === "x" ? 0.02 : b - a, vitre, x, (bas + haut2) / 2, z, false); v.renderOrder = 2; g.add(v);
+        g.add(boite(sens === "x" ? b - a + 0.04 : epm + 0.03, 0.035, sens === "x" ? epm + 0.03 : b - a + 0.04, mMen, x, bas - 0.0175, z, false));
+      }
+      u = b;
+    });
+    pose(u, u1, 0, COUPE);
+  }
+  function ouvMaison(etage) {
+    return (M.ouv || []).filter(function (o) { return etage ? o.allege >= niv - 0.3 : o.allege < niv - 0.3; })
+      .map(function (o) { return { a: X0 + o.pos, l: o.l, bas: etage ? o.allege - niv : o.allege, h: o.h, porte: o.type === "porte" }; });
+  }
+  function mursMaison(g, etage) {
+    mur(g, "x", X0, X0 + M.l, -ep / 2, ep, ouvMaison(etage), mMaison, coupeM);
+    mur(g, "x", X0, X0 + M.l, -P + ep / 2, ep, [], mMaison, coupeM);
+    mur(g, "z", -P + ep, -ep, X0 + ep / 2, ep, [], mMaison, coupeM);
+    mur(g, "z", -P + ep, -ep, X0 + M.l - ep / 2, ep, [], mMaison, coupeM);
+  }
+  /* sol dehors */
+  var sol = new Mesh(new PlaneGeometry(40, 40), herbe); sol.rotation.x = -Math.PI / 2; sol.position.set(X0 + M.l / 2, -0.03, (B - P) / 2); sol.receiveShadow = true; scene.add(sol);
+  /* ---- rez-de-chaussée de la maison ---- */
+  var li = M.l - 2 * ep, pi = P - 2 * ep;
+  rez.add(boite(li, 0.04, pi, mat.parquet, X0 + M.l / 2, 0.02, -P / 2));
+  mursMaison(rez, false);
+  /* l'escalier : une marche pleine par hauteur, du pied à la dernière marche */
+  if (es) {
+    var xe = X0 + (es.u0 + es.u1) / 2;
+    for (var k = 0; k < es.n - 1; k++) {
+      var hk = (k + 1) * es.hr, va = es.avant ? es.v0 + k * es.g : es.v1 - (k + 1) * es.g;
+      rez.add(boite(es.u1 - es.u0, hk, es.g + 0.005, marche, xe, hk / 2, -(va + es.g / 2)));
+    }
+  }
+  /* ---- la nouvelle pièce, devant ---- */
+  var eg = d.fermer.g ? epP : 0, ed = d.fermer.d ? epP : 0, ef = d.fermer.f ? epP : 0;
+  rez.add(boite(A - eg - ed, 0.04, B - ef, carrelage, (eg + A - ed) / 2, 0.02, (B - ef) / 2));
+  function ouvPiece(k) { return (d.ouvertures || []).filter(function (o) { return o.mur === k; }).map(function (o) { return { a: o.pos, l: o.l, bas: o.allege, h: o.h, porte: o.type !== "fenetre" && o.type !== "baie" ? true : false, baie: o.type === "baie" }; }); }
+  ["g", "d", "f"].forEach(function (k) {
+    var neuf = d.fermer[k], mt = neuf ? mat.dedans : mat.existant, mc = neuf ? coupeN : coupeM, o = neuf ? ouvPiece(k) : [];
+    if (k === "f") mur(rez, "x", 0, A, B - epP / 2, epP, o, mt, mc);
+    else mur(rez, "z", 0, B - ef, k === "g" ? epP / 2 : A - epP / 2, epP, o, mt, mc);
+  });
+  /* ---- l'étage ---- */
+  if (d.etage) {
+    var dalle = function (u0, u1, v0, v1) { if (u1 - u0 > 0.01 && v1 - v0 > 0.01) haut.add(boite(u1 - u0, 0.12, v1 - v0, mat.parquet, X0 + (u0 + u1) / 2, -0.06, -(v0 + v1) / 2)); };
+    if (es) {
+      dalle(ep, es.u0, ep, P - ep); dalle(es.u1, M.l - ep, ep, P - ep);
+      dalle(es.u0, es.u1, ep, es.t0); dalle(es.u0, es.u1, es.t1, P - ep);
+      /* garde-corps : le long du trou, et au bout où l'on n'arrive pas */
+      var uc = es.u0 <= ep + 0.01 ? es.u1 : es.u0, vb = es.avant ? es.t0 : es.t1, nb = Math.max(2, Math.round((es.t1 - es.t0) / 0.11));
+      for (var r = 0; r <= nb; r++) haut.add(boite(0.025, 0.9, 0.025, mat.fer, X0 + uc, 0.45, -(es.t0 + (es.t1 - es.t0) * r / nb)));
+      haut.add(boite(0.05, 0.04, es.t1 - es.t0 + 0.03, mat.fer, X0 + uc, 0.92, -(es.t0 + es.t1) / 2));
+      for (var q = 0; q <= 7; q++) haut.add(boite(0.025, 0.9, 0.025, mat.fer, X0 + es.u0 + (es.u1 - es.u0) * q / 7, 0.45, -vb));
+      haut.add(boite(es.u1 - es.u0, 0.04, 0.05, mat.fer, X0 + (es.u0 + es.u1) / 2, 0.92, -vb));
+    } else dalle(ep, M.l - ep, ep, P - ep);
+    mursMaison(haut, true);
+    /* fils entre les deux niveaux, aux coins de la maison */
+    [[X0, 0], [X0 + M.l, 0], [X0, -P], [X0 + M.l, -P]].forEach(function (c) { fils.add(boite(0.02, ECART + niv - COUPE, 0.02, fil, c[0], COUPE + (ECART + niv - COUPE) / 2, c[1], false)); });
+  }
+  /* les surfaces */
+  var T = d.textes || {};
+  if (T.rez) rez.add(etiquetteSurface(["Rez-de-chaussée", T.rez], X0 + M.l / 2 + 0.5, 2.2, -P / 2 + 0.2, 2.9));
+  if (T.piece) rez.add(etiquetteSurface(["Nouvelle pièce", T.piece], A / 2, 1.95, (B - ef) / 2 + 0.2, 2.9));
+  if (T.etage && d.etage) haut.add(etiquetteSurface(["Étage", T.etage], X0 + M.l / 2 + 0.5, 2.1, -P / 2 + 0.5, 2.8));
+  /* lumière */
+  scene.add(new HemisphereLight(0xffffff, 0xB0A890, 1.5));
+  var soleil = new DirectionalLight(0xFFF4E6, 2.2), cx = (Math.min(X0, 0) + Math.max(X0 + M.l, A)) / 2, cz = (B - P) / 2;
+  soleil.position.set(cx - 7, 15, cz + 10); soleil.target.position.set(cx, 0, cz); scene.add(soleil, soleil.target);
+  soleil.castShadow = true; soleil.shadow.mapSize.set(2048, 2048); var sc = soleil.shadow.camera; sc.left = -13; sc.right = 13; sc.top = 13; sc.bottom = -13; sc.near = 1; sc.far = 50;
+  soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.02;
+  scene.add(new AmbientLight(0xffffff, 0.2));
+  var cam = new PerspectiveCamera(40, largeur / hauteurV, 0.05, 200), ctrl = new OrbitControls(cam, rendu.domElement);
+  ctrl.enableDamping = false; ctrl.enablePan = true; ctrl.screenSpacePanning = true; ctrl.minDistance = 3; ctrl.maxDistance = 45; ctrl.maxPolarAngle = Math.PI / 2 - 0.04;
+  function afficher() { rendu.render(scene, cam); }
+  ctrl.addEventListener("change", afficher);
+  var xmin = Math.min(X0, 0), xmax = Math.max(X0 + M.l, A), vue = "tout";
+  function regarder(v) {
+    vue = v === "etage" && !d.etage ? "tout" : v;
+    rez.visible = vue !== "etage"; haut.visible = !!d.etage && vue !== "rez"; fils.visible = vue === "tout";
+    var tx = (xmin + xmax) / 2, ty, tz, r, f;
+    if (vue === "etage") { tz = -P / 2; ty = niv + ECART + 0.4; r = Math.max(M.l, P) * 0.64; f = 50; }
+    else if (vue === "rez") { tz = (B - P) / 2; ty = 0.5; r = Math.max(xmax - xmin, P + B) * 0.58; f = 50; }
+    else { tz = (B - P) / 2 - 0.3; ty = (niv + ECART + COUPE) * 0.5; r = Math.max(xmax - xmin, P + B, niv + ECART + COUPE) * 0.72; f = 30; }
+    var t = -30 * Math.PI / 180, fr = f * Math.PI / 180, D2 = r / Math.tan(cam.fov / 2 * Math.PI / 180) / Math.min(1, cam.aspect) * 1.05;
+    ctrl.target.set(tx, ty, tz);
+    cam.position.set(tx + Math.sin(t) * Math.cos(fr) * D2, ty + Math.sin(fr) * D2, tz + Math.cos(t) * Math.cos(fr) * D2);
+    cam.lookAt(ctrl.target); ctrl.update(); afficher();
+  }
+  regarder(options.vue || "tout");
+  /* en passant au plein écran (ou en revenant), on recadre la vue choisie */
+  function taille() { var l = el.clientWidth || largeur, h = hauteurPour(l); rendu.setSize(l, h); cam.aspect = l / h; cam.updateProjectionMatrix(); regarder(vue); }
+  return {
+    regarder: regarder, afficher: afficher, taille: taille, canvas: rendu.domElement,
+    detruire: function () {
+      ctrl.dispose();
+      scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(function (m) { Object.keys(m).forEach(function (k) { if (m[k] && m[k].isTexture) m[k].dispose(); }); m.dispose(); }); });
+      rendu.dispose(); if (rendu.forceContextLoss) rendu.forceContextLoss(); el.innerHTML = "";
+    }
+  };
+}
+window.Piece3D = { monter: monter, maison: maisonOuverte };
