@@ -644,7 +644,7 @@ function conseils() {
    et à mesure : les autres lignes restent écrites dans materielTout() mais ne sont plus comptées ni affichées. */
 var CLES_GARDEES = ["acier.montant.", "acier.assise", "acier.lisse", "acier.divers", "acier.poutre.", "acier.lambourde.", "acier.chevron.",
   "bois.montant.", "bois.assise", "bois.lisse", "bois.divers", "toit.poutre.", "toit.lambourde.", "toit.chevron.",
-  "alu.poteau", "alu.rail", "alu.divers", "par.acier", "par.beton", "par.linteau.", "toit.panneau", "toit.divers"];
+  "alu.poteau", "alu.rail", "alu.divers", "par.acier", "par.beton", "par.linteau.", "toit.panneau", "toit.divers", "facade."];
 function gardee(x) { return x.groupe === "Ouvertures" || CLES_GARDEES.some(function (c) { return x.cle.indexOf(c) === 0; }); }
 function materiel() {
   return materielTout().filter(gardee).map(function (x) {
@@ -709,6 +709,13 @@ function materielTout() {
     else add(G, "bois.bardage", "Bardage extérieur", haut(net * 1.1), "m²", 28);
     add(G, "bois.platre", "Plaques de plâtre (2,50 × 1,20)", haut(net * 1.1 / 3) + enPlus, "plaques", 8);
     add(G, K + "divers", acier ? "Vis autoperceuses, équerres, bandes, joints" : "Vis, équerres, bandes, joints", haut(brut), "m² de mur", acier ? 7 : 6);
+    /* l'habillage dehors : panneaux sandwich de façade et leurs finitions (V39) */
+    var bd = bardage();
+    add(G, "facade.panneau", "Panneaux sandwich de façade 200 mm", bd.pf.n, "panneaux", 0);
+    add(G, "facade.corniere", "Cornières d'angle (3 m)", bd.coins, "cornières", 0);
+    add(G, "facade.bavette", "Bavettes de départ, en bas des murs (3 m)", par(bd.bas, 3), "bandes", 0);
+    add(G, "facade.encadrement", "Encadrements des ouvertures (3 m)", par(bd.encad + bd.appuis, 3), "bandes", 0);
+    add(G, "facade.finition", "Finition en haut des murs (3 m)", par(bd.haut, 3), "bandes", 0);
   } else if (murs.length && D.murs === "alu") {
     var poteaux = somme(function (x) { return haut(x.L / 1.2) + 1; }) - angles;
     add(G, "alu.poteau", "Poteaux alu (jusqu'à " + m(Hm) + " m)", poteaux, "pièces", 55);
@@ -1486,7 +1493,7 @@ function aPreparer(e, P) {
   if (e === 4) { lot("Chevrons", de(["chevron"])); var c = de(["chevron"])[0]; if (c) t += ligneTexte("D'axe en axe", cm(c.ecart) + " cm"); mat("toit.divers"); }
   if (e === 5) mat("bois.osb", "acier.pont", "bois.pluie", K + "divers");
   if (e === 6) mat("toit.panneau", "toit.solin", "toit.gouttiere", "toit.divers");
-  if (e === 7) mat("ouv.", "bois.tasseau", "bois.enduit", "bois.bardage", "bois.isolant", "bois.vapeur", "bois.platre", "toit.plafond", "sol.");
+  if (e === 7) mat("ouv.", "facade.", "bois.tasseau", "bois.enduit", "bois.bardage", "bois.isolant", "bois.vapeur", "bois.platre", "toit.plafond", "sol.");
   return t;
 }
 var etape = 0;
@@ -1744,16 +1751,21 @@ function sectionPoutre() {
 var REC = null;
 function noter(def, nom, carac, qte, dessin) {
   if (!REC) return def;
-  REC.n++; var no = REC.lot + "." + REC.n; REC.lignes.push([no, nom, (carac || "").replace(/<[^>]+>/g, ""), qte, dessin || ""]); return no;
+  REC.n++; var no = REC.lot + "." + REC.n; REC.lignes.push([no, nom, (carac || "").replace(/<[^>]+>/g, ""), qte, dessin || "", typeof def === "string"]); return no;
 }
 function caracCarte(lg, puces) { return (lg ? "longueur " + lg + " · " : "") + puces.slice(0, 3).join(" · "); }
 function texteSur(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 var CHAMPS_CONTACT = [["nom", "Nom"], ["tel", "Téléphone"], ["mail", "Mail"], ["lieu", "Lieu du chantier"]];
-function devisComplet() {
+/* sansFix (V39) : le matériel principal seulement, sans les vis, pattes, chevilles, résine ni mastic (Manuel les prend à part) */
+function devisComplet(sansFix) {
   var acier = enAcier(), date = new Date().toLocaleDateString("fr-FR"), C = D.contact || {}, lots = [];
   function lot(titre, f) {
     REC = { lot: lots.length + 1, n: 0, lignes: [] };
-    try { f(); if (REC.lignes.length) lots.push({ no: REC.lot, titre: titre, lignes: REC.lignes }); } finally { REC = null; }
+    try {
+      f(); var lg = sansFix ? REC.lignes.filter(function (x) { return !x[5]; }) : REC.lignes;
+      lg.forEach(function (x, i) { x[0] = REC.lot + "." + (i + 1); });
+      if (lg.length) lots.push({ no: REC.lot, titre: titre, lignes: lg });
+    } finally { REC = null; }
   }
   lot(acier ? "Structure métallique" : "Structure en bois", devisBarres);
   if (!D.toit) lot("Toiture", devisToitPrix);
@@ -1768,20 +1780,20 @@ function devisComplet() {
       }).join("") +
       '<tr class="dsous"><td colspan="5">Sous-total ' + l.titre.toLowerCase() + ', HT</td>' + vide + '</tr>';
   }).join("");
-  return '<section class="pdev pbar pcomp"><div class="dtete"><div class="dsur">Demande de devis · le ' + date + '</div><h1>Matériel à fournir pour une pièce en plus</h1></div>' +
+  return '<section class="pdev pbar pcomp"><div class="dtete"><div class="dsur">Demande de devis · le ' + date + '</div><h1>' + (sansFix ? "Matériel principal pour une pièce en plus" : "Matériel à fournir pour une pièce en plus") + '</h1></div>' +
     '<div class="dcoord">' + CHAMPS_CONTACT.map(function (c) { return '<div><small>' + c[1] + '</small>' + texteSur(C[c[0]] || "") + '</div>'; }).join("") + '</div>' +
     '<p class="dlettre">Madame, Monsieur,<br>Je construis moi-même une pièce fermée de <b>' + m(D.A) + ' × ' + m(D.B) + ' m</b> contre ma maison' + (murPierre() ? " (murs en pierre de 60 cm montés à la chaux)" : "") + lieu +
     (D.toit ? "" : ', hauteur ' + m(D.H) + ' m contre la maison et ' + m(D.Hf) + ' m devant') + '. Pourriez-vous m\'établir un <b>devis pour la fourniture du matériel ci-dessous</b> : ' + listeNoms + ' ? ' +
-    'Fourniture seule, sans la pose, <b>livraison comprise</b>. Merci d\'indiquer le prix de chaque ligne, le délai et la durée de validité de votre offre, et de me signaler tout article manquant ou mieux adapté.<br>Je vous remercie par avance.</p>' +
+    'Fourniture seule, sans la pose, <b>livraison comprise</b>' + (sansFix ? ", <b>sans la visserie ni les fixations</b>, que je prendrai à part" : "") + '. Merci d\'indiquer le prix de chaque ligne, le délai et la durée de validité de votre offre, et de me signaler tout article manquant ou mieux adapté.<br>Je vous remercie par avance.</p>' +
     '<div class="dbordbox"><table class="dbord"><thead><tr><th>N°</th><th>Dessin</th><th>Article</th><th>Quantité</th><th>Prix unit. HT</th><th>Total HT</th></tr></thead><tbody>' + corps + '</tbody></table></div>' +
     '<div class="bbas">' + ["Total HT", "Livraison", "TVA", "Total TTC", "Délai de livraison", "Offre valable jusqu'au"].map(function (t) { return '<div>' + t + '<i></i></div>'; }).join("") + '</div>' +
     '<div class="dboite"><b>Merci de préciser dans votre devis</b><ul>' +
     '<li>Les sections sont des propositions courantes : merci de les confirmer, ou de m\'en proposer d\'autres, selon la neige et le vent du lieu' + (D.toit ? "" : " (poutre du devant : " + m(porteePoutre()) + " m sans appui)") + '.</li>' +
     (D.toit ? "" : '<li>Un panneau de toit qui accepte une pente de ' + dec(pente() * 100, 1) + ' %.</li>') +
     (mursFermes().length ? '<li>Si le panneau de façade de 200 mm n\'existe pas chez vous, la plus forte épaisseur proposée, et sa couleur.</li>' : "") +
-    (murPierre() ? '<li>Le mur de la maison est en pierre montée à la chaux : merci de me confirmer la résine, les tamis et la longueur des tiges pour bien tenir dans la pierre.</li>' : "") +
-    '<li>Les nombres de vis et de pattes sont estimés : merci de les ajuster.</li></ul></div>' +
-    '<div class="dpied"><span>Demande de devis · matériel à fournir · ' + date + '</span><span>Dessins de principe · quantités comptées avec les chutes</span></div></section>';
+    (murPierre() && !sansFix ? '<li>Le mur de la maison est en pierre montée à la chaux : merci de me confirmer la résine, les tamis et la longueur des tiges pour bien tenir dans la pierre.</li>' : "") +
+    (sansFix ? "" : '<li>Les nombres de vis et de pattes sont estimés : merci de les ajuster.</li>') + '</ul></div>' +
+    '<div class="dpied"><span>Demande de devis · ' + (sansFix ? "matériel principal" : "matériel à fournir") + ' · ' + date + '</span><span>Dessins de principe · quantités comptées avec les chutes</span></div></section>';
 }
 /* ---- la demande de prix simple : les barres de la structure, avec leur dessin (V20) ---- */
 var devisMode = "barres";
@@ -1961,6 +1973,14 @@ function panneauxFacade() {
   var longueurs = Object.keys(lg).map(Number).sort(function (a, b) { return b - a; });
   return { surf: surf, n: longueurs.reduce(function (s, l) { return s + lg[l]; }, 0), longueurs: longueurs.map(function (l) { return [l, lg[l]]; }), petits: petits, vis: vis };
 }
+/* l'habillage des murs en panneaux de façade (V39) : les mêmes nombres pour la liste d'achats et la demande de prix */
+function bardage() {
+  var b = { pf: panneauxFacade(), coins: coinsMurs(), bas: 0, encad: 0, appuis: 0, haut: 0 };
+  mursFermes().forEach(function (k) { b.bas += longueur(k); b.haut += longueur(k); });
+  D.ouvertures.forEach(function (o) { if (!D.fermer[o.mur]) return; if (!o.allege) b.bas -= o.l; b.encad += 2 * o.h + o.l; if (o.allege) b.appuis += o.l; });
+  b.bas = Math.max(0, b.bas); b.mastic = Math.max(1, Math.ceil((b.encad + b.appuis + b.bas) / 8));
+  return b;
+}
 /* dessins */
 function dessinPanneauFacade() {
   var t = forme([[40, 70], [230, 40], [290, 58], [100, 88]], "#E9ECEF", "#4a5560") +
@@ -2026,16 +2046,14 @@ function devisMursPrix() {
     "Longueurs : " + pf.longueurs.map(function (l) { return l[1] + " × " + m(l[0]) + " m"; }).join(", "),
     "Surface des murs : ≈ " + dec(pf.surf, 1) + " m² (ouvertures déduites)",
     "Couleur au choix (ex. gris clair ou anthracite)"]);
-  var coins = coinsMurs(), bas = 0, encad = 0, appuis = 0, haut = 0;
-  murs.forEach(function (k) { bas += longueur(k); haut += longueur(k); });
-  D.ouvertures.forEach(function (o) { if (!D.fermer[o.mur]) return; if (!o.allege) bas -= o.l; encad += 2 * o.h + o.l; if (o.allege) appuis += o.l; });
+  var bd = bardage(), coins = bd.coins, bas = bd.bas, encad = bd.encad, appuis = bd.appuis, haut = bd.haut;
   var i = 2;
   if (coins) html += carte(i++, dessinCorniere(), "Cornières d'angle", "3,00 m", coins + (coins > 1 ? " cornières" : " cornière"), ["Pour habiller les coins extérieurs des murs", "Cornière acier laqué 0,75 mm, ailes 250 × 250 mm, couleur des panneaux", "Hauteur à couvrir : " + m(D.Hf) + " m"]);
   html += carte(i++, dessinBavette(), "Bavette de départ (en bas)", "3,00 m", par(Math.max(0, bas), 3) + " bandes", ["Le long du bas des murs : l'eau ne rentre pas sous les panneaux", "Bavette acier laqué 0,75 mm, développé ≈ 300 mm, couleur des panneaux", "Longueur à couvrir : ≈ " + dec(Math.max(0, bas), 1) + " m (portes et baie déduites)"]);
   html += carte(i++, dessinEncadrement(), "Encadrements des ouvertures", "3,00 m", par(encad + appuis, 3) + " bandes", ["Autour de la baie, des portes et des fenêtres", "Tôle pliée acier laqué 0,75 mm, développé ≈ 300 mm, couleur des panneaux ou des menuiseries", "≈ " + dec(encad, 1) + " m d'encadrement" + (appuis ? " + " + dec(appuis, 1) + " m d'appuis de fenêtre" : "")]);
   html += carte(i++, dessinCorniere(), "Finition en haut des murs", "3,00 m", par(haut, 3) + " bandes", ["Profil de finition sous le toit, sur le haut des panneaux", "Acier laqué 0,75 mm, développé ≈ 250 mm, couleur des panneaux", "Longueur à couvrir : ≈ " + dec(haut, 1) + " m"]);
   /* fixations */
-  var kv = acier ? "visFacadeA" : "visFacadeB", fx = [[kv, pf.vis], ["mastic", Math.max(1, Math.ceil((encad + appuis + bas) / 8))]];
+  var kv = acier ? "visFacadeA" : "visFacadeB", fx = [[kv, pf.vis], ["mastic", bd.mastic]];
   var fixHtml = fx.map(function (u, j) {
     var f = FIXATIONS[u[0]], n = u[1];
     var dz = dessinFix(u[0]);
@@ -2057,22 +2075,22 @@ var devisMat = null;
 function matDevis() { if (devisMat !== "acier" && devisMat !== "bois") devisMat = D.murs === "bois" ? "bois" : "acier"; return devisMat; }
 function devisDoc() {
   var avant = D.murs; D.murs = matDevis();
-  try { return devisMode === "complet" ? devisComplet() : devisMode === "toit" && !D.toit ? devisToitPrix() : devisMode === "murs" ? devisMursPrix() : devisMode === "plan" ? devisPages() : devisBarres(); }
+  try { return devisMode === "complet" ? devisComplet() : devisMode === "principal" ? devisComplet(true) : devisMode === "toit" && !D.toit ? devisToitPrix() : devisMode === "murs" ? devisMursPrix() : devisMode === "plan" ? devisPages() : devisBarres(); }
   finally { D.murs = avant; }
 }
 function ecranDevis(z) {
   if (!enOssature()) { z.innerHTML = SANS_BOIS; return; }
   var mat = matDevis(), avant = D.murs; D.murs = mat;
   if (devisMode === "toit" && D.toit) devisMode = "barres";
-  var mode = devisMode, desc = { complet: "La demande de devis à donner au fournisseur : une lettre, puis tout le matériel à acheter (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Sans les plans.", barres: "Une page simple, avec le dessin de chaque " + (enAcier() ? "barre" : "pièce") + " et ses fixations, pour demander un prix au vendeur.", toit: "Une page simple pour le toit : les panneaux de bac acier, le solin, la gouttière et leurs fixations, avec leur dessin.", murs: "Une page simple pour les murs en bac acier isolé : les panneaux de façade, leurs finitions et leurs fixations, avec le dessin des murs.", plan: "Le plan de votre ossature, avec les pièces à couper et la liste des pièces, à envoyer pour <b>un devis</b>." };
+  var mode = devisMode, desc = { principal: "La même demande de devis, avec seulement le matériel principal (barres, toit, murs) : sans les vis, pattes, chevilles, résine ni mastic, que vous prendrez à part.", complet: "La demande de devis à donner au fournisseur : une lettre, puis tout le matériel à acheter (barres, toit, murs), chaque article avec son dessin et les cases de prix en face. Sans les plans.", barres: "Une page simple, avec le dessin de chaque " + (enAcier() ? "barre" : "pièce") + " et ses fixations, pour demander un prix au vendeur.", toit: "Une page simple pour le toit : les panneaux de bac acier, le solin, la gouttière et leurs fixations, avec leur dessin.", murs: "Une page simple pour les murs en bac acier isolé : les panneaux de façade, leurs finitions et leurs fixations, avec le dessin des murs.", plan: "Le plan de votre ossature, avec les pièces à couper et la liste des pièces, à envoyer pour <b>un devis</b>." };
   var htmlEnTete = '<p class="note" style="margin:0 0 4px">La structure :</p><div class="choix" role="group" aria-label="Acier ou bois" style="margin:0 0 10px">' +
     [["acier", "Acier"], ["bois", "Bois"]].map(function (v) { return '<button type="button" data-devis-mat="' + v[0] + '" aria-pressed="' + (mat === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
     '<p class="note" style="margin:0 0 4px">Le document :</p>';
   D.murs = avant;
   z.innerHTML = alertes() + htmlEnTete + '<div class="choix" role="group" aria-label="Quel document" style="margin:0 0 10px">' +
-    [["complet", "Demande complète"], ["barres", "Ossature"]].concat(D.toit ? [] : [["toit", "Toit"]], [["murs", "Murs"], ["plan", "Plan complet"]]).map(function (v) { return '<button type="button" data-devis="' + v[0] + '" aria-pressed="' + (devisMode === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
+    [["complet", "Demande complète"], ["principal", "Sans les vis"], ["barres", "Ossature"]].concat(D.toit ? [] : [["toit", "Toit"]], [["murs", "Murs"], ["plan", "Plan complet"]]).map(function (v) { return '<button type="button" data-devis="' + v[0] + '" aria-pressed="' + (devisMode === v[0]) + '">' + v[1] + '</button>'; }).join("") + '</div>' +
     '<div class="carte"><p style="margin-top:0">' + desc[mode] + ' Il suit vos mesures : refaites-le après chaque changement.</p>' +
-    (mode === "complet" ? '<p style="margin:0 0 2px"><b>Vos coordonnées</b>, imprimées en haut de la demande (elles restent sur ce téléphone) :</p>' +
+    (mode === "complet" || mode === "principal" ? '<p style="margin:0 0 2px"><b>Vos coordonnées</b>, imprimées en haut de la demande (elles restent sur ce téléphone) :</p>' +
       CHAMPS_CONTACT.map(function (c) { return '<label class="champ-contact">' + c[1] + '<input type="' + (c[0] === "mail" ? "email" : c[0] === "tel" ? "tel" : "text") + '" data-contact="' + c[0] + '" maxlength="80" value="' + texteSur((D.contact || {})[c[0]] || "") + '"></label>'; }).join("") + '<p></p>' : "") +
     '<div class="deux"><button type="button" class="bouton" id="impDevis">Imprimer</button><button type="button" class="bouton clair" id="pdfDevis">Enregistrer en PDF</button></div><p class="note">Imprimer : choisissez votre imprimante. Enregistrer en PDF : dans la fenêtre qui s\'ouvre, choisissez « Enregistrer au format PDF » ; le fichier se range dans vos téléchargements, prêt à envoyer par mail.</p></div>' +
     '<div class="devis-ecran">' + devisDoc() + '</div>';
@@ -2301,6 +2319,11 @@ function dessinToitCote(points, choisie) {
    photos : mots cherchés sur internet ; dessin : le grand dessin. L'ordre est celui des listes. */
 var FICHES = [
   /* murs en bois ou en acier, de dehors vers dedans */
+  { id: "panneau-facade", on: "mur", cles: ["facade.panneau"], nom: "Panneaux sandwich de façade", court: "Le mur dehors et l'isolant en un seul panneau.", quoi: "Deux tôles d'acier laquées avec une mousse isolante au milieu, comme le toit mais pour les murs.", sert: "Ils ferment, isolent et finissent les murs en une seule pose, sans peinture.", demander: "Panneaux sandwich de façade 200 mm, âme PIR, largeur utile 1,00 m, coupés aux longueurs de la liste", note: "Si le 200 mm n'existe pas chez le vendeur, prenez la plus forte épaisseur proposée.", poser: "À l'horizontale, de bas en haut, emboîtés les uns dans les autres, vissés dans chaque montant.", photos: "panneau sandwich façade 200 mm", dessin: function () { return dessinPanneauFacade(); } },
+  { id: "corniere-facade", on: "mur", cles: ["facade.corniere"], nom: "Cornières d'angle", court: "Elles habillent les coins des murs.", quoi: "Une tôle pliée en angle droit, de la couleur des panneaux.", sert: "Elle cache et protège le bout des panneaux dans les coins.", demander: "Cornières d'angle extérieur en acier laqué 0,75 mm, ailes 250 × 250 mm, longueur 3 m", note: "Même couleur que les panneaux.", poser: "Vissée de chaque côté du coin, joint de mastic derrière.", photos: "cornière angle panneau sandwich façade", dessin: function () { return dessinCorniere(); } },
+  { id: "bavette-facade", on: "mur", cles: ["facade.bavette"], nom: "Bavettes de départ", court: "En bas des murs : l'eau ne rentre pas sous les panneaux.", quoi: "Une tôle pliée avec un petit bec (larmier).", sert: "Elle éloigne l'eau du bas du mur.", demander: "Bavettes de départ en acier laqué 0,75 mm, développé ≈ 300 mm, longueur 3 m", note: "Posées avant la première rangée de panneaux.", poser: "Vissée sur le rail du bas, la première rangée de panneaux posée dessus.", photos: "bavette départ bardage panneau sandwich", dessin: function () { return dessinBavette(); } },
+  { id: "encadrement-facade", on: "mur", cles: ["facade.encadrement"], nom: "Encadrements des ouvertures", court: "Le tour de la baie, des portes et des fenêtres.", quoi: "Des tôles pliées qui habillent l'épaisseur du mur autour des ouvertures.", sert: "Elles finissent proprement les découpes et protègent de l'eau.", demander: "Tôles pliées d'encadrement en acier laqué 0,75 mm, développé ≈ 300 mm, longueur 3 m", note: "Couleur des panneaux ou des menuiseries.", poser: "Après les panneaux, avant les menuiseries, avec un joint de mastic.", photos: "encadrement fenêtre panneau sandwich bavette", dessin: function () { return dessinEncadrement(); } },
+  { id: "finition-facade", on: "mur", cles: ["facade.finition"], nom: "Finition en haut des murs", court: "Le profil sous le toit, au-dessus des panneaux.", quoi: "Une tôle pliée de la couleur des panneaux.", sert: "Elle ferme le haut des panneaux sous le toit.", demander: "Profil de finition en acier laqué 0,75 mm, développé ≈ 250 mm, longueur 3 m", note: "Même couleur que les panneaux.", poser: "Vissé en haut, après la dernière rangée de panneaux.", photos: "profil finition haut bardage panneau sandwich", dessin: function () { return dessinCorniere(); } },
   { id: "enduit", on: "mur", cles: ["bois.enduit"], nom: "Enduit extérieur", court: "La finition colorée, comme sur la maison.", quoi: "La couche de finition, posée sur un support fait pour elle.", sert: "Il protège le mur dehors et lui donne l'aspect de la maison.", demander: "Un système d'enduit pour ossature bois (support, sous-enduit et finition)", note: "Un enduit prévu pour un mur en parpaing ne convient pas ici.", poser: "Suivre la notice du fabricant. Jamais sous la pluie ni quand il gèle.", photos: "enduit extérieur sur ossature bois support", dessin: function () { return DESSINS.plaque("enduit"); } },
   { id: "bardage", on: "mur", cles: ["bois.bardage"], nom: "Bardage bois", court: "Des lames de bois posées en façade.", quoi: "Des lames de bois qui habillent le mur dehors.", sert: "Il protège le mur de la pluie et du soleil.", demander: "Lames de bardage extérieur, bois durable ou traité classe 3", note: "« Classe 3 » : bois fait pour rester dehors, sans toucher le sol.", poser: "Les visser ou les clouer sur les tasseaux avec des fixations inoxydables.", photos: "lames de bardage bois extérieur", dessin: function () { return DESSINS.plaque("bardage"); } },
   { id: "tasseaux", on: "mur", cles: ["bois.tasseau"], nom: "Tasseaux", court: "Baguettes de bois : un vide d'air pour que le mur sèche.", quoi: "De petites baguettes de bois.", sert: "Posés sur le pare-pluie, ils laissent un vide d'air derrière la finition : le mur peut sécher.", demander: "Tasseaux traités pour l'extérieur (classe 3)", note: "L'épaisseur dépend de la finition choisie.", poser: "Les visser à travers le pare-pluie, dans les montants.", photos: "tasseaux bois traité classe 3 bardage", dessin: function () { return DESSINS.barres(4, BOIS_T, 14, 20); } },
@@ -2489,6 +2512,16 @@ function conditionnement(f, n) {
 
 function bois(sec, l, qualite, dens) { return 0.045 * sec / 1000 * l * (dens || 470); }
 var ACHATS = {
+  /* l'habillage des murs (V39) : panneaux de façade et tôles pliées */
+  "panneau-facade": function (x) { var pf = bardage().pf, lg = pf.longueurs.map(function (l) { return l[1] + " × " + m(l[0]) + " m"; }).join(", ");
+    return { rayon: "facade", ref: "Panneau sandwich de façade 200 mm, âme PIR, largeur utile 1,00 m · " + lg, ligne: "200 mm · largeur utile 1,00 m · " + lg,
+      specs: [["epaisseur", "Épaisseur", "200 mm", "âme PIR, ou la plus forte proposée"], ["largeur", "Largeur utile", "1,00 m", "posés à l'horizontale"], ["longueur", "Longueurs", lg, "coupés sur mesure"], ["surface", "Surface", "≈ " + dec(pf.surf, 1) + " m²", "ouvertures déduites"], ["couleur", "Parements", "acier laqué 0,5 / 0,4 mm", "couleur au choix"], ["poids", "Poids", "≈ " + kg(pf.surf * 1.1 * 14), "à deux"]],
+      poids: pf.surf * 1.1 * 14, fixe: [[enAcier() ? "visFacadeA" : "visFacadeB", pf.vis]],
+      savoir: ["Longueurs arrondies aux 5 cm" + (pf.petits ? " ; " + pf.petits + " petits morceaux (moins de 40 cm) se coupent dans les chutes" : "") + ".", "Ils arrivent laqués : pas de peinture à prévoir."] }; },
+  "corniere-facade": function (x) { return { rayon: "facade", ref: "Cornière d'angle extérieur acier laqué 0,75 mm, ailes 250 × 250 mm · 3,00 m", ligne: "0,75 mm · 250 × 250 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Ailes", "250 × 250 mm", "panneau de 200 mm"], ["couleur", "Couleur", "celle des panneaux"]], savoir: [] }; },
+  "bavette-facade": function (x) { var b = bardage(); return { rayon: "facade", ref: "Bavette de départ acier laqué 0,75 mm, développé ≈ 300 mm · 3,00 m", ligne: "0,75 mm · développé ≈ 300 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Développé", "≈ 300 mm"], ["surface", "À couvrir", "≈ " + dec(b.bas, 1) + " m", "portes déduites"]], savoir: [] }; },
+  "encadrement-facade": function (x) { var b = bardage(); return { rayon: "facade", ref: "Tôle pliée d'encadrement acier laqué 0,75 mm, développé ≈ 300 mm · 3,00 m", ligne: "0,75 mm · développé ≈ 300 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Développé", "≈ 300 mm"], ["surface", "À couvrir", "≈ " + dec(b.encad + b.appuis, 1) + " m", "tour des ouvertures"]], fixe: [["mastic", b.mastic]], savoir: [] }; },
+  "finition-facade": function (x) { var b = bardage(); return { rayon: "facade", ref: "Profil de finition haute acier laqué 0,75 mm, développé ≈ 250 mm · 3,00 m", ligne: "0,75 mm · développé ≈ 250 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Développé", "≈ 250 mm"], ["surface", "À couvrir", "≈ " + dec(b.haut, 1) + " m"]], savoir: [] }; },
   /* ---- murs en bois ou en acier ---- */
   enduit: function (x) { return { rayon: "facade", ref: "Système d'enduit pour ossature : plaque support, sous-enduit armé et finition", ligne: "Pour " + dec(x.q) + " m² de mur · teinte à choisir",
     specs: [["surface", "Surface", dec(x.q) + " m²", "marge comprise"], ["couleur", "Teinte", "à choisir", "nuancier du fabricant"], ["epaisseur", "Lame d'air", "2 cm au moins", "derrière la plaque"], ["paquet", "Vendu", "au m²", "par éléments du système"]],
@@ -3173,6 +3206,7 @@ function ecranDossier(z) {
   if (oss) {
     G.push(["Demande de devis complète", "tout le matériel en un seul document, pour un fournisseur", [
       ["acier:complet", "dossier", "Structure acier, toit et murs", "chaque article avec son dessin et les cases de prix en face"],
+      ["acier:principal", "dossier", "Matériel principal, sans les vis", "barres, toit et murs ; les vis et fixations à part"],
       ["bois:complet", "dossier", "Structure bois, toit et murs", "la même chose avec une structure en bois"]]]);
     G.push(["Demandes de prix", "à envoyer au vendeur pour avoir un prix", [
       ["acier:barres", "ossature", "Ossature en acier", "barres, plan des montants, pattes et vis · 3 pages"],
@@ -3405,7 +3439,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V38", "date": "10/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures.", "Mur de la maison en pierre à la chaux (Mes mesures) : tiges M12 × 300 et M10 × 250 scellées à la résine avec tamis. Boutons « Imprimer » et « Enregistrer en PDF » sur les devis.", "Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison.", "Envoyer mon projet sur le PC ou un autre appareil (Mes documents, en bas) : un lien à s'envoyer par mail, qui ramène mesures, couleurs, prix et coordonnées."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V39", "date": "11/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Panneaux sandwich de façade, cornières, bavettes, encadrements et finitions dans le matériel à acheter. Nouvelle demande de devis « Sans les vis » : le matériel principal seulement.", "3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures.", "Mur de la maison en pierre à la chaux (Mes mesures) : tiges M12 × 300 et M10 × 250 scellées à la résine avec tamis. Boutons « Imprimer » et « Enregistrer en PDF » sur les devis.", "Maison : profondeur et hauteur du haut du toit réglables (Mes mesures, carte « La maison derrière ») ; le lien de modification peut donner toutes les mesures de la maison."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
