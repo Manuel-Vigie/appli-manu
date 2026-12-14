@@ -118,6 +118,13 @@ var DESSINS_TEX = {
       var cut = r() * h; x.fillRect(i * lb, cut, lb, 1.5);
     }
   }); },
+  /* V43 : panneaux sandwich de façade, posés à l'horizontale (un joint par mètre, fines nervures) */
+  facade: function (c) { return toile(256, 256, function (x, w, h) {
+    x.fillStyle = c ? "#D9DCD8" : "#9a9a9a"; x.fillRect(0, 0, w, h);
+    for (var y = 16; y < h; y += 32) { x.fillStyle = c ? "rgba(0,0,0,.05)" : "#8c8c8c"; x.fillRect(0, y, w, 2); }
+    x.fillStyle = c ? "#8E938F" : "#3a3a3a"; x.fillRect(0, 0, w, 4);
+    x.fillStyle = c ? "rgba(255,255,255,.55)" : "#b0b0b0"; x.fillRect(0, 4, w, 1);
+  }); },
   pierres: function (c) { return toile(256, 256, function (x, w, h) {
     x.fillStyle = c ? "#A99D88" : "#404040"; x.fillRect(0, 0, w, h);
     var r = hasard(31), y = 0;
@@ -149,7 +156,7 @@ function matieres(acier) {
     return new MeshStandardMaterial(Object.assign({ map: texture(nom, rep, true), bumpMap: texture(nom, rep, false), bumpScale: 1.2, roughness: 0.92, color: couleur || 0xffffff }, plus || {}));
   }
   return {
-    enduit: relief("enduit", [1, 1]), dedans: relief("blanc", [1, 1], 0xffffff, { roughness: 0.95, bumpScale: 0.3 }),
+    enduit: relief("enduit", [1, 1]), facade: relief("facade", [1, 1], 0xffffff, { roughness: 0.55, metalness: 0.15, bumpScale: 0.6 }), dedans: relief("blanc", [1, 1], 0xffffff, { roughness: 0.95, bumpScale: 0.3 }),
     tuiles: relief("tuiles", [1, 1], 0xffffff, { roughness: 0.8, bumpScale: 3 }),
     bac: new MeshStandardMaterial({ color: 0xA9502F, roughness: 0.5, metalness: 0.25 }),
     dessousBac: new MeshStandardMaterial({ color: 0xF2F2EE, roughness: 0.7, metalness: 0.1 }),
@@ -542,7 +549,9 @@ function construire(d, mat) {
   };
   var dessus = new Vector3(0, 1, 0);
   function repere(k) { var c = cotes[k]; return new Matrix4().makeBasis(c.u, dessus, c.w).setPosition(c.o); }
-  var finition = d.murs === "alu" ? null : d.fini === "bardage" ? "bardage" : "enduit";
+  var finition = d.murs === "alu" ? null : d.fini === "bardage" ? "bardage" : d.fini === "panneau" ? "panneau" : "enduit";
+  /* V43 : le nouveau sol (ossature) passe sous les murs ; les portes et fenêtres sont posées dessus */
+  var SO = d.solNeuf > 0 ? d.solNeuf : 0, SOL_FINI = SO ? SO + 0.016 : 0.11;
   ["g", "d", "f"].forEach(function (k) {
     if (!d.fermer[k]) {
       /* mur déjà là : un mur simple, sans ouverture */
@@ -551,7 +560,7 @@ function construire(d, mat) {
       var mx = new Mesh(uvMetres(new ExtrudeGeometry(sh, { depth: EPM, bevelEnabled: false }).applyMatrix4(repere(k)), 1), mat.existant); mx.castShadow = mx.receiveShadow = true; murs.add(mx);
       return;
     }
-    var c = cotes[k], L = k === "f" ? A : (d.fermer.f ? B - EPM : B), os = d.ouvertures.filter(function (o) { return o.mur === k; });
+    var c = cotes[k], L = k === "f" ? A : (d.fermer.f ? B - EPM : B), os = d.ouvertures.filter(function (o) { return o.mur === k; }).map(function (o) { return Object.assign({}, o, { allege: o.allege + SO }); });
     var sens = k === "g" || k === "f" ? -1 : 1;
     function contour() {
       var s = new Shape(), a = sens < 0 ? -L : 0, b = sens < 0 ? 0 : L;
@@ -566,7 +575,7 @@ function construire(d, mat) {
       var n = Math.ceil(L / 1.2);
       for (var i = 0; i <= n; i++) { var u = (sens < 0 ? -1 : 1) * L * i / n, hz = hauteur(k, L * i / n); var p = boite(0.07, hz, 0.1, mat.alu, 0, hz / 2, 0.06); p.applyMatrix4(R); p.position.add(new Vector3().copy(c.u).multiplyScalar(u)); murs.add(p); }
     } else {
-      var ext = new Mesh(uvMetres(new ExtrudeGeometry(contour(), { depth: 0.03, bevelEnabled: false }).applyMatrix4(R), 1), finition === "bardage" ? mat.bois : mat.enduit);
+      var ext = new Mesh(uvMetres(new ExtrudeGeometry(contour(), { depth: 0.03, bevelEnabled: false }).applyMatrix4(R), 1), finition === "bardage" ? mat.bois : finition === "panneau" ? mat.facade : mat.enduit);
       var inte = new Mesh(uvMetres(new ExtrudeGeometry(contour(), { depth: EPM - 0.03, bevelEnabled: false }).applyMatrix4(new Matrix4().makeTranslation(0, 0, 0.03)).applyMatrix4(R), 1), mat.dedans);
       ext.castShadow = inte.castShadow = ext.receiveShadow = inte.receiveShadow = true; murs.add(ext, inte);
     }
@@ -591,13 +600,13 @@ function construire(d, mat) {
 
   /* sol intérieur */
   if (d.sol) {
-    var sl = boite(A - 2 * EPM + 0.02, 0.11, B - (d.fermer.f ? EPM : 0), mat.parquet, A / 2, 0.055, (B - (d.fermer.f ? EPM : 0)) / 2, false);
+    var sl = boite(A - 2 * EPM + 0.02, SOL_FINI, B - (d.fermer.f ? EPM : 0), mat.parquet, A / 2, SOL_FINI / 2, (B - (d.fermer.f ? EPM : 0)) / 2, false);
     dedans.add(sl);
   }
 
   /* aménagement (V41) */
   if (d.amenagement && d.amenagement !== "non") {
-    dedans.add(amenager(d.amenagement, { x0: d.fermer.g ? EPM : 0.05, x1: A - (d.fermer.d ? EPM : 0.05), z0: 0, z1: B - (d.fermer.f ? EPM : 0.05) }, ouverturesPiece(d), d.sol ? 0.11 : 0,
+    dedans.add(amenager(d.amenagement, { x0: d.fermer.g ? EPM : 0.05, x1: A - (d.fermer.d ? EPM : 0.05), z0: 0, z1: B - (d.fermer.f ? EPM : 0.05) }, ouverturesPiece(d), d.sol ? SOL_FINI : 0,
       function (z) { return H + (Hf - H) * z / B - 0.25; }, false));
   }
   /* toit déjà là : une simple dalle grise en pente */
@@ -676,7 +685,10 @@ function construire(d, mat) {
   if (d.structure && d.structure.length) {
     var parCouleur = {};
     function matPiece(q) {
-      if (q.neuve) return parCouleur.neuve = parCouleur.neuve || new MeshStandardMaterial({ map: mat.bois.map, color: 0xF3BE38, emissive: 0x4a3300, roughness: 0.6, metalness: d.acier && q.t !== "solive" ? 0.4 : 0 });
+      if (q.neuve && q.t !== "verre") return parCouleur.neuve = parCouleur.neuve || new MeshStandardMaterial({ map: mat.bois.map, color: 0xF3BE38, emissive: 0x4a3300, roughness: 0.6, metalness: d.acier && q.t !== "solive" ? 0.4 : 0 });
+      /* V43 : le toit déjà posé (toit d'abord) reste très léger, pour voir la suite dessous */
+      if (q.faite && q.t === "couverture") return parCouleur.couvFaite = parCouleur.couvFaite || new MeshStandardMaterial({ color: 0xB9C6D3, roughness: 0.5, metalness: 0.3, transparent: true, opacity: 0.28, depthWrite: false });
+      if (q.faite) return parCouleur.faite = parCouleur.faite || new MeshStandardMaterial({ color: 0xB9C6D3, roughness: 0.5, metalness: d.acier ? 0.5 : 0, transparent: true, opacity: 0.75 });
       if (q.t === "cadre") return d.menuiserie === "blanc" ? mat.pvcBlanc : mat.alu; if (q.t === "verre") return mat.vitre; if (q.t === "osb") return mat.osb; if (q.t === "gouttiere") return d.gouttiere === "blanc" ? mat.laqueBlanc : mat.zinc;
       if (q.t === "couverture") return parCouleur.couv = parCouleur.couv || new MeshStandardMaterial({ color: 0xA9502F, roughness: 0.5, metalness: 0.2, transparent: true, opacity: d.voirOsb ? 0.85 : 0.35, depthWrite: !!d.voirOsb });
       var cle = (q.couleur || "#D9B47A") + (d.acier && q.t !== "solive" ? "a" : "b");
@@ -706,7 +718,7 @@ function construire(d, mat) {
       if (q.t === "verre") me.renderOrder = 2;
       function ecart(i, j) { return Math.hypot(v[j][0] - v[i][0], v[j][1] - v[i][1], v[j][2] - v[i][2]); }
       var lg = Math.max(ecart(0, 1), ecart(0, 3), ecart(0, 4), ecart(3, 7));
-      me.userData = { nom: q.nom || "", long: lg };
+      me.userData = { nom: q.nom || "", long: lg, txt: q.txt || "" };
       structure.add(me);
     });
   }
@@ -750,8 +762,10 @@ function monter(el, d, options) {
   var mode = options.mode || "facade";
   function afficher() { rendu.render(scene, cam); }
   ctrl.addEventListener("change", afficher);
+  /* V43 : options.cadre = { c: [x, profondeur, hauteur], r } impose le cadrage (une étape du chantier) */
+  var cadreImpose = options.cadre ? { c: new Vector3(options.cadre.c[0], options.cadre.c[2], options.cadre.c[1]), r: options.cadre.r } : null;
   function regarder(angle, haut, dist) {
-    var cad = (mode === "facade" && s.cadreM) || s.cadre, t = angle * Math.PI / 180, f = haut * Math.PI / 180, cc = cad.c, D2 = dist || cad.r / Math.tan(cam.fov / 2 * Math.PI / 180) / Math.min(1, cam.aspect) * 1.18;
+    var cad = cadreImpose || (mode === "facade" && s.cadreM) || s.cadre, t = angle * Math.PI / 180, f = haut * Math.PI / 180, cc = cad.c, D2 = dist || cad.r / Math.tan(cam.fov / 2 * Math.PI / 180) / Math.min(1, cam.aspect) * 1.18;
     c = cc; ctrl.target.copy(c);
     cam.position.set(c.x + Math.sin(t) * Math.cos(f) * D2, c.y + Math.sin(f) * D2, c.z + Math.cos(t) * Math.cos(f) * D2);
     cam.lookAt(c); ctrl.update(); afficher();
@@ -790,14 +804,14 @@ function monter(el, d, options) {
     if (t) {
       choisie = t.object; choisie.userData.avant = choisie.material;
       choisie.material = choisie.material.clone(); choisie.material.emissive = new Color(0x8a6400); choisie.material.transparent = false; choisie.material.opacity = 1;
-      etiq.textContent = choisie.userData.nom + (choisie.userData.long > 0.05 ? " · " + choisie.userData.long.toFixed(2).replace(".", ",") + " m" : "");
+      etiq.textContent = choisie.userData.txt || choisie.userData.nom + (choisie.userData.long > 0.05 ? " · " + choisie.userData.long.toFixed(2).replace(".", ",") + " m" : "");
       etiq.hidden = false;
     } else etiq.hidden = true;
     afficher();
   });
   /* cotes posées sur la scène */
   var cotesEl = (options.cotes || []).map(function (c) {
-    var e = document.createElement("span"); e.className = "cote3d"; e.textContent = c.t; el.appendChild(e);
+    var e = document.createElement("span"); e.className = "cote3d" + (c.cls ? " " + c.cls : ""); e.textContent = c.t; el.appendChild(e);
     return { e: e, p: new Vector3(c.p[0], c.p[2], c.p[1]) };
   });
   var montrerCotes = true;
