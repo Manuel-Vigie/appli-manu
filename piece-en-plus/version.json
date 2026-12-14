@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V41",
+ "version": "V42",
  "date": "14/12/2026",
  "nouveautes": [
+  "Nouveau : « Couper mes barres, pas à pas » : chaque pièce barre par barre, au millimètre, avec son repère à écrire et une case à cocher ; le haut en biais en deux traits.",
+  "Corrigé : longueurs des montants (acier emboîté dans les rails, vraie hauteur de la poutre), grand et petit côté au millimètre dans Mur par mur.",
   "Nouveau : « Meubler la pièce (des idées) » sous la 3D de l'accueil et dans « Toute la maison » : coin repas, coin salon face à la baie et plantes ; « Enlever les meubles » pour revenir à la pièce vide.",
-  "Nouveau : « Toute la maison » (bouton sur l'accueil) : la maison ouverte en 3D, étage soulevé, avec la surface habitable de chaque niveau et de la nouvelle pièce, et l'escalier intérieur réglable.",
-  "Panneaux sandwich de façade, cornières, bavettes, encadrements et finitions dans le matériel à acheter. Nouvelle demande de devis « Sans les vis » : le matériel principal seulement.",
-  "3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures."
+  "Nouveau : « Toute la maison » (bouton sur l'accueil) : la maison ouverte en 3D, étage soulevé, avec la surface habitable de chaque niveau et de la nouvelle pièce, et l'escalier intérieur réglable."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v41"
+  "cache": "piece-en-plus-app-v42"
  },
  "fichiers": [
   "piece-en-plus.html"

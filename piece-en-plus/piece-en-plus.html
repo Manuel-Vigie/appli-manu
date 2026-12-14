@@ -157,6 +157,23 @@
   .coupe td,.coupe th{padding:6px 4px;border-bottom:1px solid #eee7d6;text-align:right}
   .coupe td:first-child,.coupe th:first-child{text-align:left}
   .coupe th{font-size:12px;color:var(--gris)}
+  .num.lettre{background:var(--dore);color:var(--marine)}
+  .regles{margin:4px 0 2px;padding-left:22px;font-size:14.5px;line-height:1.45}.regles li{margin:0 0 7px}
+  .jauge{height:12px;border-radius:6px;background:#ECE6D6;overflow:hidden}.jauge i{display:block;height:100%;background:var(--dore)}
+  .lien.petit{display:inline;width:auto;padding:0;min-height:0;text-decoration:underline}
+  .bcoupe{border-top:1px solid #eee7d6;padding:10px 0 4px}.bcoupe:first-of-type{border-top:0}
+  .bcoupe h3{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 2px;font:700 16px Georgia,"Noto Serif",serif;color:var(--marine)}
+  .bcoupe h3 small{font:600 12.5px system-ui,sans-serif;color:var(--gris)}
+  .cp{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:#fff;border:1px solid #E6DFCC;border-radius:10px;padding:8px 9px;margin:6px 0;font:inherit;color:inherit;min-height:52px}
+  .cp.fait{background:#F3F6FA;border-color:#C8D3E2}.cp.fait .cpt b,.cp.fait .cpl{color:#7C8796;text-decoration:line-through}
+  .cpc{flex:none;width:24px;height:24px;border-radius:6px;border:2px solid var(--marine);display:flex;align-items:center;justify-content:center;color:#fff}
+  .cp.fait .cpc{background:var(--marine)}
+  .cpe{flex:none;min-width:34px;height:26px;padding:0 6px;border-radius:13px;background:var(--marine);color:#fff;font:700 12.5px/26px system-ui,sans-serif;text-align:center}
+  .cpe.lettre{background:var(--dore);color:var(--marine)}.cpe.long{border-radius:6px;background:#E3EAF3;color:var(--marine)}
+  .cpt{flex:1;min-width:0;font-size:13.5px;line-height:1.3}.cpt small{display:block;color:var(--gris);font-size:12px;margin-top:2px}
+  .cpl{flex:none;font:700 20px/1 Georgia,"Noto Serif",serif;color:var(--marine);text-align:right}.cpl small{display:block;font:600 10.5px system-ui,sans-serif;color:var(--gris)}
+  .pdev .num.lettre{background:#C9A646;color:#15315C}
+  .coupe small{color:var(--gris);font-size:11.5px;font-weight:400}
   .num{display:inline-block;min-width:21px;height:21px;line-height:21px;border-radius:50%;background:var(--marine);color:#fff;text-align:center;font-size:11.5px;font-weight:700}
   .commandes{display:flex;gap:6px;padding:0 8px 8px}
   .commandes button{flex:1;min-height:38px;border:1px solid #bccbd4;background:#fff;border-radius:9px;font-size:12.5px;padding:2px}
@@ -384,7 +401,7 @@ var DEPART = {
   ] },
   decor: "plat", rocher: "d", toitMaison: "tuiles", ravin: "oui", menuiserie: "anthracite", bordToit: "anthracite", gouttiere: "anthracite", volets: "bleu", murMaison: "beton", jardinHaut: "non",
   etage: { oui: true, escalier: "g", pied: "facade", niveau: 0 }, amenagement: "non",
-  prix: {}, coches: {}, achetes: {}, contact: {}
+  prix: {}, coches: {}, achetes: {}, contact: {}, coupes: {}
 };
 function copie(o) { return JSON.parse(JSON.stringify(o)); }
 function charger() {
@@ -565,6 +582,7 @@ function extrasRecus(r) {
   if (r.prix) e.prix = objet(r.prix, function (v) { return typeof v === "number" && v >= 0 && v < 1e6 ? v : undefined; });
   if (r.coches) e.coches = objet(r.coches, function (v) { return typeof v === "boolean" ? v : undefined; });
   if (r.achetes) e.achetes = objet(r.achetes, function (v) { return v === true ? true : undefined; });
+  if (r.coupes) e.coupes = objet(r.coupes, function (v) { return v === true ? true : undefined; });
   if (r.contact) e.contact = objet(r.contact, function (v) { return typeof v === "string" ? v.slice(0, 80) : undefined; });
   return e;
 }
@@ -1172,61 +1190,70 @@ function ossature() {
     for (var k in info || {}) o[k] = info[k];
     P.push(o);
   }
+  /* V42 : longueurs de coupe justes. Bois : lisse basse 45 mm, deux lisses hautes, montants entre elles.
+     Acier : les montants C s'emboîtent dans les rails U (âme 2 mm), un seul rail en haut ; longueur de fond de rail
+     à fond de rail moins 3 mm de jeu. La poutre du devant a sa vraie hauteur (sectionPoutre). */
+  var acier = enAcier(), AME = 0.002, JEU = acier ? 0.003 : 0, EB = acier ? 0.05 : EP_BOIS, RAIL = acier ? 0.05 : EP_BOIS, PIED = acier ? AME : EP_BOIS;
   var devant = tous.filter(function (o) { return o.mur === "f"; });
   var hautOuv = devant.reduce(function (h, o) { return Math.max(h, o.allege + o.h); }, 0);
-  var HP = Math.max(0.12, Math.min(0.30, Hf - hautOuv - 0.05)); /* hauteur dessinée de la poutre */
+  var HP = sectionPoutre().h || Math.max(0.12, Math.min(0.30, Hf - hautOuv - 0.05)); /* hauteur de la poutre */
   ["g", "f", "d"].forEach(function (k) {
     if (!D.fermer[k]) return;
     var face = k === "f", L = face ? A : D.fermer.f ? B - EP_MUR : B;
     function dessus(u) { return face ? Hf : toit(u); }
     var poutre = face && neuf;
-    function sousHaut(u) { return poutre ? Hf - HP : dessus(u) - 2 * EP_BOIS; }
+    function sousHaut(u) { return acier ? (poutre ? Hf - HP : dessus(u)) - AME : poutre ? Hf - HP : dessus(u) - 2 * EP_BOIS; }
     var os = tous.filter(function (o) { return o.mur === k; }).map(function (o) {
       return { a: Math.max(0, o.pos), b: Math.min(L, o.pos + o.l), z0: o.allege, z1: o.allege + o.h, type: o.type, l: o.l };
     }).filter(function (o) { return o.b - o.a > 0.05; });
     /* pièce posée dans le mur k, de u0 à u1 le long du mur */
     function mur(t, e, u0, u1, zb, zt) {
       zb = fixe(zb); zt = fixe(zt);
-      var h = Math.max(zt(u0) - zb(u0), zt(u1) - zb(u1));
+      var ha = zt(u0) - zb(u0), hb = zt(u1) - zb(u1), h = Math.max(ha, hb), debout = u1 - u0 <= h;
       if (u1 - u0 < 0.004 || h < 0.004) return;
-      var info = { mur: k, u: u0, u1: u1, long: u1 - u0 > h ? Math.hypot(u1 - u0, zt(u1) - zt(u0)) : h };
+      /* pièce debout : grand et petit côté (le haut suit la pente) ; pièce couchée : longueur le long de la pente */
+      var info = { mur: k, u: u0, u1: u1, long: debout ? h - JEU : Math.hypot(u1 - u0, zt(u1) - zt(u0)), court: debout ? Math.min(ha, hb) - JEU : null,
+        biais: debout ? Math.abs(zt(u1) - zt(u0)) > 0.0005 : Math.abs(zt(u1) - zt(u0)) > 0.002 };
       if (face) bloc(t, e, u0, u1, B - EP_MUR, B, zb(0), zt(0), info);
       else bloc(t, e, k === "g" ? 0 : A - EP_MUR, k === "g" ? EP_MUR : A, u0, u1, zb, zt, info);
     }
     /* 1. lisses basses, coupées au droit des portes */
     var d = 0;
     os.filter(function (o) { return o.z0 < 0.01; }).sort(function (a, b) { return a.a - b.a; }).concat([{ a: L, b: L }]).forEach(function (o) {
-      if (o.a - d > 0.02) mur("basse", 1, d, o.a, 0, EP_BOIS);
+      if (o.a - d > 0.02) mur("basse", 1, d, o.a, 0, RAIL);
       d = Math.max(d, o.b);
     });
     /* 2. montants autour des ouvertures (doublés si elles sont larges), puis tous les 60 cm */
     var pris = [];
     function montant(u, t) {
-      u = Math.max(0, Math.min(L - EP_BOIS, u));
-      if (pris.some(function (p) { return Math.abs(p - u) < EP_BOIS - 0.001; })) return;
-      pris.push(u); mur(t, 2, u, u + EP_BOIS, EP_BOIS, sousHaut);
+      u = Math.max(0, Math.min(L - EB, u));
+      if (pris.some(function (p) { return Math.abs(p - u) < EB - 0.001; })) return;
+      pris.push(u); mur(t, 2, u, u + EB, PIED, sousHaut);
     }
     os.forEach(function (o) {
-      for (var i = 1, n = o.l > 1.2 ? 2 : 1; i <= n; i++) { montant(o.a - i * EP_BOIS, "jambage"); montant(o.b + (i - 1) * EP_BOIS, "jambage"); }
+      for (var i = 1, n = o.l > 1.2 ? 2 : 1; i <= n; i++) { montant(o.a - i * EB, "jambage"); montant(o.b + (i - 1) * EB, "jambage"); }
     });
-    var reg = []; for (var u = 0; u < L - EP_BOIS - 0.12; u += 0.6) reg.push(Math.round(u * 1000) / 1000); reg.push(L - EP_BOIS);
+    var reg = []; for (var u = 0; u < L - EB - 0.12; u += 0.6) reg.push(Math.round(u * 1000) / 1000); reg.push(L - EB);
     reg.forEach(function (u) {
-      var dans = os.some(function (o) { return u + EP_BOIS > o.a + 0.001 && u < o.b - 0.001; });
+      var dans = os.some(function (o) { return u + EB > o.a + 0.001 && u < o.b - 0.001; });
       if (!dans && !pris.some(function (p) { return Math.abs(p - u) < 0.1; })) montant(u, "montant");
     });
     /* 3. linteaux, appuis de fenêtre, petits montants et lisses hautes */
     os.forEach(function (o) {
       var libre = Math.min(sousHaut(o.a), sousHaut(o.b)) - o.z1;
-      var hl = Math.min(face ? (poutre ? 0.05 : 0.20) : 0.10, libre);
+      /* acier : linteau et appui sont des rails U (50 mm) ; les petits montants s'y emboîtent */
+      var hl = Math.min(acier ? 0.05 : face ? (poutre ? 0.05 : 0.20) : 0.10, libre);
       mur("linteau", 3, o.a, o.b, o.z1, o.z1 + hl);
-      if (o.z0 > 0.05) mur("linteau", 3, o.a, o.b, o.z0 - EP_BOIS, o.z0);
+      if (o.z0 > 0.05) mur("linteau", 3, o.a, o.b, o.z0 - RAIL, o.z0);
       reg.forEach(function (u) {
-        if (u < o.a + 0.03 || u + EP_BOIS > o.b - 0.03) return;
-        if (!poutre && sousHaut(u) - (o.z1 + hl) > 0.05) mur("potelet", 3, u, u + EP_BOIS, o.z1 + hl, sousHaut);
-        if (o.z0 > 0.12) mur("potelet", 2, u, u + EP_BOIS, EP_BOIS, o.z0 - EP_BOIS);
+        if (u < o.a + 0.03 || u + EB > o.b - 0.03) return;
+        var bas = acier ? o.z1 + AME : o.z1 + hl;
+        if (sousHaut(u) - (o.z1 + hl) > 0.05) mur("potelet", 3, u, u + EB, bas, sousHaut);
+        if (o.z0 > 0.12) mur("potelet", 2, u, u + EB, PIED, o.z0 - (acier ? AME : EP_BOIS));
       });
     });
-    if (!poutre) [0, 1].forEach(function (i) {
+    if (acier) mur("haute", 3, 0, L, function (u) { return (poutre ? Hf - HP : dessus(u)) - RAIL; }, function (u) { return poutre ? Hf - HP : dessus(u); });
+    else if (!poutre) [0, 1].forEach(function (i) {
       mur("haute", 3, 0, L, function (u) { return dessus(u) - (2 - i) * EP_BOIS; }, function (u) { return dessus(u) - (1 - i) * EP_BOIS; });
     });
     /* 5. panneaux OSB à l'extérieur, découpés autour des ouvertures */
@@ -1436,6 +1463,32 @@ function barreMatiere() {
 function famille(q) { return q.t === "potelet" ? "linteau" : q.t === "lambourde" ? "poutre" : q.t; }
 var COMMANDES_ANGLE = '<div class="commandes"><button type="button" data-angle="-40">Gauche</button><button type="button" data-angle="0">Face</button><button type="button" data-angle="40">Droite</button></div>';
 function cm(n) { return (Math.round(n * 200) / 2).toLocaleString("fr-FR"); }
+/* V42 : au millimètre, en cm (123,4) ; lettres des petits montants ; angle de la coupe en biais */
+function mm1(n) { return (Math.round(n * 1000) / 10).toLocaleString("fr-FR"); }
+function lettre(n) { return n < 26 ? String.fromCharCode(97 + n) : String.fromCharCode(97 + Math.floor(n / 26) - 1) + String.fromCharCode(97 + n % 26); }
+function angleBiais() { return Math.atan(Math.abs(D.H - D.Hf) / D.B) * 180 / Math.PI; }
+/* les tableaux de coupe d'un mur (écran Mur par mur et plan imprimé) : [titre, entêtes, lignes, note] */
+function tablesCoupe(k, d) {
+  var biais = d.montants.some(function (q) { return q.biais; }), ang = dec(angleBiais(), 1).replace(/,0$/, ""), T = [], acier = enAcier();
+  function cols(q) { return biais ? ['<b>' + mm1(q.long) + '</b>', mm1(q.court)] : ['<b>' + mm1(q.long) + '</b>']; }
+  var ent = biais ? ["à (cm)", "grand côté", "petit côté"] : ["à (cm)", "longueur (cm)"];
+  T.push(["Montants à couper", ["N°"].concat(ent), d.montants.map(function (q, i) { return ['<span class="num">' + (i + 1) + '</span>', mm1(q.u)].concat(cols(q)); }),
+    (biais ? "Le haut se coupe en biais à " + ang + "° (pente du toit) : le grand côté va vers la maison. " : "") +
+    (acier ? "Montants emboîtés dans les rails : longueur de fond de rail à fond de rail, 3 mm de jeu compris." : k === "f" && !D.toit ? "Montants entre la lisse basse et la poutre." : "Montants entre la lisse basse et les deux lisses hautes.")]);
+  if (d.potelets.length) T.push(["Petits montants", ["", "à (cm)"].concat(biais ? ["grand côté", "petit côté"] : ["longueur (cm)"]), d.potelets.map(function (q, i) {
+      var c = q.biais ? ['<b>' + mm1(q.long) + '</b>', mm1(q.court)] : biais ? ['<b>' + mm1(q.long) + '</b>', "droit"] : ['<b>' + mm1(q.long) + '</b>'];
+      return ['<span class="num lettre">' + lettre(i) + '</span>', mm1(q.u)].concat(c);
+    }), "Au-dessus et au-dessous des ouvertures, entre les rails ou les linteaux."]);
+  var autres = [];
+  [["basse", acier ? "Rails du bas" : "Lisses basses"], ["haute", acier ? "Rail du haut" : "Lisses hautes"], ["linteau", acier ? "Linteaux et appuis (rails U)" : "Linteaux et appuis"], ["poutre", "Poutre"]].forEach(function (f) {
+    var l = d.pieces.filter(function (q) { return q.t === f[0]; }).sort(function (a, b) { return a.u - b.u; });
+    if (!l.length) return;
+    var pen = l.some(function (q) { return q.biais; });
+    autres.push([f[1], l.map(function (q) { return mm1(q.long); }).join(" · ") + " cm" + (pen ? "<br><small>le long de la pente, bouts coupés à " + ang + "°</small>" : "")]);
+  });
+  if (autres.length) T.push(["Autres pièces de ce mur", ["Pièce", "longueur"], autres, ""]);
+  return T;
+}
 function ligneTexte(a, b) { return '<div class="ligne"><span>' + a + '</span><b>' + b + '</b></div>'; }
 var SANS_BOIS = '<div class="carte"><p>La structure détaillée est dessinée pour des murs en <b>ossature bois ou acier</b>.</p><button type="button" class="bouton clair" data-aller="cotes">Changer les murs dans Cotes</button></div>';
 
@@ -1453,7 +1506,7 @@ function etapes() {
       attention: acier ? "Portez des gants : les bords coupés de l'acier sont tranchants." : "" },
     { e: 3, titre: (neuf ? "Poutre et " : "Linteaux et ") + (acier ? "rails du haut" : "lisses hautes"),
       faire: (avant ? ["Poser la poutre devant, sur les montants, à plusieurs."] : []).concat(neuf ? ["Fixer l'appui du toit contre la maison, avec des fixations adaptées au mur."] : [],
-        ["Poser les linteaux au-dessus des ouvertures.", acier ? "Visser les deux rails du haut sur les montants." : "Doubler les lisses hautes sur le haut des murs."]),
+        ["Poser les linteaux au-dessus des ouvertures.", acier ? "Emboîter le rail du haut sur les montants (en pente sur les côtés) et le visser." : "Doubler les lisses hautes sur le haut des murs."]),
       attention: neuf ? "La poutre, ses appuis et les fixations dans la maison doivent être calculés par un professionnel." : "Faites vérifier comment le toit existant s'appuie avant de fixer les murs." },
     ch && { e: 4, titre: "Chevrons du toit", faire: ["Poser les chevrons sur l'appui et " + (D.fermer.f ? "sur la poutre" : "sur le mur de devant") + ", la pente vers l'avant.",
       "Les répartir régulièrement et les fixer avec des équerres ou des sabots.", "Travailler depuis un échafaudage stable."], attention: "La section des chevrons est proposée dans la liste : à faire confirmer par le fournisseur." },
@@ -1549,6 +1602,8 @@ function dessinMur(k, P) {
   function Z(z) { return sol - z * s; }
   var couleur = {}; familles().forEach(function (f) { couleur[f[0]] = f[2]; });
   var g = "";
+  /* acier : les rails (U) se dessinent par-dessus le bout des montants, qui s'y emboîtent */
+  if (enAcier()) W = W.filter(function (q) { return q.t !== "basse" && q.t !== "haute" && q.t !== "linteau"; }).concat(W.filter(function (q) { return q.t === "basse" || q.t === "haute" || q.t === "linteau"; }));
   W.forEach(function (q) {
     var i = face ? [0, 1, 5, 4] : [0, 3, 7, 4], a = face ? 0 : 1;
     g += '<polygon points="' + i.map(function (n) { return X(q.v[n][a]).toFixed(1) + "," + Z(q.v[n][2]).toFixed(1); }).join(" ") + '" fill="' + couleur[famille(q)] + '" stroke="' + traitStructure() + '" stroke-width=".7"/>';
@@ -1567,34 +1622,49 @@ function dessinMur(k, P) {
     var xd = X(q.u), r = etage(dist, xd, 29); bas = Math.max(bas, r);
     g += '<path d="M' + xd + " " + (sol + 3) + "V" + (sol + 9 + r * 14) + '" stroke="#C9A646"/><text x="' + xd + '" y="' + (sol + 19 + r * 14) + '" text-anchor="middle" font-weight="700" fill="#5f4a0c">' + cm(q.u) + '</text>';
   });
+  /* V42 : la longueur à couper écrite le long de chaque montant (grand côté), et une lettre sur chaque petit montant */
+  var hauts = [], yPast = sol - Math.min(1.1, Hm / 2) * s - 12;
+  montants.forEach(function (q) {
+    var x = X((q.u + q.u1) / 2), zt = Math.min(q.v[4][2], q.v[5][2], q.v[6][2], q.v[7][2]), y = Z(zt) + 26;
+    /* étiquettes décalées en hauteur quand deux montants se touchent ; s'il n'y a plus de place, la longueur reste dans le tableau */
+    for (var i = 0; i < 6; i++, y += 34) if (hauts[i] === undefined || Math.abs(x - hauts[i]) >= 11) break;
+    if (y + 15 > yPast) return;
+    hauts[i] = x;
+    g += '<text transform="translate(' + (x + 3.2).toFixed(1) + ' ' + y.toFixed(1) + ') rotate(-90)" text-anchor="middle" font-size="9" font-weight="700" fill="#15315C" stroke="#fff" stroke-width="2.6" paint-order="stroke">' + mm1(q.long) + '</text>';
+  });
+  var potelets = W.filter(function (q) { return q.t === "potelet"; }).sort(function (a, b) { return a.u - b.u || a.v[0][2] - b.v[0][2]; });
+  potelets.forEach(function (q, n) {
+    var x = X((q.u + q.u1) / 2), zm = (q.v[0][2] + Math.min(q.v[4][2], q.v[7][2], q.v[5][2])) / 2;
+    g += '<circle cx="' + x.toFixed(1) + '" cy="' + Z(zm).toFixed(1) + '" r="6" fill="#C9A646"/><text x="' + x.toFixed(1) + '" y="' + (Z(zm) + 3).toFixed(1) + '" text-anchor="middle" font-size="8" font-weight="700" fill="#15315C">' + lettre(n) + '</text>';
+  });
   var yt = sol + 40 + bas * 14;
   g += '<text x="180" y="' + yt + '" text-anchor="middle" fill="#66655e">distances en cm depuis ' + (face ? "le coin gauche" : "la maison") + '</text>' +
     '<text x="180" y="' + (yt + 18) + '" text-anchor="middle" font-weight="700" fill="#15315C">longueur du mur : ' + cm(L) + ' cm</text>';
-  return { montants: montants, pieces: W, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + (yt + 28).toFixed(0) + '" ' + POLICE + ' font-size="10" role="img" aria-label="' + MURS[k] + ', structure vue de dehors"><text x="180" y="15" text-anchor="middle" font-size="13" font-weight="700" fill="#15315C">' + MURS[k] + (face ? ", vue de dehors" : ", vu de dehors") + '</text>' + g + '</svg>' };
+  return { montants: montants, potelets: potelets, pieces: W, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + (yt + 28).toFixed(0) + '" ' + POLICE + ' font-size="10" role="img" aria-label="' + MURS[k] + ', structure vue de dehors"><text x="180" y="15" text-anchor="middle" font-size="13" font-weight="700" fill="#15315C">' + MURS[k] + (face ? ", vue de dehors" : ", vu de dehors") + '</text>' + g + '</svg>' };
 }
 function ecranMurs(z) {
   if (!enOssature()) { z.innerHTML = SANS_BOIS; return; }
   var murs = ["g", "f", "d"].filter(function (k) { return D.fermer[k]; });
   if (!murs.length) { z.innerHTML = alertes(); return; }
   if (murs.indexOf(murChoisi) < 0) murChoisi = murs[0];
-  var d = dessinMur(murChoisi, ossature()), autres = "";
-  [["basse", enAcier() ? "Rails du bas" : "Lisses basses"], ["haute", enAcier() ? "Rails du haut" : "Lisses hautes"], ["linteau", "Linteaux et appuis"], ["potelet", "Petits montants"], ["poutre", "Poutre"]].forEach(function (f) {
-    var l = d.pieces.filter(function (q) { return q.t === f[0]; }).sort(function (a, b) { return a.u - b.u; });
-    if (l.length) autres += ligneTexte(f[1], l.map(function (q) { return cm(q.long); }).join(" · ") + " cm");
-  });
+  var d = dessinMur(murChoisi, ossature()), T = tablesCoupe(murChoisi, d);
   z.innerHTML = alertes() + barreMatiere() + '<div class="choix" role="group" style="margin:0 0 10px">' + murs.map(function (k) {
       return '<button type="button" data-voir-mur="' + k + '" aria-pressed="' + (k === murChoisi) + '">' + { g: "Gauche", f: "Façade", d: "Droite" }[k] + '</button>';
     }).join("") + '</div><div class="carte dessin">' + d.svg + '</div>' +
-    '<div class="carte"><h2>Montants à couper</h2><table class="coupe"><tr><th>Montant</th><th>à (cm)</th><th>longueur (cm)</th></tr>' + d.montants.map(function (q, i) {
-      return '<tr><td><span class="num">' + (i + 1) + '</span></td><td>' + cm(q.u) + '</td><td><b>' + cm(q.long) + '</b></td></tr>';
-    }).join("") + '</table><p class="note">Distance prise au bord du montant. ' + (murChoisi === "f" ? "" : "Longueur du grand côté : le haut se coupe en biais.") + '</p></div>' +
-    (autres ? '<div class="carte"><h2>Autres pièces de ce mur</h2>' + autres + '</div>' : "") +
-    '<p class="note">Mesurez sur place avant de couper. Dessin de principe.</p>';
+    T.map(function (t, i) {
+      return '<div class="carte"><h2>' + t[0] + '</h2><table class="coupe"><tr>' + t[1].map(function (h) { return '<th>' + h + '</th>'; }).join("") + '</tr>' +
+        t[2].map(function (l) { return '<tr>' + l.map(function (c) { return '<td>' + c + '</td>'; }).join("") + '</tr>'; }).join("") + '</table>' +
+        (i === 0 ? '<p class="note">« à » : distance au bord du montant, depuis ' + (murChoisi === "f" ? "le coin gauche" : "la maison") + '. ' + t[3] + '</p>' : t[3] ? '<p class="note">' + t[3] + '</p>' : "") + '</div>';
+    }).join("") +
+    '<button type="button" class="bouton devis-acc" data-aller="coupes">' + icone("scie", 22) + '<span>Couper mes barres, pas à pas</span></button>' +
+    '<button type="button" class="bouton clair devis-acc" id="impCoupe">' + icone("plan", 22) + '<span>Imprimer ou PDF : tous les murs</span></button>' +
+    '<p class="note">Rails posés, vérifiez chaque montant sur place avant de couper. Mètre en main, au millimètre.</p>';
+  $("#impCoupe").addEventListener("click", function () { devisMat = D.murs === "bois" ? "bois" : "acier"; devisMode = "plan"; aller("devis"); });
   z.querySelectorAll("[data-voir-mur]").forEach(function (b) { b.addEventListener("click", function () { murChoisi = b.dataset.voirMur; rendre(); }); });
 }
 
 /* ===================== Plan de l'ossature pour un devis (V19) =====================
-   Les mêmes pages à l'écran (cartes) et à l'impression (4 pages A4, « Enregistrer en PDF »).
+   Les mêmes pages à l'écran (cartes) et à l'impression (pages A4, « Enregistrer en PDF »).
    Tout vient du projet : ossature(), dessinMur(), planSVG(), materiel(), fixations(). */
 var CLE_OSSATURE = /^(acier|bois)\.(montant|assise|lisse)|^(acier|toit)\.(poutre|lambourde|chevron)/;
 var TRAIT_DEVIS = "#8C6A1C";
@@ -1687,14 +1757,9 @@ function devisTable(entetes, lignes, cls) {
     lignes.map(function (l) { return '<tr>' + l.map(function (c) { return '<td>' + c + '</td>'; }).join("") + '</tr>'; }).join("") + '</table>';
 }
 function devisMur(k, P) {
-  var d = dessinMur(k, P), autres = [];
-  [["basse", enAcier() ? "Rails du bas" : "Lisses basses"], ["haute", enAcier() ? "Rails du haut" : "Lisses hautes"], ["linteau", "Linteaux et appuis"], ["potelet", "Petits montants"], ["poutre", "Poutre"]].forEach(function (f) {
-    var l = d.pieces.filter(function (q) { return q.t === f[0]; }).sort(function (a, b) { return a.u - b.u; });
-    if (l.length) autres.push([f[1], l.map(function (q) { return cm(q.long); }).join(" · ") + " cm"]);
-  });
+  var d = dessinMur(k, P), T = tablesCoupe(k, d);
   return { montants: d.montants, html: '<div class="dmur"><div class="dcarte">' + d.svg + '</div><div><h3>' + MURS[k] + ' : pièces à couper</h3>' +
-    devisTable(["Montant", "à (cm)", "longueur (cm)"], d.montants.map(function (q, i) { return ['<span class="num">' + (i + 1) + '</span>', cm(q.u), '<b>' + cm(q.long) + '</b>']; })) +
-    (autres.length ? devisTable(["Autres pièces", "longueurs"], autres) : "") + '</div></div>' };
+    T.map(function (t) { return devisTable(t[1], t[2]) + (t[3] ? '<p class="dnote">' + t[3] + '</p>' : ""); }).join("") + '</div></div>' };
 }
 function devisPages() {
   var P = ossature(), acier = enAcier(), L = materiel(), S = L.filter(function (x) { return CLE_OSSATURE.test(x.cle); });
@@ -1722,8 +1787,11 @@ function devisPages() {
     '<p class="dnote dcentre">En haut : plan vu de dessus, la maison hachurée, cotes en mètres. En bas : coupe, de la maison (à gauche) vers le devant.</p>']);
   if (!D.toit || face) pages.push(['<div class="dsur">' + titre + (D.toit ? " · façade" : " · toit et façade") + '</div><h1>' + (D.toit ? "La façade" : "Le toit et la façade") + '</h1>',
     (D.toit ? "" : '<div class="dcarte dtoit">' + devisToit(P, appuis) + '</div>') + (face ? face.html + '<p class="dnote">Façade : distances prises au bord du montant, depuis le coin gauche.</p>' : "")]);
-  if (cotes.length) pages.push(['<div class="dsur">' + titre + ' · les côtés</div><h1>' + (cotes.length > 1 ? "Côté gauche et côté droit" : MURS[cotes[0]]) + '</h1>',
-    cotes.map(function (k) { return devisMur(k, P).html; }).join("") + '<p class="dnote">Distances prises au bord du montant, depuis la maison. Longueur au grand côté : le haut des montants se coupe en biais (pente du toit).</p>']);
+  /* V42 : une page par côté (les tableaux de coupe ne tiennent plus à deux sur une page) */
+  cotes.forEach(function (k) {
+    pages.push(['<div class="dsur">' + titre + ' · ' + MURS[k].toLowerCase() + '</div><h1>' + MURS[k] + '</h1>',
+      devisMur(k, P).html + '<p class="dnote">Distances prises au bord du montant, depuis la maison. Longueurs au millimètre.</p>']);
+  });
   var fx = fixations(S);
   pages.push(['<div class="dsur">' + titre + ' · récapitulatif</div><h1>Liste des pièces</h1>',
     '<h2>' + (acier ? "Profilés" : "Bois") + '</h2>' + devisTable(["Pièce", "Référence", "Nombre"], S.map(function (x) {
@@ -1749,8 +1817,9 @@ var PROFILS = { c: "C 150 × 50 × 2 mm", u: "U 154 × 50 × 2 mm", appui: "U 15
 function porteePoutre() { var p = 0; D.ouvertures.forEach(function (o) { if (o.mur === "f") p = Math.max(p, o.l); }); return Math.round((p + 0.2) * 100) / 100; }
 function sectionPoutre() {
   var p = porteePoutre(), i = p <= 3 ? 0 : p <= 4.5 ? 1 : p <= 5.5 ? 2 : 3;
-  return enAcier() ? [{ s: "tube rectangulaire 100 × 50 × 4 mm", kg: 8.6 }, { s: "tube rectangulaire 120 × 60 × 4 mm", kg: 10.8 }, { s: "tube rectangulaire 150 × 100 × 5 mm", kg: 18.8 }, { s: "IPE 200", kg: 22.4 }][i]
-    : [{ s: "GL24h 80 × 160 mm", kg: 5.4 }, { s: "GL24h 100 × 200 mm", kg: 8.4 }, { s: "GL24h 120 × 280 mm", kg: 14.1 }, { s: "GL24h 140 × 320 mm", kg: 18.8 }][i];
+  /* h : hauteur de la poutre posée (sert aux longueurs des montants de la façade, V42) */
+  return enAcier() ? [{ s: "tube rectangulaire 100 × 50 × 4 mm", kg: 8.6, h: 0.10 }, { s: "tube rectangulaire 120 × 60 × 4 mm", kg: 10.8, h: 0.12 }, { s: "tube rectangulaire 150 × 100 × 5 mm", kg: 18.8, h: 0.15 }, { s: "IPE 200", kg: 22.4, h: 0.20 }][i]
+    : [{ s: "GL24h 80 × 160 mm", kg: 5.4, h: 0.16 }, { s: "GL24h 100 × 200 mm", kg: 8.4, h: 0.20 }, { s: "GL24h 120 × 280 mm", kg: 14.1, h: 0.28 }, { s: "GL24h 140 × 320 mm", kg: 18.8, h: 0.32 }][i];
 }
 /* ---- la demande de devis complète (V33) : une lettre, puis tout le matériel à acheter, ligne par ligne, avec le dessin
    de chaque article et les cases de prix en face. Pas de plans. Les lignes viennent des demandes de prix seules
@@ -2780,6 +2849,7 @@ var ICONES_PLUS = {
   meuble: '<path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z"/><path d="M5 18v2M19 18v2"/>',
   paquet: '<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  scie: '<path d="M3 17L15 5l4 4L7 21H3z"/><path d="M6 14l1.5 1.5M9 11l1.5 1.5M12 8l1.5 1.5"/><path d="M15 5l2-2 4 4-2 2"/>',
   panier: '<path d="M3 4h2.5l2.2 11h10.6L21 7H6.5"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>',
   marteau: '<path d="M14 4l6 6-3 3-6-6zM11 7L3 15l3 3 8-8"/>',
   liste: '<path d="M9 6h12M9 12h12M9 18h12"/><path d="M3.5 6l1.5 1.5L7.5 4.5M3.5 12l1.5 1.5L7.5 10.5"/><circle cx="5" cy="18" r="1.5"/>',
@@ -3037,6 +3107,7 @@ ECRANS.accueil = { titre: "Ma terrasse fermée", faire: function (z) {
     '<div class="outils">' + [["photos", "photo", "Photos"], ["murs", "ossature", "Mur par mur"], ["mairie", "mairie", "Mairie"]].map(function (o) {
       return '<button type="button" class="outil" data-aller="' + o[0] + '"><span class="oi">' + icone(o[1], 24) + '</span><span id="s-' + o[0] + '">' + o[2] + '</span></button>';
     }).join("") + '<button type="button" class="outil" id="partagerAcc"><span class="oi">' + icone("partage", 24) + '</span>Envoyer la liste</button></div>' +
+    (oss ? '<button type="button" class="bouton clair devis-acc" data-aller="coupes">' + icone("scie", 22) + '<span>Couper mes barres, pas à pas</span></button>' : "") +
     (D.maison.visible ? '<button type="button" class="bouton clair devis-acc" data-aller="surfaces">' + icone("surface", 22) + '<span>Toute la maison : 3D et surfaces</span></button>' : "") +
     '<button type="button" class="bouton clair devis-acc" data-aller="dossier">' + icone("dossier", 22) + '<span>Mes documents : devis et plans</span></button>';
   brancherAccueil(P); brancherMeubler(z);
@@ -3303,6 +3374,147 @@ ECRANS.surfaces = { titre: "Toute la maison", faire: function (z) {
     { vue: vueM }, function () { $("#vue").innerHTML = '<div class="charge3d">La 3D ne s\'affiche pas sur cet appareil. Les surfaces ci-dessous restent justes.</div>'; cmd.hidden = true; }, "maison");
 } };
 
+/* ===================== Couper mes barres (V42) : pour un débutant =====================
+   Toutes les pièces des murs, rangées barre par barre comme dans la liste de courses (mêmes barres, même ordre :
+   les plus longues d'abord, 3 mm de trait de coupe). Chaque pièce a un repère à écrire au feutre (G3, Ga, F-bas1…),
+   sa longueur au millimètre, et le biais expliqué en deux traits. Les pièces coupées se cochent (D.coupes). */
+var TRAIT_SCIE = 0.003, coupeFam = "montant";
+function piecesACouper() {
+  var P = ossature(), out = [], acier = enAcier();
+  ["g", "f", "d"].filter(function (k) { return D.fermer[k]; }).forEach(function (k) {
+    var d = dessinMur(k, P), C = { g: "G", f: "F", d: "D" }[k], depuis = k === "f" ? "du coin gauche" : "de la maison";
+    function ajoute(q, et, nom, fam, rond) {
+      out.push({ et: et, rond: rond, mur: k, nom: nom, ou: "à " + mm1(q.u) + " cm " + depuis, fam: fam, long: q.long, court: q.court, biais: !!q.biais, couche: !q.court && q.court !== 0 });
+    }
+    d.montants.forEach(function (q, i) { ajoute(q, C + (i + 1), "Montant " + (i + 1), "montant", String(i + 1)); });
+    d.potelets.forEach(function (q, i) {
+      var dessous = q.v[0][2] < 0.3;
+      ajoute(q, C + lettre(i), "Petit montant " + lettre(i) + (dessous ? ", sous la fenêtre" : ", au-dessus de l'ouverture"), "montant", lettre(i));
+    });
+    var tri = function (a, b) { return a.u - b.u; };
+    d.pieces.filter(function (q) { return q.t === "basse"; }).sort(tri).forEach(function (q, i, l) { ajoute(q, C + "-bas" + (l.length > 1 ? i + 1 : ""), acier ? "Rail du bas" : "Lisse basse", "assise"); });
+    d.pieces.filter(function (q) { return q.t === "haute"; }).sort(tri).forEach(function (q, i, l) { ajoute(q, C + "-haut" + (l.length > 1 ? i + 1 : ""), acier ? "Rail du haut" : "Lisse haute", "lisse"); });
+    d.pieces.filter(function (q) { return q.t === "linteau"; }).sort(function (a, b) { return a.u - b.u || b.v[0][2] - a.v[0][2]; }).forEach(function (q, i) {
+      ajoute(q, C + "-lin" + (i + 1), q.v[0][2] > 1.2 ? "Linteau, au-dessus de l'ouverture" : "Appui, sous la fenêtre", "lisse");
+    });
+  });
+  return out;
+}
+/* longueur des barres achetées, comme dans materiel() */
+function barreMontant(pieces) {
+  var Hm = Math.max(D.H, D.Hf), lm = Hm <= 2.5 ? 2.5 : Hm <= 3 ? 3 : 4, plus = 0;
+  pieces.forEach(function (p) { if (p.fam === "montant" && !p.rond.match(/[a-z]/)) plus = Math.max(plus, p.long); });
+  while (lm < 4 && plus > lm + 1e-9) lm = lm === 2.5 ? 3 : 4;
+  return lm;
+}
+function rangerEnBarres(pieces, lb) {
+  var barres = [];
+  pieces.slice().sort(function (a, b) { return b.long - a.long; }).forEach(function (p) {
+    var l = p.long, n = 0;
+    /* plus longue qu'une barre : barres entières, puis le reste (raccord) */
+    while (l > lb + 1e-9) { barres.push({ reste: 0, pieces: [Object.assign({}, p, { long: lb, morceau: ++n })] }); l -= lb; }
+    var q = n ? Object.assign({}, p, { long: l, morceau: n + 1 }) : p;
+    for (var i = 0; i < barres.length; i++) if (barres[i].reste >= l - 1e-9) { barres[i].pieces.push(q); barres[i].reste -= l + TRAIT_SCIE; return; }
+    barres.push({ reste: lb - l - TRAIT_SCIE, pieces: [q] });
+  });
+  return barres;
+}
+function debitBarres() {
+  var L = piecesACouper(), acier = enAcier(), lm = barreMontant(L);
+  var F = [
+    { id: "montant", titre: "Montants", profil: acier ? "Montant C 150 × 50 × 2" : "Montant bois 45 × 145", lb: lm },
+    { id: "assise", titre: acier ? "Rails du bas" : "Lisses basses", profil: acier ? "Rail U 154 × 50 × 2" : "Lisse basse traitée 45 × 145", lb: 4 },
+    { id: "lisse", titre: acier ? "Rails du haut" : "Lisses hautes", profil: acier ? "Rail U 154 × 50 × 2" : "Bois 45 × 145", lb: 4 }];
+  F.forEach(function (f) { f.barres = rangerEnBarres(L.filter(function (p) { return p.fam === f.id; }), f.lb); });
+  return F.filter(function (f) { return f.barres.length; });
+}
+function cleCoupe(p) { return p.et + (p.morceau ? "#" + p.morceau : "") + "@" + Math.round(p.long * 1000); }
+function decalageBiais() { var e = enAcier() ? 0.05 : EP_BOIS; return e * Math.abs(D.H - D.Hf) / D.B; }
+/* une barre dessinée : les pièces dans l'ordre de coupe, la chute hachurée */
+function dessinBarre(b, lb, faites) {
+  var W = 328, x0 = 16, s = (W - 2 * x0) / lb, x = x0, g = "";
+  b.pieces.forEach(function (p, i) {
+    var w = p.long * s, fait = faites[i];
+    g += '<rect x="' + x.toFixed(1) + '" y="8" width="' + w.toFixed(1) + '" height="24" rx="2" fill="' + (fait ? "#15315C" : "#E3EAF3") + '" stroke="#15315C"/>';
+    if (p.biais && !p.morceau) { /* le bout en biais, à droite */
+      g += '<path d="M' + (x + w - 7).toFixed(1) + ' 8L' + (x + w).toFixed(1) + ' 32" stroke="' + (fait ? "#C9A646" : "#C9A646") + '" stroke-width="2"/>';
+    }
+    if (w > 34) g += '<text x="' + (x + w / 2).toFixed(1) + '" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="' + (fait ? "#fff" : "#15315C") + '">' + p.et + '</text>';
+    x += w + TRAIT_SCIE * s;
+  });
+  var reste = x0 + lb * s - x;
+  if (reste > 1) g += '<rect x="' + x.toFixed(1) + '" y="8" width="' + reste.toFixed(1) + '" height="24" fill="url(#chute)" stroke="#9c927a"/>';
+  return '<svg viewBox="0 0 ' + W + ' 50" ' + POLICE + ' role="img" aria-label="Barre de ' + m(lb) + ' m"><defs><pattern id="chute" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#F1ECE0"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C4B99F" stroke-width="1.5"/></pattern></defs>' + g +
+    '<text x="' + x0 + '" y="46" font-size="9.5" fill="#66655e">0</text><text x="' + (x0 + lb * s) + '" y="46" text-anchor="end" font-size="9.5" fill="#66655e">' + mm1(lb) + ' cm</text></svg>';
+}
+/* le biais, en deux traits : le haut d'un montant vu de face */
+function dessinBiais(p, dmm) {
+  var e = enAcier() ? "5 cm" : "4,5 cm";
+  return '<svg viewBox="0 0 320 196" ' + POLICE + ' role="img" aria-label="Tracer le biais en haut d\'un montant">' +
+    '<rect x="120" y="58" width="80" height="128" fill="#E3EAF3" stroke="#15315C" stroke-width="1.5"/>' +
+    '<path d="M120 46L200 58" stroke="#B8402E" stroke-width="2.5"/><path d="M120 46V58" stroke="#15315C" stroke-width="1.5"/>' +
+    '<path d="M120 46L200 58V30H120Z" fill="#F1ECE0" stroke="#9c927a" stroke-dasharray="3 3"/>' +
+    '<text x="160" y="24" text-anchor="middle" font-size="10.5" fill="#66655e">chute</text>' +
+    '<circle cx="120" cy="46" r="4" fill="#C9A646"/><circle cx="200" cy="58" r="4" fill="#C9A646"/>' +
+    '<path d="M104 46H112M104 186H112M108 46V186" stroke="#8C6A1C"/><text transform="translate(98 116) rotate(-90)" text-anchor="middle" font-size="11" font-weight="700" fill="#6b5212">grand côté ' + mm1(p.long) + '</text>' +
+    '<path d="M208 58H216M208 186H216M212 58V186" stroke="#8C6A1C"/><text transform="translate(228 132) rotate(-90)" text-anchor="middle" font-size="11" font-weight="700" fill="#6b5212">petit côté ' + mm1(p.court) + '</text>' +
+    '<text x="62" y="40" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15315C">côté maison</text><path d="M84 42L114 46" stroke="#15315C" marker-end="url(#fl)"/>' +
+    '<text x="242" y="66" font-size="10" fill="#15315C">' + e + ' de large,</text><text x="242" y="80" font-size="10" fill="#15315C">' + dec(dmm, 1) + ' mm d\'écart</text>' +
+    '<defs><marker id="fl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#15315C"/></marker></defs>' +
+    '<text x="160" y="194" text-anchor="middle" font-size="10" fill="#66655e">le bas du montant est droit</text></svg>';
+}
+ECRANS.coupes = { titre: "Couper mes barres", faire: function (z) {
+  if (!enOssature()) { z.innerHTML = SANS_BOIS; return; }
+  D.coupes = D.coupes || {};
+  var F = debitBarres(), acier = enAcier(), tout = [], dmm = decalageBiais() * 1000;
+  F.forEach(function (f) { f.barres.forEach(function (b) { tout = tout.concat(b.pieces); }); });
+  var faites = tout.filter(function (p) { return D.coupes[cleCoupe(p)]; }).length;
+  if (!F.some(function (f) { return f.id === coupeFam; })) coupeFam = F[0] ? F[0].id : "montant";
+  var f = F.filter(function (x) { return x.id === coupeFam; })[0];
+  var exemple = tout.filter(function (p) { return p.biais && p.fam === "montant" && !p.morceau; })[0];
+  var outil = acier ? "une meuleuse (disqueuse) avec un disque à tronçonner fin de 1 mm, ou une scie à métaux" : "une scie circulaire ou une scie à onglet";
+  var regles = [
+    "<b>Ne coupez pas tout d'avance.</b> Posez d'abord les " + (acier ? "rails" : "lisses") + " du bas, puis mesurez chaque montant en place, du sol au haut, avant de le couper.",
+    "<b>Mesurez deux fois, coupez une fois.</b> Le mètre accroché au bout de la barre, tracez au feutre fin avec une équerre.",
+    "<b>Coupez à côté du trait</b>, du côté de la chute : le trait reste sur la pièce.",
+    "<b>Écrivez le repère</b> (G3, Fa, D-bas…) au feutre sur chaque pièce dès qu'elle est coupée, et cochez-la ici.",
+    "<b>Outil</b> : " + outil + "." + (acier ? " Gants, lunettes, et un coup de bombe de zinc sur chaque coupe." : " Un coup de produit de traitement sur chaque coupe."),
+    "<b>Repères</b> : G = côté gauche, F = façade, D = côté droit ; le chiffre ou la lettre est celui du dessin « Mur par mur »."];
+  function ligne(p, i, b) {
+    var cle = cleCoupe(p), fait = !!D.coupes[cle];
+    var biais = p.morceau ? "morceau " + p.morceau + ", bout à bout avec l'autre morceau" : p.fam === "montant" ? (p.biais ? "haut en biais : petit côté <b>" + mm1(p.court) + "</b>" : "coupé droit aux deux bouts")
+      : p.biais ? "le long de la pente : bouts en biais, à tracer en place" : "coupé droit";
+    return '<button type="button" class="cp' + (fait ? " fait" : "") + '" data-coupe="' + cle + '" aria-pressed="' + fait + '">' +
+      '<span class="cpc">' + (fait ? icone("check", 18) : "") + '</span>' +
+      '<span class="cpe' + (p.rond && /[a-z]/.test(p.rond) ? " lettre" : p.rond ? "" : " long") + '">' + p.et + '</span>' +
+      '<span class="cpt"><b>' + MURS[p.mur] + ' · ' + p.nom + '</b><small>' + p.ou + ' · ' + biais + '</small></span>' +
+      '<span class="cpl">' + mm1(p.long) + '<small>cm</small></span></button>';
+  }
+  z.innerHTML = alertes() + barreMatiere() +
+    '<div class="carte"><h2>Où j\'en suis</h2><div class="jauge"><i style="width:' + (tout.length ? Math.round(100 * faites / tout.length) : 0) + '%"></i></div>' +
+      '<p class="note" style="margin-top:6px"><b>' + faites + ' pièce' + (faites > 1 ? "s" : "") + ' coupée' + (faites > 1 ? "s" : "") + ' sur ' + tout.length + '</b>. Touchez une pièce quand elle est coupée.' + (faites ? ' <button type="button" class="lien petit" id="decocher">Tout décocher</button>' : "") + '</p></div>' +
+    '<div class="carte"><h2>Avant de couper</h2><ol class="regles">' + regles.map(function (r) { return '<li>' + r + '</li>'; }).join("") + '</ol></div>' +
+    (exemple ? '<div class="carte"><h2>Le haut en biais, en deux traits</h2><div class="dessin">' + dessinBiais(exemple, dmm) + '</div>' +
+      '<ol class="regles"><li>Mesurez le <b>grand côté</b> depuis le bas, sur le bord qui ira vers la maison : un trait.</li>' +
+      '<li>Mesurez le <b>petit côté</b> sur l\'autre bord : un deuxième trait. L\'écart est de ' + dec(dmm, 1) + ' mm seulement.</li>' +
+      '<li>Reliez les deux traits avec une règle, puis coupez sur ce trait. Pas besoin de rapporteur.</li></ol>' +
+      '<p class="note">Exemple ci-dessus : ' + MURS[exemple.mur].toLowerCase() + ', montant ' + exemple.rond + '. Le toit descend de ' + m(D.H) + ' à ' + m(D.Hf) + ' m : ' + dec(angleBiais(), 1) + '°.</p></div>' : "") +
+    '<div class="choix onglets" role="group">' + F.map(function (x) { return '<button type="button" data-fam="' + x.id + '" aria-pressed="' + (x.id === coupeFam) + '">' + x.titre + '</button>'; }).join("") + '</div>' +
+    (f ? '<div class="carte"><h2>' + f.titre + '</h2><p class="note" style="margin-top:-4px"><b>' + f.barres.length + ' barre' + (f.barres.length > 1 ? "s" : "") + ' de ' + m(f.lb) + ' m</b> (' + f.profil + '). Coupez chaque barre dans l\'ordre, de gauche à droite.</p>' +
+      f.barres.map(function (b, n) {
+        var fa = b.pieces.map(function (p) { return !!D.coupes[cleCoupe(p)]; });
+        return '<div class="bcoupe"><h3>Barre ' + (n + 1) + '<small>' + (b.reste > 0.01 ? "chute " + mm1(b.reste) + " cm" : "pas de chute") + '</small></h3>' + dessinBarre(b, f.lb, fa) + b.pieces.map(function (p, i) { return ligne(p, i, b); }).join("") + '</div>';
+      }).join("") +
+      (f.id === "lisse" && acier ? '<p class="note">Rail du haut des côtés : coupez-le 1 cm plus long, posez-le sur les montants et tracez les bouts en place, contre la maison et contre l\'angle.</p>' : "") +
+      (f.barres.some(function (b) { return b.pieces.some(function (p) { return p.morceau; }); }) ? '<p class="note">Pièce plus longue qu\'une barre : deux morceaux bout à bout. Au raccord, vissez à cheval 30 cm de rail pris dans une chute.</p>' : "") + '</div>' : "") +
+    '<p class="note">Le dessin de chaque mur, avec les mêmes repères : <button type="button" class="lien petit" data-aller="murs">Mur par mur</button>.</p>';
+  z.querySelectorAll("[data-fam]").forEach(function (b) { b.addEventListener("click", function () { coupeFam = b.dataset.fam; rendre(); }); });
+  z.querySelectorAll("[data-coupe]").forEach(function (b) {
+    b.addEventListener("click", function () { var k = b.dataset.coupe; if (D.coupes[k]) delete D.coupes[k]; else D.coupes[k] = true; sauver(); var y = window.scrollY; rendre(); window.scrollTo(0, y); });
+  });
+  var dc = $("#decocher"); if (dc) dc.addEventListener("click", function () { if (confirm("Tout décocher ?")) { D.coupes = {}; sauver(); rendre(); } });
+} };
+
 ECRANS.montage = { titre: "Montage pas à pas", faire: ecranMontage };
 ECRANS.murs = { titre: "Mur par mur", faire: ecranMurs };
 ECRANS.devis = { titre: "Plan pour devis", faire: ecranDevis };
@@ -3320,9 +3532,10 @@ function ecranDossier(z) {
       D.toit ? [] : [["acier:toit", "toiture", "Toit en bac acier", "panneaux, solin, gouttière, vis · 2 pages"]],
       [["acier:murs", "facade", "Murs en bac acier isolé", "panneaux de façade, finitions, vis · 2 pages"]])]);
     G.push(["Plans", "pour un devis complet ou pour monter", [
-      ["acier:plan", "plan", "Plan complet, ossature acier", "plan, coupe, toit, chaque mur, pièces à couper · 4 pages"],
-      ["bois:plan", "plan", "Plan complet, ossature bois", "plan, coupe, toit, chaque mur, pièces à couper · 4 pages"],
+      ["acier:plan", "plan", "Plan complet, ossature acier", "plan, coupe, toit, chaque mur, pièces à couper au mm"],
+      ["bois:plan", "plan", "Plan complet, ossature bois", "plan, coupe, toit, chaque mur, pièces à couper au mm"],
       ["@murs", "ossature", "Mur par mur", "chaque mur avec ses montants, à l'écran"],
+      ["@coupes", "scie", "Couper mes barres", "barre par barre, au millimètre, à cocher"],
       ["@plan", "mesures", "Le plan coté", "vu de dessus, avec les cotes"]]]);
   } else G.push(["Plans", "", [["@plan", "mesures", "Le plan coté", "vu de dessus, avec les cotes"]]]);
   G.push(["Listes et démarches", "", [
@@ -3545,7 +3758,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V41", "date": "14/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Nouveau : « Meubler la pièce (des idées) » sous la 3D de l'accueil et dans « Toute la maison » : coin repas, coin salon face à la baie et plantes ; « Enlever les meubles » pour revenir à la pièce vide.", "Nouveau : « Toute la maison » (bouton sur l'accueil) : la maison ouverte en 3D, étage soulevé, avec la surface habitable de chaque niveau et de la nouvelle pièce, et l'escalier intérieur réglable.", "Panneaux sandwich de façade, cornières, bavettes, encadrements et finitions dans le matériel à acheter. Nouvelle demande de devis « Sans les vis » : le matériel principal seulement.", "3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V42", "date": "14/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Nouveau : « Couper mes barres, pas à pas » : chaque pièce barre par barre, au millimètre, avec son repère à écrire et une case à cocher ; le haut en biais en deux traits.", "Corrigé : longueurs des montants (acier emboîté dans les rails, vraie hauteur de la poutre), grand et petit côté au millimètre dans Mur par mur.", "Nouveau : « Meubler la pièce (des idées) » sous la 3D de l'accueil et dans « Toute la maison » : coin repas, coin salon face à la baie et plantes ; « Enlever les meubles » pour revenir à la pièce vide.", "Nouveau : « Toute la maison » (bouton sur l'accueil) : la maison ouverte en 3D, étage soulevé, avec la surface habitable de chaque niveau et de la nouvelle pièce, et l'escalier intérieur réglable."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
