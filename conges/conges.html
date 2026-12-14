@@ -447,7 +447,7 @@
 
   function defauts() {
     return {
-      v: 1, prenom: "", mode: "ouvres", demiLibre: 0, debut: 1, accueilFait: false, cetAjoute: true, anneeEnCours: null, finJournee: "18:00",
+      v: 1, prenom: "", mode: "ouvres", demiLibre: 0, debut: 1, accueilFait: false, cetAjoute: true, anneeEnCours: null, fins: { 1: "17:00", 2: "17:00", 3: "17:00", 4: "17:00", 5: "12:15", 6: "17:00" },
       compteurs: [
         { id: "cp", nom: "Congés annuels", couleur: COULEURS[0], acquis: 22.5 },
         { id: "rtt", nom: "RTT", couleur: COULEURS[1], acquis: 6 },
@@ -466,7 +466,9 @@
     d.debut = (o.debut >= 1 && o.debut <= 12) ? Math.floor(o.debut) : 1;
     d.accueilFait = !!o.accueilFait;
     d.cetAjoute = !!o.cetAjoute;
-    d.finJournee = /^([01]\d|2[0-3]):[0-5]\d$/.test(o.finJournee) ? o.finJournee : "18:00";
+    var fo = (o.fins && typeof o.fins === "object") ? o.fins : {}, fd = defauts().fins;
+    d.fins = {};
+    for (var kf = 1; kf <= 6; kf++) d.fins[kf] = /^([01]\d|2[0-3]):[0-5]\d$/.test(fo[kf]) ? fo[kf] : fd[kf];
     d.anneeEnCours = (Number.isInteger(o.anneeEnCours) && o.anneeEnCours > 1900 && o.anneeEnCours < 3000) ? o.anneeEnCours : null;
     if (Array.isArray(o.compteurs) && o.compteurs.length) {
       var vus = {};
@@ -663,12 +665,15 @@
   function autreConge(d, x) { var j = iso(d); return D.conges.some(function (c) { return c !== x && c.du <= j && c.au >= j; }); }
   /* début des vacances : le soir du dernier jour travaillé avant le congé (week-ends, jours fériés et autres congés collés ne comptent pas) ; midi si le congé commence l'après-midi */
   function debutVacances(x) {
-    var a = parse(x.du), h = D.finJournee.split(":");
+    var a = parse(x.du);
     if (x.demiDebut && travaille(a)) return new Date(a.getFullYear(), a.getMonth(), a.getDate(), 12, 0);
     var d = addJ(a, -1), n = 0;
     while (n++ < 90 && (!travaille(d) || autreConge(d, x))) d = addJ(d, -1);
+    var h = heureFin(d).split(":");
     return new Date(d.getFullYear(), d.getMonth(), d.getDate(), +h[0], +h[1]);
   }
+  /* heure de fin de la journée de travail pour ce jour de la semaine (réglable : ex. 17 h, vendredi 12 h 15) */
+  function heureFin(d) { return D.fins[d.getDay()] || "17:00"; }
   function heureTxt(h) { var p = h.split(":"); return +p[0] + " h" + (p[1] === "00" ? "" : " " + p[1]); }
   function caseRb(id, lib) { return '<div class="rb-case"><b id="' + id + '">0</b><small id="' + id + 'L">' + lib + '</small></div>'; }
   function tickRebours() {
@@ -685,12 +690,12 @@
     if (!x) { el.hidden = true; return; }
     var cible = debutVacances(x);
     if (cible.getTime() > Date.now()) {
-      var midi = x.demiDebut && travaille(parse(x.du));
+      var midi = x.demiDebut && travaille(parse(x.du)), hf = cible.getHours() < 16;
       cibleRebours = cible.getTime();
       el.hidden = false;
       el.innerHTML = '<div class="rb-titre">Début des vacances dans</div>' +
         '<div class="rb-cases" role="timer">' + caseRb("rbJ", "jours") + caseRb("rbH", "heures") + caseRb("rbM", "min") + caseRb("rbS", "sec") + '</div>' +
-        '<div class="rb-quand">' + fmtLong(cible) + (midi ? " à midi" : " au soir (" + heureTxt(D.finJournee) + ")") + '</div>';
+        '<div class="rb-quand">' + fmtLong(cible) + (midi ? " à midi" : hf ? " à " + heureTxt(pad(cible.getHours()) + ":" + pad(cible.getMinutes())) : " au soir (" + heureTxt(pad(cible.getHours()) + ":" + pad(cible.getMinutes())) + ")") + '</div>';
       tickRebours();
       tRebours = setInterval(tickRebours, 1000);
     } else if (x.du > ja) {
@@ -1182,8 +1187,10 @@
       '<label class="champ"><span>L\'année de congés commence en</span><select id="rDebut">' + moisOpts + '</select></label>' +
       '<p class="muted" style="margin:-6px 0 0;font-size:.85rem">Les dimanches et les jours fériés ne sont jamais comptés.</p></div>' +
       (bienvenue ? '' : '<div class="section"><h3>Compte à rebours des vacances</h3>' +
-      '<label class="champ"><span>Heure de fin de ta journée de travail</span><input type="time" id="rFin" value="' + esc(D.finJournee) + '"></label>' +
-      '<p class="muted" style="margin:-4px 0 0;font-size:.85rem">Le compte à rebours s\'arrête à cette heure, le soir du dernier jour travaillé avant ton congé.</p></div>') +
+      '<p class="muted" style="margin:0 0 6px;font-size:.9rem">À quelle heure finis-tu ta journée ? Le compte à rebours des vacances s\'arrête à l\'heure du dernier jour travaillé avant ton congé.</p>' +
+      [1, 2, 3, 4, 5, 6].filter(function (w) { return w < 6 || D.mode === "ouvrables"; }).map(function (w) {
+        return '<div class="vlig"><span class="vnom">' + cap(JOURS[w]) + '</span><div class="vsaisie"><input type="time" data-fin="' + w + '" value="' + esc(D.fins[w]) + '" style="width:120px" aria-label="Fin de journée du ' + JOURS[w] + '"></div></div>';
+      }).join("") + '</div>') +
       (bienvenue ? '' : '<div class="section"><h3>Nouvelle année de congés</h3>' +
       '<p class="muted" style="margin:0 0 10px;font-size:.9rem">Quand ton année de congés est finie, touche le bouton : tes compteurs (congés annuels, RTT, ancienneté) repartent à zéro. Le CET, lui, garde tous ses jours (limite ' + PLAFOND_CET + ' jours). Si tu veux verser des jours dans le CET, fais-le avant.</p>' +
       '<label class="champ"><span>La nouvelle année commence en</span><select id="rNaMois">' + naOpts + '</select></label>' +
@@ -1361,7 +1368,7 @@
     if (t.id === "rFichier") { importer(t.files && t.files[0]); t.value = ""; return; }
     if (t.hasAttribute && t.hasAttribute("data-epargne")) { compteur(t.getAttribute("data-epargne")).epargne = t.checked; sauver(); ouvrirReglages(false); return; }
     if (t.id === "rNaMois") { majTexteNA(); return; }
-    if (t.id === "rFin") { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.value)) { D.finJournee = t.value; sauver(); rRebours(); } return; }
+    if (t.hasAttribute("data-fin")) { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.value)) { D.fins[+t.getAttribute("data-fin")] = t.value; sauver(); rRebours(); } return; }
     if (t.id === "rSemaine") { D.demiLibre = +t.value; sauver(); return; }
     if (t.id === "rDebut") {
       D.debut = +t.value; D.anneeEnCours = null; sauver(); cleVue = cleCourante(); moisVue = new Date(aujourdhui().getFullYear(), aujourdhui().getMonth(), 1); ouvrirReglages(false); return;
@@ -1438,7 +1445,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V29", "date": "14/12/2026", "cache": "conges-app-", "nouveautes": ["Compte à rebours jusqu'au début des vacances : le soir du dernier jour travaillé avant ton congé (ex. jeudi 24 au soir). L'heure de fin de journée se règle dans Réglages.", "Relief 3D plus prononcé : dessus bombé et brillant, épaisseur plus marquée, calendrier légèrement couché en perspective.", "Relief 3D partout : tuiles, anneaux, calendrier, tiroirs et boutons ont de l'épaisseur, des reflets et s'enfoncent quand on les touche.", "Réglages : bouton « Démarrer la nouvelle année » : congés, RTT et ancienneté repartent à zéro, le CET garde ses jours."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V30", "date": "14/12/2026", "cache": "conges-app-", "nouveautes": ["Compte à rebours : l'heure de fin de journée se règle pour chaque jour (17 h du lundi au jeudi, vendredi 12 h 15).", "Compte à rebours jusqu'au début des vacances : le soir du dernier jour travaillé avant ton congé (ex. jeudi 24 au soir). L'heure de fin de journée se règle dans Réglages.", "Relief 3D plus prononcé : dessus bombé et brillant, épaisseur plus marquée, calendrier légèrement couché en perspective.", "Relief 3D partout : tuiles, anneaux, calendrier, tiroirs et boutons ont de l'épaisseur, des reflets et s'enfoncent quand on les touche."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
