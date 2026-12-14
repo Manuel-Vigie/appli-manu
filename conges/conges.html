@@ -321,6 +321,39 @@
   .rb-quand { margin-top: 14px; text-align: center; font-size: .88rem; font-weight: 700; color: var(--fg); }
   .rb-fete { margin-top: 4px; font-size: 1.5rem; font-weight: 800; color: var(--accent); text-shadow: 0 2px 0 var(--r-edge); }
   .rb-fete + .rb-quand { margin-top: 6px; font-weight: 600; color: var(--muted); }
+  /* ===== V31 : Ma retraite, la frise des mois (perles 3D) ===== */
+  :root { --pf-a: #f6f1e4; --pf-b: #ddd5c0; --pf-edge: rgba(29, 43, 51, .3); }
+  @media (prefers-color-scheme: dark) { :root { --pf-a: #2e434d; --pf-b: #1b2a31; --pf-edge: #0a1115; } }
+  .rt { padding: 14px 16px 16px; }
+  .rt-btn { display: block; width: 100%; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .rt-temps { display: flex; align-items: baseline; flex-wrap: wrap; margin-top: 6px; }
+  .rt-n { font-size: 2.8rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 var(--r-edge); }
+  .rt-u { font-size: 1.4rem; font-weight: 800; color: var(--accent); margin: 0 14px 0 6px; }
+  .rt-u:last-child { margin-right: 0; }
+  .rt-grand .rt-n { font-size: 3.7rem; }
+  .rt-grand .rt-u { font-size: 1.5rem; }
+  .rt-fete { font-size: 2rem; font-weight: 800; color: var(--accent); text-shadow: 0 2px 0 var(--r-edge); }
+  .rt-sous { margin-top: 6px; font-size: .95rem; color: var(--muted); font-weight: 600; }
+  .rt-barre { height: 14px; border-radius: 7px; margin-top: 14px; background-color: var(--line); box-shadow: inset 0 2px 4px var(--r-in); overflow: hidden; }
+  .rt-barre i { display: block; height: 100%; border-radius: 7px; background-image: linear-gradient(180deg, #ffe29a, #f0a43a 60%, #c27a14); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .6), 0 0 10px rgba(240, 164, 58, .5); }
+  .rt-sav { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; font-size: .9rem; color: var(--muted); font-weight: 600; }
+  .rt-sav b { font-size: 1.25rem; color: var(--fg); }
+  .rt-grille { display: grid; grid-template-columns: 30px repeat(12, minmax(0, 1fr)); column-gap: 4px; row-gap: 8px; align-items: center; }
+  .rt-ini { text-align: center; font-size: .62rem; font-weight: 700; color: var(--muted); }
+  .rt-an { font-size: .78rem; font-weight: 800; }
+  .rt-p { display: block; aspect-ratio: 1; border-radius: 50%; }
+  .rt-p.vecu { background-image: radial-gradient(circle at 35% 28%, #ffe7a8, #f0a43a 60%, #b96f12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 2px 0 #7a4608, 0 4px 6px rgba(0, 0, 0, .4); }
+  .rt-p.cour { background-image: radial-gradient(circle at 35% 28%, #b8f4f6, #3cc0c6 60%, #1a7e84); box-shadow: 0 0 0 3px rgba(60, 192, 198, .35), 0 0 14px rgba(60, 192, 198, .9), 0 2px 0 #0e5459; animation: rtPouls 2.8s ease-in-out infinite; }
+  .rt-p.futur { background-image: radial-gradient(circle at 35% 25%, var(--pf-a), var(--pf-b) 70%); box-shadow: inset 0 1px 0 var(--r-hi), inset 0 -3px 4px var(--r-in), 0 2px 0 var(--pf-edge), 0 4px 6px -2px var(--r-drop); }
+  .rt-p.but { background-image: radial-gradient(circle at 35% 28%, #fff6d6, #ffc94d 55%, #d98a0f); box-shadow: 0 0 0 2px #fff3c4, 0 0 16px 4px rgba(255, 201, 77, .85), 0 3px 0 #8a5208; transform: scale(1.3); }
+  @keyframes rtPouls { 0%, 100% { box-shadow: 0 0 0 3px rgba(60, 192, 198, .35), 0 0 10px rgba(60, 192, 198, .7), 0 2px 0 #0e5459; } 50% { box-shadow: 0 0 0 5px rgba(60, 192, 198, .22), 0 0 18px rgba(60, 192, 198, 1), 0 2px 0 #0e5459; } }
+  .rt-legende { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 16px; font-size: .78rem; color: var(--muted); }
+  .rt-legende span { display: flex; align-items: center; gap: 6px; }
+  .rt-legende .rt-p { width: 12px; height: 12px; aspect-ratio: auto; transform: none; animation: none; box-shadow: 0 2px 0 var(--r-edge); }
+  .rt-legende .rt-p.cour { box-shadow: 0 0 8px rgba(60, 192, 198, .9); }
+  .rt-legende .rt-p.but { box-shadow: 0 0 10px rgba(255, 201, 77, .9); }
+  .rt:active { transform: perspective(520px) rotateX(3deg) translateY(2px); }
+  @media (prefers-reduced-motion: reduce) { .rt-p.cour { animation: none; } }
   @media print { .fab, .rond, .petit { display: none !important; } }
 </style>
 </head>
@@ -345,6 +378,7 @@
   <div id="stockage" class="alerte-stock" hidden>Ce navigateur n'enregistre pas les données : elles seront perdues quand tu fermeras la page. Ouvre l'appli dans Chrome pour qu'elle garde tout.</div>
   <section id="hero" aria-label="Prochain congé"></section>
   <section class="panel rebours" id="rebours" aria-label="Compte à rebours avant les vacances" hidden></section>
+  <section class="panel rt" id="retraite" aria-label="Ma retraite"></section>
   <div class="aposer" id="aposer" role="group" aria-label="Jours à poser avant la fin de la période" hidden></div>
   <section class="cpts" id="compteurs" aria-label="Mes compteurs"></section>
   <section class="panel" id="calendrier" aria-label="Calendrier"></section>
@@ -447,7 +481,7 @@
 
   function defauts() {
     return {
-      v: 1, prenom: "", mode: "ouvres", demiLibre: 0, debut: 1, accueilFait: false, cetAjoute: true, anneeEnCours: null, fins: { 1: "17:00", 2: "17:00", 3: "17:00", 4: "17:00", 5: "12:15", 6: "17:00" },
+      v: 1, prenom: "", mode: "ouvres", demiLibre: 0, debut: 1, accueilFait: false, cetAjoute: true, anneeEnCours: null, fins: { 1: "17:00", 2: "17:00", 3: "17:00", 4: "17:00", 5: "12:15", 6: "17:00" }, retraite: null,
       compteurs: [
         { id: "cp", nom: "Congés annuels", couleur: COULEURS[0], acquis: 22.5 },
         { id: "rtt", nom: "RTT", couleur: COULEURS[1], acquis: 6 },
@@ -469,6 +503,8 @@
     var fo = (o.fins && typeof o.fins === "object") ? o.fins : {}, fd = defauts().fins;
     d.fins = {};
     for (var kf = 1; kf <= 6; kf++) d.fins[kf] = /^([01]\d|2[0-3]):[0-5]\d$/.test(fo[kf]) ? fo[kf] : fd[kf];
+    var rr = o.retraite;
+    d.retraite = (rr && typeof rr === "object" && parse(rr.date) && /^\d{4}-(0[1-9]|1[0-2])$/.test(rr.debut)) ? { date: rr.date, debut: rr.debut } : null;
     d.anneeEnCours = (Number.isInteger(o.anneeEnCours) && o.anneeEnCours > 1900 && o.anneeEnCours < 3000) ? o.anneeEnCours : null;
     if (Array.isArray(o.compteurs) && o.compteurs.length) {
       var vus = {};
@@ -704,6 +740,101 @@
         '<div class="rb-quand">Ton congé commence le ' + fmtLong(parse(x.du)) + '.</div>';
     } else el.hidden = true;
   }
+  /* ---------- Ma retraite : la frise des mois (la date reste sur l'appareil, jamais dans le code) ---------- */
+  function moisIdx(d) { return d.getFullYear() * 12 + d.getMonth(); }
+  function moisISO(idx) { return Math.floor(idx / 12) + "-" + pad(idx % 12 + 1); }
+  function joursDuMois(a, m) { return new Date(a, m + 1, 0).getDate(); } /* m : 0 à 11 */
+  /* ce qui reste entre aujourd'hui et la date de départ, en années, mois et jours */
+  function resteRetraite(auj, fin) {
+    var y = fin.getFullYear() - auj.getFullYear(), m = fin.getMonth() - auj.getMonth(), j = fin.getDate() - auj.getDate();
+    if (j < 0) { m--; j += joursDuMois(fin.getMonth() === 0 ? fin.getFullYear() - 1 : fin.getFullYear(), (fin.getMonth() + 11) % 12); }
+    if (m < 0) { y--; m += 12; }
+    return { a: y, m: m, j: j, total: y * 12 + m };
+  }
+  function etatRetraite() {
+    var R = D.retraite; if (!R) return null;
+    var fin = parse(R.date), auj = aujourdhui(), p = R.debut.split("-"), d0 = (+p[0]) * 12 + (+p[1] - 1);
+    var but = moisIdx(fin) - d0, cur = moisIdx(auj) - d0, fait = auj >= fin;
+    return { fin: fin, d0: d0, but: but, cur: cur, fait: fait, reste: fait ? null : resteRetraite(auj, fin), savoures: fait ? but : Math.max(0, Math.min(cur, but)) };
+  }
+  function tempsHtml(S) {
+    if (S.fait) return '<span class="rt-fete">Bonne retraite !</span>';
+    var r = S.reste, h = "";
+    if (r.a > 0) h += '<span class="rt-n">' + r.a + '</span><span class="rt-u">' + (r.a > 1 ? "ans" : "an") + '</span>';
+    if (r.m > 0) h += '<span class="rt-n">' + r.m + '</span><span class="rt-u">mois</span>';
+    if (!r.a && !r.m) h = '<span class="rt-n">' + r.j + '</span><span class="rt-u">' + (r.j > 1 ? "jours" : "jour") + '</span>';
+    return h;
+  }
+  function sousTemps(S) {
+    if (S.fait) return "";
+    var r = S.reste, t = [];
+    if ((r.a || r.m) && r.j > 0) t.push("et " + r.j + " jour" + (r.j > 1 ? "s" : ""));
+    if (r.a) t.push("soit " + r.total + " mois au total");
+    return t.join(" · ");
+  }
+  function friseHtml(S) {
+    var ini = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], h = '<div class="rt-grille"><span></span>';
+    ini.forEach(function (l) { h += '<span class="rt-ini" aria-hidden="true">' + l + '</span>'; });
+    var y0 = Math.floor(S.d0 / 12), y1 = Math.floor((S.d0 + S.but) / 12);
+    for (var y = y0; y <= y1; y++) {
+      h += '<span class="rt-an">' + y + '</span>';
+      for (var m = 0; m < 12; m++) {
+        var i = y * 12 + m - S.d0;
+        if (i < 0 || i > S.but) { h += '<span></span>'; continue; }
+        var cl = i === S.but ? "but" : (S.fait || i < S.cur) ? "vecu" : i === S.cur ? "cour" : "futur";
+        var lib = { but: "départ en retraite", vecu: "vécu", cour: "ce mois-ci", futur: "à venir" }[cl];
+        h += '<span class="rt-p ' + cl + '" role="img" aria-label="' + MOIS[m] + ' ' + y + ' : ' + lib + '"></span>';
+      }
+    }
+    return h + '</div>';
+  }
+  function barreRetraite(S) {
+    var pct = S.but > 0 ? Math.round(S.savoures / S.but * 100) : 100;
+    return '<div class="rt-barre" aria-hidden="true"><i style="width:' + Math.max(2, pct) + '%"></i></div>';
+  }
+  function rRetraite() {
+    var el = $("#retraite"), S = etatRetraite();
+    if (!S) {
+      el.innerHTML = '<button type="button" class="rt-btn" data-retraite><div class="rb-titre">Ma retraite</div>' +
+        '<div class="rt-sous" style="font-size:1rem;margin-top:8px">Indique ta date de départ pour voir les mois défiler.</div></button>';
+      return;
+    }
+    el.innerHTML = '<button type="button" class="rt-btn" data-retraite aria-label="Ma retraite : ouvrir la frise des mois">' +
+      '<div class="rb-titre">' + (S.fait ? "Ma retraite" : "Il reste avant la retraite") + '</div>' +
+      '<div class="rt-temps">' + tempsHtml(S) + '</div>' + (sousTemps(S) ? '<div class="rt-sous">' + sousTemps(S) + '</div>' : '') +
+      barreRetraite(S) +
+      '<div class="rt-sav"><span><b>' + S.savoures + '</b> mois savourés</span><span>sur ' + S.but + ' ›</span></div></button>';
+  }
+  function ouvrirRetraite() {
+    var S = etatRetraite(), h = '<div class="fhaut"><h2 id="fTitre">Ma retraite</h2>' +
+      '<button type="button" class="rond" data-fermer aria-label="Fermer">' + ico("x") + '</button></div>';
+    if (S) {
+      var sous = sousTemps(S);
+      h += '<div class="carte"><div class="rb-titre">' + (S.fait ? "C'est le grand jour" : "Il reste avant la retraite") + '</div>' +
+        '<div class="rt-temps rt-grand">' + tempsHtml(S) + '</div>' + (sous ? '<div class="rt-sous">' + sous + '</div>' : '') +
+        '<div class="rt-sous">' + (S.fait ? "Depuis le " : "jusqu'au ") + fmtLong(S.fin) + '</div></div>' +
+        '<div class="carte">' + friseHtml(S) +
+        '<div class="rt-legende"><span><i class="rt-p vecu"></i>vécu</span><span><i class="rt-p cour"></i>ce mois-ci</span><span><i class="rt-p futur"></i>à venir</span><span><i class="rt-p but"></i>départ</span></div>' +
+        '<p class="muted" style="margin:12px 0 0;font-size:.88rem">Chaque mois vécu se remplit d\'or. Le ' + fmtLong(S.fin) + ', la dernière perle s\'allume.</p></div>' +
+        '<div class="carte"><div class="rt-sav"><span><b>' + S.savoures + '</b> mois savourés</span><span>sur ' + S.but + '</span></div>' + barreRetraite(S) + '</div>';
+    } else {
+      h += '<p class="muted" style="margin:0 0 12px;font-size:.95rem">Indique ta date de départ en retraite. Elle reste sur ton téléphone, rien n\'est envoyé en ligne.</p>';
+    }
+    h += '<label class="champ"><span>Date de départ en retraite</span><input type="date" id="rtDate" value="' + (D.retraite ? D.retraite.date : "") + '"></label>' +
+      '<p class="msg" id="rtMsg" role="status"></p>' +
+      '<div class="actions"><button type="button" class="btn" data-rt-save>' + ico("check") + 'Enregistrer la date</button></div>' +
+      (S ? '<div class="actions" style="margin-top:10px"><button type="button" class="btn sec" data-rt-del>Retirer la date</button></div>' : '');
+    ouvrirFeuille(h, "retraite");
+  }
+  function enregistrerRetraite() {
+    var d = parse($("#rtDate").value), msg = $("#rtMsg");
+    if (!d) { msg.textContent = "Choisis une date valide."; return; }
+    var deb = moisIdx(aujourdhui());
+    if (D.retraite) { var p = D.retraite.debut.split("-"); deb = (+p[0]) * 12 + (+p[1] - 1); }
+    if (moisIdx(d) < deb) deb = moisIdx(d);
+    D.retraite = { date: iso(d), debut: moisISO(deb) };
+    sauver(); renderTout(); ouvrirRetraite();
+  }
   /* Total « à poser » : ce qu'il reste après les congés déjà posés et les jours versés au CET (le CET n'est pas compté : il ne s'efface pas en fin d'année). */
   function rAposer() {
     var el = $("#aposer"), fin = bornes(cleVue)[1], tot = 0, nb = 0, det = "";
@@ -857,7 +988,7 @@
     });
     $("#liste").innerHTML = h;
   }
-  function renderTout() { rSalut(); rPeriode(); rHero(); rRebours(); rAposer(); rCompteurs(); rCalendrier(); rListe(); $("#stockage").hidden = stockageOK; }
+  function renderTout() { rSalut(); rPeriode(); rHero(); rRebours(); rRetraite(); rAposer(); rCompteurs(); rCalendrier(); rListe(); $("#stockage").hidden = stockageOK; }
 
   /* ---------- feuille (fenêtre du bas) ---------- */
   function ouvrirFeuille(html, mode) { SEL = null;
@@ -1274,6 +1405,9 @@
     if (t.hasAttribute("data-selseul")) { var un = SEL; ouvrirConge(null, un); return; }
     if (t.hasAttribute("data-selannule")) { SEL = null; rCalendrier(); return; }
     if (t.hasAttribute("data-id")) { ouvrirConge(t.getAttribute("data-id")); return; }
+    if (t.hasAttribute("data-retraite")) { ouvrirRetraite(); return; }
+    if (t.hasAttribute("data-rt-save")) { enregistrerRetraite(); return; }
+    if (t.hasAttribute("data-rt-del")) { D.retraite = null; sauver(); fermerFeuille(); return; }
     if (t.hasAttribute("data-fermer")) { fermerFeuille(); return; }
     if (t.hasAttribute("data-c") && F) {
       F.c = t.getAttribute("data-c");
@@ -1406,7 +1540,7 @@
   }
   /* le système lâche le verrou quand l'appli passe en arrière-plan : on le reprend au retour */
   document.addEventListener("visibilitychange", function () { if (!document.hidden) garderEcran(); });
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && D) rRebours(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && D) { rRebours(); rRetraite(); } });
   /* si la demande du départ a été refusée, on réessaie au premier toucher */
   ["touchstart", "click", "keydown"].forEach(function (n) { document.addEventListener(n, garderEcran, { passive: true }); });
   garderEcran();
@@ -1445,7 +1579,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V30", "date": "14/12/2026", "cache": "conges-app-", "nouveautes": ["Compte à rebours : l'heure de fin de journée se règle pour chaque jour (17 h du lundi au jeudi, vendredi 12 h 15).", "Compte à rebours jusqu'au début des vacances : le soir du dernier jour travaillé avant ton congé (ex. jeudi 24 au soir). L'heure de fin de journée se règle dans Réglages.", "Relief 3D plus prononcé : dessus bombé et brillant, épaisseur plus marquée, calendrier légèrement couché en perspective.", "Relief 3D partout : tuiles, anneaux, calendrier, tiroirs et boutons ont de l'épaisseur, des reflets et s'enfoncent quand on les touche."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V31", "date": "14/12/2026", "cache": "conges-app-", "nouveautes": ["Ma retraite : une tuile « Il reste avant la retraite » en années et mois, et une frise de perles qui se dorent mois après mois (touche la tuile). La date se saisit dans l'appli.", "Compte à rebours : l'heure de fin de journée se règle pour chaque jour (17 h du lundi au jeudi, vendredi 12 h 15).", "Compte à rebours jusqu'au début des vacances : le soir du dernier jour travaillé avant ton congé (ex. jeudi 24 au soir). L'heure de fin de journée se règle dans Réglages.", "Relief 3D plus prononcé : dessus bombé et brillant, épaisseur plus marquée, calendrier légèrement couché en perspective."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
