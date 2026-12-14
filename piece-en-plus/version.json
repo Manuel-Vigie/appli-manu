@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V40",
- "date": "11/12/2026",
+ "version": "V41",
+ "date": "14/12/2026",
  "nouveautes": [
+  "Nouveau : « Meubler la pièce (des idées) » sous la 3D de l'accueil et dans « Toute la maison » : coin repas, coin salon face à la baie et plantes ; « Enlever les meubles » pour revenir à la pièce vide.",
   "Nouveau : « Toute la maison » (bouton sur l'accueil) : la maison ouverte en 3D, étage soulevé, avec la surface habitable de chaque niveau et de la nouvelle pièce, et l'escalier intérieur réglable.",
   "Panneaux sandwich de façade, cornières, bavettes, encadrements et finitions dans le matériel à acheter. Nouvelle demande de devis « Sans les vis » : le matériel principal seulement.",
-  "3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures.",
-  "Mur de la maison en pierre à la chaux (Mes mesures) : tiges M12 × 300 et M10 × 250 scellées à la résine avec tamis. Boutons « Imprimer » et « Enregistrer en PDF » sur les devis."
+  "3D en montagne : jardin en hauteur côté jardin (mur de pierres sèches, escalier de pierre depuis le palier, buissons, banc) ; réglage dans Mes mesures."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v40"
+  "cache": "piece-en-plus-app-v41"
  },
  "fichiers": [
   "piece-en-plus.html"

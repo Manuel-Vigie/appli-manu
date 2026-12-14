@@ -595,6 +595,11 @@ function construire(d, mat) {
     dedans.add(sl);
   }
 
+  /* aménagement (V41) */
+  if (d.amenagement && d.amenagement !== "non") {
+    dedans.add(amenager(d.amenagement, { x0: d.fermer.g ? EPM : 0.05, x1: A - (d.fermer.d ? EPM : 0.05), z0: 0, z1: B - (d.fermer.f ? EPM : 0.05) }, ouverturesPiece(d), d.sol ? 0.11 : 0,
+      function (z) { return H + (Hf - H) * z / B - 0.25; }, false));
+  }
   /* toit déjà là : une simple dalle grise en pente */
   if (d.toit) {
     var lcE = Math.hypot(B + 0.2, (B + 0.2) * pente), te = new Mesh(new BoxGeometry(A + 0.2, EPT, lcE), mat.toitExistant);
@@ -819,6 +824,172 @@ function monter(el, d, options) {
     }
   };
 }
+/* ---------- aménager la nouvelle pièce (V41) : des idées de meubles, simples, posés sans gêner les portes ----------
+   style : "salon" | "repas" | "jardin". Z = {x0, x1, z0 (côté maison), z1 (côté devant)}, y0 = niveau du sol fini.
+   ouv = {g, d, f, m} : listes {a, b, bas} (g, d le long de Z ; f, m le long de X ; m = mur de la maison). hPl(z) = hauteur du plafond. */
+function amenager(style, Z, ouv, y0, hPl, coupe) {
+  var G = new Group(), cache = {};
+  function mt(c, r, met) { var k = c + "|" + (r || 0.8) + "|" + (met || 0); return cache[k] || (cache[k] = new MeshStandardMaterial({ color: c, roughness: r || 0.8, metalness: met || 0 })); }
+  var TISSU = 0xD5CCBE, BLEU = 0x4D6A8C, CHENE = 0xB98A55, NOYER = 0x6E4F35, NOIR = 0x2E3236, ROTIN = 0xC9A26B, TERRE = 0xB8673E, BLANC = 0xEDEBE6;
+  var VERTS = [0x4E7D3A, 0x5E9445, 0x3F6B33, 0x6FA352];
+  function b(g, lx, ly, lz, c, x, y, z, r) { var m = new Mesh(new BoxGeometry(lx, ly, lz), typeof c === "number" ? mt(c, r) : c); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+  function cyl(g, r1, r2, h, c, x, y, z, n) { var m = new Mesh(new CylinderGeometry(r1, r2, h, n || 20), typeof c === "number" ? mt(c) : c); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+  /* place un meuble (dessiné face vers +Z, centré sur 0) en x, z, tourné de rot degrés */
+  function poser(g, x, z, rot) { g.position.set(x, y0, z); g.rotation.y = (rot || 0) * Math.PI / 180; G.add(g); return g; }
+  /* le mur k est-il libre entre a et b, jusqu'à la hauteur h ? */
+  function libre(k, a, c, h) { return !(ouv[k] || []).some(function (o) { return o.b > a + 0.02 && o.a < c - 0.02 && o.bas < h; }); }
+  /* le plus long morceau libre du mur k (jusqu'à h), entre lo et hi */
+  function morceau(k, lo, hi, h) {
+    var o = (ouv[k] || []).filter(function (w) { return w.bas < h; }).sort(function (p, q) { return p.a - q.a; }), u = lo, best = [lo, lo];
+    o.forEach(function (w) { if (w.a - u > best[1] - best[0]) best = [u, Math.min(w.a, hi)]; u = Math.max(u, w.b); });
+    if (hi - u > best[1] - best[0]) best = [u, hi];
+    return best;
+  }
+  function fauteuil(c, l) {
+    var g = new Group(); l = l || 0.82;
+    b(g, l, 0.26, 0.8, c, 0, 0.2, 0); b(g, l - 0.3, 0.14, 0.62, mt(c, 0.95), 0, 0.39, 0.06);
+    b(g, l, 0.44, 0.2, c, 0, 0.5, -0.3); b(g, 0.15, 0.3, 0.8, c, -l / 2 + 0.075, 0.43, 0); b(g, 0.15, 0.3, 0.8, c, l / 2 - 0.075, 0.43, 0);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { cyl(g, 0.02, 0.015, 0.07, NOYER, q[0] * (l / 2 - 0.06), 0.035, q[1] * 0.33, 8); });
+    return g;
+  }
+  function coussins(g, l, c) { for (var i = 0; i < 2; i++) b(g, 0.38, 0.32, 0.1, c, (i ? 1 : -1) * (l / 2 - 0.4), 0.56, -0.17).rotation.x = -0.25; }
+  function tableRonde(r, h, cTop, cPied) {
+    var g = new Group(); cyl(g, r, r, 0.035, cTop, 0, h - 0.018, 0, 32); cyl(g, 0.035, 0.035, h - 0.05, cPied, 0, (h - 0.05) / 2 + 0.02, 0, 10); cyl(g, r * 0.55, r * 0.6, 0.03, cPied, 0, 0.015, 0, 24); return g;
+  }
+  function tapis(l, p, c, bord) { var g = new Group(); b(g, l, 0.012, p, bord, 0, 0.006, 0, 1); b(g, l - 0.16, 0.014, p - 0.16, c, 0, 0.007, 0, 1); return g; }
+  function plante(h, cPot) {
+    var g = new Group(), r = 0.13 + h * 0.06;
+    cyl(g, r, r * 0.78, r * 1.5, cPot || TERRE, 0, r * 0.75, 0, 18); cyl(g, r * 0.9, r * 0.9, 0.02, 0x4A3A2C, 0, r * 1.5 - 0.01, 0, 18);
+    var n = h > 0.9 ? 6 : 4;
+    for (var i = 0; i < n; i++) {
+      var a = i * 2.4, rr = 0.12 + h * 0.13, f = new Mesh(new IcosahedronGeometry(rr, 1), mt(VERTS[i % VERTS.length], 0.9));
+      f.position.set(Math.cos(a) * rr * 0.6, r * 1.5 + (h - r * 1.5) * (0.35 + 0.6 * i / n), Math.sin(a) * rr * 0.6); f.scale.y = 1.25; f.castShadow = true; g.add(f);
+    }
+    if (h > 0.9) cyl(g, 0.02, 0.025, h * 0.6, 0x5B4632, 0, r * 1.5 + h * 0.25, 0, 6);
+    return g;
+  }
+  function lampadaire() {
+    var g = new Group(); cyl(g, 0.15, 0.17, 0.03, NOIR, 0, 0.015, 0); cyl(g, 0.012, 0.012, 1.45, NOIR, 0, 0.75, 0, 8);
+    var ab = cyl(g, 0.15, 0.22, 0.26, new MeshStandardMaterial({ color: 0xF3EAD8, roughness: 0.9, emissive: 0x6B5A3A, emissiveIntensity: 0.25 }), 0, 1.5, 0, 24); ab.castShadow = false; return g;
+  }
+  function chaise(c, cAssise) {
+    var g = new Group(); b(g, 0.44, 0.04, 0.44, cAssise || c, 0, 0.46, 0); b(g, 0.44, 0.42, 0.035, c, 0, 0.7, -0.205);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { b(g, 0.035, 0.44, 0.035, c, q[0] * 0.2, 0.22, q[1] * 0.2); });
+    return g;
+  }
+  function tableRect(l, p, c) {
+    var g = new Group(); b(g, l, 0.04, p, c, 0, 0.74, 0, 0.6);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { b(g, 0.06, 0.72, 0.06, c, q[0] * (l / 2 - 0.08), 0.36, q[1] * (p / 2 - 0.08)); });
+    return g;
+  }
+  function buffet(l, h) {
+    var g = new Group(), n = Math.max(2, Math.round(l / 0.5));
+    b(g, l, h - 0.1, 0.42, NOYER, 0, 0.1 + (h - 0.1) / 2, 0, 0.6); b(g, l + 0.02, 0.025, 0.44, CHENE, 0, h + 0.012, 0, 0.5);
+    for (var i = 1; i < n; i++) b(g, 0.008, h - 0.16, 0.01, 0x4A3524, -l / 2 + i * l / n, 0.1 + (h - 0.1) / 2, 0.212);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { cyl(g, 0.018, 0.012, 0.1, NOIR, q[0] * (l / 2 - 0.05), 0.05, q[1] * 0.16, 8); });
+    return g;
+  }
+  function etagere(l, h, p) {
+    var g = new Group(), n = Math.max(2, Math.round(h / 0.36)), cl = [0x8C3B2E, 0x2F4A6B, 0xC9A646, 0x5E7A4A, 0xE8E2D4, 0x7A5C8E];
+    b(g, 0.025, h, p, CHENE, -l / 2, h / 2, 0); b(g, 0.025, h, p, CHENE, l / 2, h / 2, 0);
+    for (var i = 0; i <= n; i++) {
+      var y = 0.04 + i * (h - 0.06) / n; b(g, l, 0.025, p, CHENE, 0, y, 0);
+      if (i < n) for (var x = -l / 2 + 0.06, k = i * 3; x < l / 2 - 0.1; k++) { var w = 0.025 + (k * 7 % 5) * 0.008, hh = 0.2 + (k * 5 % 4) * 0.025; if ((k + i) % 5 === 4) { x += 0.12; continue; } b(g, w, hh, p * 0.75, cl[k % cl.length], x + w / 2, y + 0.0125 + hh / 2, 0.01); x += w + 0.004; }
+    }
+    return g;
+  }
+  function suspension(z, x) {
+    if (coupe) return; var g = new Group(), ht = hPl(z), yl = Math.max(1.85, ht - 0.75);
+    cyl(g, 0.004, 0.004, ht - yl, NOIR, 0, yl + (ht - yl) / 2, 0, 4);
+    var ab = cyl(g, 0.05, 0.24, 0.2, new MeshStandardMaterial({ color: 0x1F2C3F, roughness: 0.5, metalness: 0.3, side: DoubleSide }), 0, yl - 0.1, 0, 24); ab.castShadow = false;
+    poser(g, x, z, 0);
+  }
+  function jardiniere(l) {
+    var g = new Group(); b(g, l, 0.32, 0.3, 0x8A8F8C, 0, 0.16, 0, 0.9);
+    for (var x = -l / 2 + 0.14; x < l / 2 - 0.08; x += 0.2) { var f = new Mesh(new IcosahedronGeometry(0.13, 1), mt(VERTS[Math.round(x * 10 + 20) % VERTS.length], 0.9)); f.position.set(x, 0.42, (Math.round(x * 10) % 2) * 0.04); f.scale.y = 1.1; f.castShadow = true; g.add(f); }
+    return g;
+  }
+  function banc(l, c, cCoussin) { var g = new Group(); b(g, l, 0.06, 0.42, c, 0, 0.42, 0, 0.6); [-1, 1].forEach(function (q) { b(g, 0.06, 0.4, 0.38, c, q * (l / 2 - 0.05), 0.2, 0); }); if (cCoussin) b(g, l - 0.06, 0.07, 0.38, cCoussin, 0, 0.485, 0, 0.95); return g; }
+
+  var L = Z.x1 - Z.x0, P = Z.z1 - Z.z0, cx = (Z.x0 + Z.x1) / 2, avant = Z.z1, fond = Z.z0;
+  if (L < 1.6 || P < 1.6) return G;
+  /* bande de passage le long de la maison (entre les portes) : on n'y met rien de gros */
+  var zMeubles = Math.max(fond + Math.min(1.35, P * 0.45), avant - 1.4);
+  if (style === "salon") {
+    var zf = Math.min(avant - 0.75, zMeubles + 0.45);
+    poser(tapis(Math.min(2.6, L - 0.8), Math.min(1.7, avant - zMeubles + 0.1), 0xE4D9C4, 0x9C7B55), cx, (zMeubles + avant) / 2 - 0.02, 0);
+    poser(fauteuil(BLEU), cx - 0.72, zf, 20); poser(fauteuil(BLEU), cx + 0.72, zf, -20);
+    poser(tableRonde(0.3, 0.45, CHENE, NOIR), cx, Math.min(avant - 0.35, zf + 0.6), 0);
+    /* une méridienne le long d'un côté, si le mur est libre à hauteur d'assise */
+    var sg = morceau("g", zMeubles - 0.3, avant, 0.6), sd = morceau("d", zMeubles - 0.3, avant, 0.6), cote = sg[1] - sg[0] >= sd[1] - sd[0] ? sg : sd, lm = Math.min(1.5, cote[1] - cote[0] - 0.08);
+    if (lm > 0.9) { var mr = fauteuil(0x8E9B7E, lm); coussins(mr, lm, 0xC9A646); poser(mr, cote === sg ? Z.x0 + 0.42 : Z.x1 - 0.42, cote[1] - 0.04 - lm / 2, cote === sg ? 90 : -90); }
+    poser(lampadaire(), cx + 1.35, zf - 0.25, 0);
+    poser(plante(1.3), Z.x1 - 0.28, avant - 0.28, 0);
+    /* une étagère basse contre la maison, sur le plus long morceau libre */
+    var me = morceau("m", Z.x0 + 0.05, Z.x1 - 0.05, 0.7);
+    if (me[1] - me[0] > 0.8) poser(etagere(Math.min(1.4, me[1] - me[0] - 0.1), 0.62, 0.3), (me[0] + me[1]) / 2, fond + 0.17, 0);
+  } else if (style === "repas") {
+    var tl = Math.min(1.4, L - 1.6), tz = Math.min(avant - 0.85, Math.max(zMeubles + 0.55, (fond + avant) / 2 + 0.3));
+    if (tl >= 0.8) {
+      poser(tableRect(tl, 0.85, CHENE), cx, tz, 0);
+      for (var i = 0; i < 2; i++) { var xc = cx + (i ? 1 : -1) * tl / 4; poser(chaise(NOIR, CHENE), xc, tz - 0.62, 0); poser(chaise(NOIR, CHENE), xc, tz + 0.62, 180); }
+      poser(chaise(NOIR, CHENE), cx - tl / 2 - 0.4, tz, 90); poser(chaise(NOIR, CHENE), cx + tl / 2 + 0.4, tz, -90);
+      suspension(tz, cx);
+    }
+    var mb = morceau("m", Z.x0 + 0.05, Z.x1 - 0.05, 0.85);
+    if (mb[1] - mb[0] > 0.8) { var lb = Math.min(1.6, mb[1] - mb[0] - 0.1); poser(buffet(lb, 0.8), (mb[0] + mb[1]) / 2, fond + 0.22, 0); poser(plante(0.45, BLANC), (mb[0] + mb[1]) / 2 + lb / 2 - 0.2, fond + 0.22, 0).position.y = y0 + 0.825; }
+    poser(plante(1.3), Z.x0 + 0.3, avant - 0.3, 0); poser(plante(1.0, BLANC), Z.x1 - 0.3, avant - 0.3, 0);
+  } else if (style === "mixte" && L >= 3.6) {
+    /* un peu des trois : coin repas à gauche, coin salon à droite, des plantes partout (devant la baie, sur les meubles) */
+    var zr = Math.min(avant - 0.85, Math.max(zMeubles + 0.55, (fond + avant) / 2 + 0.3)), xr = Z.x0 + 0.95;
+    poser(tableRonde(0.45, 0.75, CHENE, NOIR), xr, zr, 0);
+    poser(chaise(NOIR, CHENE), xr, zr - 0.64, 0); poser(chaise(NOIR, CHENE), xr, zr + 0.64, 180);
+    poser(chaise(NOIR, CHENE), xr - 0.64, zr, 90); poser(chaise(NOIR, CHENE), xr + 0.64, zr, -90);
+    suspension(zr, xr);
+    var xs = Z.x1 - 1.45, zs = Math.min(avant - 0.75, zMeubles + 0.45);
+    poser(tapis(Math.min(2.3, Z.x1 - xs + 0.95), Math.min(1.5, avant - zMeubles + 0.05), 0xD8CDB4, 0x7E8C5E), xs + 0.1, (zMeubles + avant) / 2 - 0.02, 0);
+    /* les fauteuils regardent la baie, un peu tournés l'un vers l'autre */
+    poser(fauteuil(BLEU), xs - 0.6, zs, 20); poser(fauteuil(BLEU), xs + 0.6, zs, -20);
+    poser(tableRonde(0.24, 0.48, ROTIN, ROTIN), xs, Math.min(avant - 0.3, zs + 0.64), 0);
+    poser(lampadaire(), Z.x1 - 0.3, zs - 0.45, 0);
+    poser(plante(1.2, BLANC), Z.x1 - 0.28, avant - 0.28, 0);
+    var trou = (xs - 0.6 - 0.45) - (xr + 0.64 + 0.24);
+    if (trou > 0.75) poser(jardiniere(Math.min(1.2, trou - 0.15)), (xr + 0.88 + xs - 1.05) / 2, avant - 0.2, 0);
+    else if (trou > 0.3) poser(plante(1.1), (xr + 0.88 + xs - 1.05) / 2, avant - 0.3, 0);
+    /* contre la maison : le buffet du côté de la table, l'étagère basse de l'autre */
+    var mi = (Z.x0 + Z.x1) / 2, mb2 = morceau("m", Z.x0 + 0.05, mi + 0.6, 0.85);
+    if (mb2[1] - mb2[0] > 0.8) { var lb2 = Math.min(1.4, mb2[1] - mb2[0] - 0.1); poser(buffet(lb2, 0.8), (mb2[0] + mb2[1]) / 2, fond + 0.22, 0); poser(plante(0.45, BLANC), (mb2[0] + mb2[1]) / 2 + lb2 / 2 - 0.2, fond + 0.22, 0).position.y = y0 + 0.825; }
+    var me2 = morceau("m", Math.max(mi - 0.3, mb2[1] + 0.1), Z.x1 - 0.05, 0.65);
+    if (me2[1] - me2[0] > 0.8) { var le2 = Math.min(1.3, me2[1] - me2[0] - 0.1); poser(etagere(le2, 0.62, 0.3), (me2[0] + me2[1]) / 2, fond + 0.17, 0); poser(plante(0.35, TERRE), (me2[0] + me2[1]) / 2 - le2 / 2 + 0.18, fond + 0.17, 0).position.y = y0 + 0.65; }
+  } else if (style === "jardin" || style === "mixte") {
+    poser(tapis(Math.min(2.0, L - 1.2), 1.2, 0xD8CDB4, 0x7E8C5E), cx + 0.3, avant - 0.75, 0);
+    /* des plantes le long du devant, et une jardinière basse */
+    poser(plante(1.5), Z.x0 + 0.3, avant - 0.3, 0); poser(plante(1.2, BLANC), Z.x1 - 0.3, avant - 0.3, 0);
+    poser(jardiniere(Math.min(1.6, L * 0.35)), cx - L * 0.18, avant - 0.2, 0);
+    poser(plante(0.7), Z.x1 - 0.75, avant - 0.25, 0);
+    /* table bistrot et deux chaises */
+    var xb = Z.x0 + 0.85, zb = Math.max(zMeubles + 0.3, avant - 1.0);
+    poser(tableRonde(0.32, 0.74, 0xE9E4DA, NOIR), xb, zb, 0); poser(chaise(NOIR, NOIR), xb - 0.52, zb, 90); poser(chaise(NOIR, NOIR), xb + 0.52, zb, -90);
+    /* fauteuil en rotin pour lire, avec sa lampe */
+    var fr = fauteuil(ROTIN, 0.78); b(fr, 0.5, 0.1, 0.55, 0xF0EBE0, 0, 0.5, 0.06, 0.95); poser(fr, cx + 0.85, avant - 0.85, -20);
+    poser(tableRonde(0.2, 0.5, ROTIN, ROTIN), cx + 0.25, avant - 0.6, 0); poser(lampadaire(), cx + 1.45, avant - 1.05, 0);
+    /* étagère à plantes contre le côté libre */
+    var ld = Math.min(1.0, avant - zMeubles);
+    if (ld > 0.6 && libre("d", avant - ld - 0.35, avant - 0.35, 1.2)) { var et = etagere(ld, 1.1, 0.3); poser(et, Z.x1 - 0.17, avant - 0.35 - ld / 2, -90); poser(plante(0.35, BLANC), Z.x1 - 0.17, avant - 0.35 - ld / 2, 0).position.y = y0 + 1.13; }
+    var mj = morceau("m", Z.x0 + 0.05, Z.x1 - 0.05, 0.5);
+    if (mj[1] - mj[0] > 1.0) poser(banc(Math.min(1.2, mj[1] - mj[0] - 0.1), CHENE, 0x5E7A4A), (mj[0] + mj[1]) / 2, fond + 0.23, 0);
+  }
+  return G;
+}
+/* les ouvertures autour de la pièce, pour amenager() : les murs neufs (g, d, f) et le mur de la maison (m) */
+function ouverturesPiece(d) {
+  var o = { g: [], d: [], f: [], m: [] };
+  (d.ouvertures || []).forEach(function (w) { if (o[w.mur]) o[w.mur].push({ a: w.pos, b: w.pos + w.l, bas: w.type === "fenetre" ? w.allege : 0 }); });
+  var M = d.maison;
+  if (M && M.visible !== false) (M.ouv || []).forEach(function (w) { if (w.allege < 2) o.m.push({ a: w.pos - M.dec, b: w.pos - M.dec + w.l, bas: w.type === "porte" ? 0 : w.allege }); });
+  return o;
+}
+
 /* ---------- la maison ouverte (V40) : rez-de-chaussée, nouvelle pièce et étage soulevé, murs coupés à 1,10 m, avec les surfaces ----------
    d : maison {l, h, dec, p, ouv}, ep (murs de la maison), A, B, fermer, ouvertures (de la pièce), epP (murs neufs), etage (oui/non), niv (plancher de l'étage),
    es (escalier, dans le repère de la maison : u depuis son coin gauche, v depuis la façade vers le fond), pierre, menuiserie, textes {rez, etage, piece}. */
@@ -903,6 +1074,7 @@ function maisonOuverte(el, d, options) {
   var eg = d.fermer.g ? epP : 0, ed = d.fermer.d ? epP : 0, ef = d.fermer.f ? epP : 0;
   rez.add(boite(A - eg - ed, 0.04, B - ef, carrelage, (eg + A - ed) / 2, 0.02, (B - ef) / 2));
   function ouvPiece(k) { return (d.ouvertures || []).filter(function (o) { return o.mur === k; }).map(function (o) { return { a: o.pos, l: o.l, bas: o.allege, h: o.h, porte: o.type !== "fenetre" && o.type !== "baie" ? true : false, baie: o.type === "baie" }; }); }
+  if (d.amenagement && d.amenagement !== "non") rez.add(amenager(d.amenagement, { x0: eg, x1: A - ed, z0: 0, z1: B - ef }, ouverturesPiece(Object.assign({}, d, { maison: Object.assign({ visible: true }, M) })), 0.04, function () { return 2.4; }, true));
   ["g", "d", "f"].forEach(function (k) {
     var neuf = d.fermer[k], mt = neuf ? mat.dedans : mat.existant, mc = neuf ? coupeN : coupeM, o = neuf ? ouvPiece(k) : [];
     if (k === "f") mur(rez, "x", 0, A, B - epP / 2, epP, o, mt, mc);
@@ -928,7 +1100,8 @@ function maisonOuverte(el, d, options) {
   /* les surfaces */
   var T = d.textes || {};
   if (T.rez) rez.add(etiquetteSurface(["Rez-de-chaussée", T.rez], X0 + M.l / 2 + 0.5, 2.2, -P / 2 + 0.2, 2.9));
-  if (T.piece) rez.add(etiquetteSurface(["Nouvelle pièce", T.piece], A / 2, 1.95, (B - ef) / 2 + 0.2, 2.9));
+  var meuble = d.amenagement && d.amenagement !== "non";
+  if (T.piece) rez.add(etiquetteSurface(["Nouvelle pièce", T.piece], A / 2, meuble ? 2.7 : 1.95, meuble ? 0.2 : (B - ef) / 2 + 0.2, 2.9));
   if (T.etage && d.etage) haut.add(etiquetteSurface(["Étage", T.etage], X0 + M.l / 2 + 0.5, 2.1, -P / 2 + 0.5, 2.8));
   /* lumière */
   scene.add(new HemisphereLight(0xffffff, 0xB0A890, 1.5));
