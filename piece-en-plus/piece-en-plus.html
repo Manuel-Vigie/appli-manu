@@ -3793,6 +3793,56 @@ ECRANS.coupes = { titre: "Couper mes barres", faire: function (z) {
    À l'écran : la 3D cadrée sur l'étape (ses pièces en doré avec leur repère, celles déjà posées en gris clair),
    3 gestes, et les pièces à couper, cochées dans D.coupes (les mêmes cases que « Couper mes barres »). D.chantier = l'étape en cours. */
 var vueChantier = "3d";
+/* V45 : les rails du bas vus de dessus, avec les cotes pour les tracer et les poser (Manuel : « je vois pas trop ce qu'il faut faire ») */
+function planRails(P) {
+  var A = D.A, B = D.B, Cd = cadreAcier(), EP = epMur(), acier = enAcier();
+  var R = P.filter(function (q) { return q.t === "basse"; }), PO = P.filter(function (q) { return q.t === "poteau"; });
+  function bb(q) { var b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 }; q.v.forEach(function (v) { b.x0 = Math.min(b.x0, v[0]); b.x1 = Math.max(b.x1, v[0]); b.y0 = Math.min(b.y0, v[1]); b.y1 = Math.max(b.y1, v[1]); }); return b; }
+  var s = Math.min(232 / A, 180 / B), x0 = 64, y0 = 44, X = function (x) { return x0 + x * s; }, Y = function (y) { return y0 + y * s; };
+  var H = Y(B) + 118, t = "";
+  t += '<rect x="' + X(-0.25) + '" y="' + (y0 - 22) + '" width="' + (A + 0.5) * s + '" height="20" fill="#E7E1D2" stroke="#9c927a" stroke-width=".6"/><text x="' + X(A / 2) + '" y="' + (y0 - 8) + '" text-anchor="middle" font-size="10" fill="#6b665c">mur de la maison</text>';
+  t += '<rect x="' + X(0) + '" y="' + Y(0) + '" width="' + A * s + '" height="' + B * s + '" fill="' + (D.terrasse === "bois" ? "#F1E4CF" : "#EEEBE4") + '" stroke="#9c927a" stroke-dasharray="4 3"/>';
+  /* le contour à tracer, et ses deux diagonales (égales si c'est d'équerre) */
+  var gx = Cd.gx, gy = 0, ax = A - Cd.dx, by = Cd.Bw, dg = Math.hypot(ax - gx, by - gy);
+  t += '<path d="M' + X(gx) + ' ' + Y(gy) + 'L' + X(ax) + ' ' + Y(by) + 'M' + X(ax) + ' ' + Y(gy) + 'L' + X(gx) + ' ' + Y(by) + '" stroke="#8a6d1d" stroke-dasharray="5 4" fill="none"/>';
+  t += '<rect x="' + (X((gx + ax) / 2) - 58) + '" y="' + (Y(by / 2) - 9) + '" width="116" height="17" rx="8" fill="#fff" stroke="#C9A646"/><text x="' + X((gx + ax) / 2) + '" y="' + (Y(by / 2) + 3) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5f4a0c">diagonales : ' + mm1(dg) + ' cm</text>';
+  /* les rails, les poteaux, les passages */
+  R.forEach(function (q) {
+    var b = bb(q), long = q.mur === "f" ? b.x1 - b.x0 : b.y1 - b.y0;
+    t += '<rect x="' + X(b.x0) + '" y="' + Y(b.y0) + '" width="' + Math.max(3, (b.x1 - b.x0) * s) + '" height="' + Math.max(3, (b.y1 - b.y0) * s) + '" fill="#5E7C6B" stroke="#24382d" stroke-width=".8"/>';
+    /* le nom du rail : à côté, vers l'intérieur ; devant, au-dessus, poussé loin des côtés */
+    var fg = q.mur === "f" && (b.x0 + b.x1) / 2 < A / 2;
+    var lx = q.mur === "g" ? X(b.x1) + 4 : q.mur === "d" ? X(b.x0) - 4 : fg ? X(gx + EP) + 3 : X(ax - EP) - 3, ly = q.mur === "f" ? Y(b.y0) - 5 : Y((b.y0 + b.y1) / 2) + 3;
+    t += '<text x="' + lx + '" y="' + ly + '" text-anchor="' + (q.mur === "g" || fg ? "start" : "end") + '" font-size="9" font-weight="700" fill="#24382d">' + (q.et || "") + '</text>';
+  });
+  PO.forEach(function (q) { var b = bb(q); t += '<rect x="' + X(b.x0) + '" y="' + Y(b.y0) + '" width="' + Math.max(4, (b.x1 - b.x0) * s) + '" height="' + Math.max(4, (b.y1 - b.y0) * s) + '" fill="#B8862B" stroke="#5f4a0c"/>'; });
+  D.ouvertures.filter(function (o) { return o.type !== "fenetre"; }).forEach(function (o) {
+    var nom = TYPES[o.type].toLowerCase().split(" ")[0];
+    if (o.mur === "f") t += '<text x="' + X(o.pos + o.l / 2) + '" y="' + (Y(by) - 16) + '" text-anchor="middle" font-size="9" font-style="italic" fill="#6b665c">passage : ' + nom + '</text>';
+    else t += '<text transform="translate(' + (o.mur === "g" ? X(gx + EP) + 12 : X(ax - EP) - 5) + ',' + Y(o.pos + o.l / 2) + ') rotate(-90)" text-anchor="middle" font-size="9" font-style="italic" fill="#6b665c">' + nom + '</text>';
+  });
+  /* les cotes : le long de chaque côté, depuis la maison ; devant, depuis le dehors de l'acier, à gauche */
+  function bornes(k, axe) {
+    var b = [];
+    R.filter(function (q) { return q.mur === k; }).forEach(function (q) { var c = bb(q); b.push(axe ? c.y0 : c.x0, axe ? c.y1 : c.x1); });
+    PO.forEach(function (q) { if (!axe) { var c = bb(q); b.push(c.x0, c.x1); } });
+    b = b.sort(function (u, v) { return u - v; }).filter(function (u, i, l) { return !i || u - l[i - 1] > 0.004; });
+    return b;
+  }
+  function chaineV(b, x, gauche) { var o = ""; for (var i = 0; i < b.length - 1; i++) o += coteV(Y(b[i]), Y(b[i + 1]), x, mm1(b[i + 1] - b[i]), false, !gauche); return o; }
+  function chaineH2(b, y) { var o = "", petit = 0; for (var i = 0; i < b.length - 1; i++) { var etroit = (b[i + 1] - b[i]) * s < 30; o += coteH(X(b[i]), X(b[i + 1]), y, mm1(b[i + 1] - b[i]), false, etroit && (petit++ % 2 === 0)); } return o; }
+  if (D.fermer.g) t += chaineV(bornes("g", 1), X(0) - 16, true);
+  if (D.fermer.d) t += chaineV(bornes("d", 1), X(A) + 16, false);
+  t += coteV(Y(0), Y(by), X(A) + 44, mm1(by) + " cm", true, true);
+  if (D.fermer.f) t += chaineH2(bornes("f", 0), Y(B) + 18);
+  t += coteH(X(gx), X(ax), Y(B) + 46, mm1(ax - gx) + " cm d'un dehors à l'autre", true);
+  var y2 = Y(B) + 70;
+  t += '<text x="180" y="' + y2 + '" text-anchor="middle" font-size="10" fill="#15315C">En cm. Les côtés se mesurent depuis le mur de la maison.</text>';
+  t += '<text x="180" y="' + (y2 + 14) + '" text-anchor="middle" font-size="10" fill="#15315C">' + (Cd.r ? "Pointillés gris : le bord de la terrasse ; l'acier est " + cm(Cd.r) + " cm en dedans." : "Pointillés gris : le bord de la terrasse.") + '</text>';
+  t += '<text x="180" y="' + (y2 + 28) + '" text-anchor="middle" font-size="10" fill="#15315C">Les deux diagonales égales : c\'est d\'équerre.</text>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ' + H.toFixed(0) + '" ' + POLICE + ' font-size="10" role="img" aria-label="Les ' + (acier ? "rails" : "lisses") + ' du bas vus de dessus, avec les cotes">' +
+    '<rect width="360" height="' + H.toFixed(0) + '" fill="#fff"/>' + t + '</svg>';
+}
 /* V43 : les pièces faites sur mesure par un métallier (toit d'abord, sur 2 poteaux) */
 function surMesure() {
   if (!avecPoteaux()) return [];
@@ -3838,11 +3888,14 @@ function etapesChantier() {
         "Mesurez l'épaisseur : si ce n'est pas " + dec(D.epSol * 100, 1) + " cm, corrigez-la dans Mes mesures (les montants suivent)."],
       attention: bois ? "Laissez le vide sous la terrasse bien aéré : ne le fermez pas." : "" });
   }
-  L.push({ id: "bas", titre: acier ? "Les rails du bas" : "Les lisses basses", angle: -28, haut: 55,
+  L.push({ id: "bas", titre: acier ? "Les rails du bas" : "Les lisses basses", angle: -28, haut: 55, planRails: true,
     pieces: function (q) { return q.t === "basse"; }, coupe: function (p) { return p.fam === "assise"; },
-    faire: pot ? ["Tracez le contour" + (sol ? " sur le nouveau sol" : "") + (r ? ", à " + cm(r) + " cm du bord de la terrasse" : "") + " : les deux diagonales doivent être égales.",
-        "Posez une bande mousse, puis les " + rail + (railsSurBois() ? ", vissés à travers le sol dans les poutres de la terrasse, tous les 60 cm." : ", chevillés tous les 60 cm."),
-        "Sur la façade, les " + rail + " vont d'un poteau à l'autre. Laissez libre le passage des portes et de la baie."]
+    /* V45 : pas à pas, avec les vraies mesures (Manuel ne voyait pas quoi faire) ; le plan coté est dans « En plan, avec les cotes » */
+    faire: pot ? [(acier ? "Les rails du bas sont des profilés en U posés à plat : le bas des montants s'emboîtera dedans." : "Les lisses basses sont posées à plat : les montants se fixeront dessus.") + " Coupez-les d'abord (liste « À couper », plus bas).",
+        "Tracez sur le sol le rectangle de l'" + (acier ? "acier" : "ossature") + " : <b>" + mm1(Cd.Aw) + " × " + mm1(Cd.Bw) + " cm</b>" + (r ? ", à " + cm(r) + " cm des bords de la terrasse" : "") + ", le grand côté contre le mur de la maison (voir « En plan, avec les cotes »).",
+        "Vérifiez l'équerre : les deux diagonales font <b>" + mm1(Math.hypot(Cd.Aw, Cd.Bw)) + " cm</b>. Sinon, poussez un coin jusqu'à ce qu'elles soient égales.",
+        "Posez chaque " + (acier ? "rail à plat sur le tracé, le U ouvert vers le haut" : "lisse à plat sur le tracé") + ", sur une bande mousse, à sa place sur le plan (G gauche, D droite, F façade, entre les poteaux).",
+        (railsSurBois() ? "Vissez-les à travers le sol dans les poutres de la terrasse, tous les 60 cm." : "Chevillez-les tous les 60 cm.") + " Laissez vides les passages des portes et de la baie."]
       : ["Tracez le contour au cordeau : les deux diagonales doivent être égales. Vérifiez au niveau que la terrasse est plate.",
       "Posez une bande d'étanchéité, puis les " + rail + ", fixés tous les 60 cm" + (acier ? " avec des chevilles" : "") + ".",
       "Laissez libre le passage des portes et de la baie."],
@@ -3922,13 +3975,13 @@ ECRANS.chantier = { titre: "Construire", faire: function (z) {
   C.forEach(function (p, n) { ordre[p.et] = n; });
   debitBarres().forEach(function (f) { f.barres.forEach(function (b, n) { b.pieces.forEach(function (p) { ouBarre[cleCoupe(p)] = f.titre.toLowerCase() + ", barre " + (n + 1); rangs.push(p); }); }); });
   var aCouper = q.coupe ? rangs.filter(q.coupe).sort(function (a, b) { return (ordre[a.et] - ordre[b.et]) || ((a.morceau || 0) - (b.morceau || 0)); }) : [];
-  var faites = aCouper.filter(function (p) { return D.coupes[cleCoupe(p)]; }).length, plan = q.mur && vueChantier === "plan";
+  var faites = aCouper.filter(function (p) { return D.coupes[cleCoupe(p)]; }).length, plan = (q.mur || q.planRails) && vueChantier === "plan";
   z.innerHTML = '<div class="pas">' + L.map(function (x, n) {
       return '<button type="button" data-etch="' + n + '" aria-label="Étape ' + (n + 1) + ' : ' + x.titre + '"' + (n === i ? ' aria-current="step"' : "") + '><i class="' + (n < i ? "faite" : n === i ? "ici" : "") + '"></i></button>';
     }).join("") + '</div>' +
     '<div class="ettitre"><small>Étape ' + (i + 1) + ' sur ' + L.length + '</small><b>' + q.titre + '</b></div>' + alertes() +
-    (q.mur ? '<div class="choix onglets" role="group"><button type="button" data-vuech="3d" aria-pressed="' + !plan + '">En 3D</button><button type="button" data-vuech="plan" aria-pressed="' + plan + '">En plan, avec les cotes</button></div>' : "") +
-    (plan ? '<div class="carte dessin zoomable">' + dessinMur(q.mur, P).svg + '</div>'
+    (q.mur || q.planRails ? '<div class="choix onglets" role="group"><button type="button" data-vuech="3d" aria-pressed="' + !plan + '">En 3D</button><button type="button" data-vuech="plan" aria-pressed="' + plan + '">En plan, avec les cotes</button></div>' : "") +
+    (plan ? '<div class="carte dessin zoomable">' + (q.planRails ? planRails(P) : dessinMur(q.mur, P).svg) + '</div>'
       : '<div class="scene' + (plein3d ? " plein" : "") + '"><div class="vue-cadre"><div id="vue"><div class="charge3d">Préparation de la 3D…</div></div>' + BOUTON_PLEIN + '</div>' +
         '<p class="aide3d" id="aide3d">En doré : à poser maintenant. <b>Touchez</b> une pièce : sa longueur.</p></div>') +
     '<div class="carte"><h2>À faire</h2><ol class="gestes grands">' + q.faire.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ol>' +
@@ -4271,7 +4324,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V44", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["La nouvelle pièce prend la couleur de la maison : panneaux de façade, coins et tours des fenêtres assortis (réglable dans Mes mesures › Les murs).", "Plus simple : l'accueil en 4 grandes tuiles (Les plans, Acheter, Construire, Papiers), moins de texte, et les dessins s'agrandissent.", "Construire dans votre ordre : les 2 poteaux, la poutre et le toit d'abord, puis le nouveau sol, puis les murs ; à chaque étape la 3D, quoi faire et les pièces à couper.", "Vos matériaux : panneaux de façade de 10 cm au bord de la terrasse, sol isolé (isolant 40 mm + panneaux 22 mm, parquet à la fin), poteaux sur mesure, fixations pour une terrasse en bois ; toutes les coupes revérifiées."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V45", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Construire › Les rails du bas : bouton « En plan, avec les cotes » (le rectangle à tracer, la place et la longueur de chaque rail, les diagonales) et des consignes pas à pas avec vos mesures.", "La nouvelle pièce prend la couleur de la maison : panneaux de façade, coins et tours des fenêtres assortis (réglable dans Mes mesures › Les murs).", "Plus simple : l'accueil en 4 grandes tuiles (Les plans, Acheter, Construire, Papiers), moins de texte, et les dessins s'agrandissent.", "Construire dans votre ordre : les 2 poteaux, la poutre et le toit d'abord, puis le nouveau sol, puis les murs ; à chaque étape la 3D, quoi faire et les pièces à couper."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
