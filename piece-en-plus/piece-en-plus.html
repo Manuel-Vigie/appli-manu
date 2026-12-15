@@ -425,7 +425,7 @@ var CLE = "piece-en-plus-v1";
 var DEPART = {
   v: 1, saisi: false, A: 4, B: 3, H: 2.6, Hf: 2.35,
   fermer: { g: true, f: true, d: true }, toit: false, murs: "bois", fini: "panneau", sol: true,
-  bord: "panneau", terrasse: "beton", epSol: 0.082, sol60: true, teinteFacade: "maison", coinsFacade: "assorti",
+  bord: "panneau", terrasse: "beton", epSol: 0.082, sol60: true, teinteFacade: "maison", coinsFacade: "assorti", interieur: "panneau",
   ouvertures: [
     { id: 1, type: "baie", mur: "f", l: 2.4, h: 2.05, pos: 0.8, allege: 0 },
     { id: 2, type: "portev", mur: "d", l: 0.9, h: 2.05, pos: 1.05, allege: 0 }
@@ -488,6 +488,7 @@ function nettoyer(r) {
     toit: r.toit === true, sol: r.sol !== false,
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: r.bord === undefined ? "panneau" : parmi(r.fini, ["panneau", "enduit", "bardage"], "panneau"),
     bord: parmi(r.bord, ["acier", "panneau"], "panneau"), terrasse: parmi(r.terrasse, ["beton", "bois"], "beton"), epSol: !r.sol60 && (r.epSol === undefined || Math.abs(r.epSol - 0.062) < 1e-9) ? 0.082 : nb(r.epSol, 0, 0.3, 0.082), sol60: true,
+    interieur: parmi(r.interieur, ["panneau", "platre"], "panneau"),
     teinteFacade: parmi(r.teinteFacade, ["maison", "gris"], "maison"), coinsFacade: parmi(r.coinsFacade, ["assorti", "blanc", "anthracite"], "assorti"),
     decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"), ravin: parmi(r.ravin, ["oui", "non"], "oui"),
     menuiserie: parmi(r.menuiserie, ["anthracite", "blanc"], "anthracite"),
@@ -520,6 +521,7 @@ var REGLAGES_LIEN = {
   murs: ["Les murs", MATIERES],
   sol: ["Refaire le sol (plancher isolé)", { oui: "Oui", non: "Non" }, function (v) { return v === "oui"; }],
   menuiserie: ["Couleur des portes et fenêtres", { anthracite: "Anthracite", blanc: "Blanc" }],
+  interieur: ["Dedans", { panneau: "Le panneau seul (structure légère)", platre: "Laine et plâtre (montants tous les 60 cm)" }],
   teinteFacade: ["Couleur des panneaux de façade", { maison: "Comme la maison", gris: "Gris clair" }],
   coinsFacade: ["Coins et tours des ouvertures", { assorti: "Assortis aux panneaux", blanc: "Blancs", anthracite: "Anthracite" }],
   bordToit: ["Contour du toit", { anthracite: "Anthracite", blanc: "Blanc", tuile: "Comme le toit" }],
@@ -797,14 +799,17 @@ function materielTout() {
       if (acier) add(G, "acier.pont", "Isolant rigide devant l'acier, contre le froid", haut(net * 1.1), "m²", 12);
       add(G, "bois.pluie", "Pare-pluie", haut(brut * 1.1), "m²", 2);
     }
-    add(G, "bois.isolant", "Isolant 145 mm", haut(net * 1.1), "m²", 16);
-    add(G, "bois.vapeur", "Pare-vapeur", haut(net * 1.15), "m²", 2);
+    var legerM = structureLegere();
+    if (!legerM) {
+      add(G, "bois.isolant", "Isolant 145 mm", haut(net * 1.1), "m²", 16);
+      add(G, "bois.vapeur", "Pare-vapeur", haut(net * 1.15), "m²", 2);
+    }
     if (!sw) {
       add(G, "bois.tasseau", "Tasseaux", haut(somme(function (x) { return (haut(x.L / 0.6) + 1) * x.hm; })), "m", 1);
       if (D.fini === "enduit") add(G, "bois.enduit", "Support d'enduit et enduit extérieur", haut(net * 1.1), "m²", 50);
       else add(G, "bois.bardage", "Bardage extérieur", haut(net * 1.1), "m²", 28);
     }
-    add(G, "bois.platre", "Plaques de plâtre (2,50 × 1,20)", haut(net * 1.1 / 3) + enPlus, "plaques", 8);
+    if (!legerM) add(G, "bois.platre", "Plaques de plâtre (2,50 × 1,20)", haut(net * 1.1 / 3) + enPlus, "plaques", 8);
     add(G, K + "divers", acier ? "Vis autoperceuses, équerres, bandes, joints" : "Vis, équerres, bandes, joints", haut(brut), "m² de mur", acier ? 7 : 6);
     /* l'habillage dehors : panneaux sandwich de façade et leurs finitions (V39 ; V43 : 100 mm, seulement s'ils sont choisis) */
     var bd = bardage();
@@ -1279,6 +1284,31 @@ var ISOL_SOL = 0.06, P5_SOL = 0.022;
 /* V44 : la couleur des panneaux de façade et de leurs tôles (Manuel : « de la même couleur que la maison », version A) */
 function couleurPanneaux() { return D.teinteFacade === "gris" ? "gris clair (ex. RAL 9002)" : "comme l'enduit de la maison (teinte RAL à choisir sur un nuancier, contre le mur, ex. RAL 1002)"; }
 function couleurTole() { return D.coinsFacade === "blanc" ? "blanc (ex. RAL 9016)" : D.coinsFacade === "anthracite" ? "anthracite (ex. RAL 7016)" : "la couleur des panneaux"; }
+/* la plus grande distance entre deux appuis voisins d'un panneau, hors ouvertures (structure légère) */
+function porteeMaxPanneau() {
+  var PO = ossature(), Cd = cadreAcier(), max = 0;
+  ["g", "f", "d"].forEach(function (k) {
+    if (!D.fermer[k]) return;
+    var ap = [];
+    PO.forEach(function (q) {
+      if ((q.t === "montant" || q.t === "jambage") && q.mur === k) ap.push((q.u + q.u1) / 2);
+      if (q.t === "poteau") { if (k === "f") ap.push((q.u + q.u1) / 2); else if ((k === "g") === (q.u < Cd.Aw / 2)) ap.push(Cd.Bw - cotePoteau() / 2); }
+    });
+    ap.sort(function (a, b) { return a - b; });
+    var trous = D.ouvertures.filter(function (o) { return o.mur === k; }).map(function (o) { var p0 = k === "f" ? o.pos - Cd.gx : o.pos; return [p0 - 0.1, p0 + o.l + 0.1]; });
+    for (var i = 0; i < ap.length - 1; i++) {
+      var a = ap[i], b = ap[i + 1];
+      if (trous.some(function (t) { return t[0] <= a + 0.1 && t[1] >= b - 0.1; })) continue;
+      max = Math.max(max, b - a);
+    }
+  });
+  return max;
+}
+/* V49 : structure légère (choix A de Manuel et de son ami ferronnier) : les panneaux sandwich sont rigides et tiennent
+   seuls entre leurs appuis ; on ne garde que les poteaux, un montant à chaque bout de mur, le cadre des ouvertures et les rails,
+   plus un montant si deux appuis sont à plus de ENTRAXE_LEGER. Dedans : la face du panneau, sans laine ni plâtre. */
+var ENTRAXE_LEGER = 2.0;
+function structureLegere() { return panneauxSandwich() && D.interieur !== "platre"; }
 function panneauxSandwich() { return enOssature() && D.fini === "panneau"; }
 function retraitPanneau() { return panneauxSandwich() && D.bord === "panneau" ? EP_PANNEAU : 0; }
 function cadreAcier() {
@@ -1365,11 +1395,27 @@ function ossature() {
       for (var i = 1, n = o.l > 1.2 ? 2 : 1; i <= n; i++) { montant(o.a - i * EB, "jambage"); montant(o.b + (i - 1) * EB, "jambage"); }
     });
     var reg = []; for (var u = s0; u < s1 - EB - 0.12; u += 0.6) reg.push(Math.round(u * 1000) / 1000); reg.push(Math.round((s1 - EB) * 1000) / 1000);
+    var leger = structureLegere();
     reg.forEach(function (u) {
       var dans = os.some(function (o) { return u + EB > o.a + 0.001 && u < o.b - 0.001; });
       var bout = Math.abs(u - s0) < 1e-6 || Math.abs(u - Math.round((s1 - EB) * 1000) / 1000) < 1e-6;
+      if (leger && !bout) return;   /* V49 : structure légère : pas de montants tous les 60 cm */
+      /* structure légère avec poteaux : les poteaux tiennent les bouts des panneaux ; on ne garde que le montant contre la maison */
+      if (leger && bout && POT && (face || Math.abs(u - s0) > 1e-6)) return;
       if (!dans && (bout || !pris.some(function (p) { return Math.abs(p - u) < 0.1; }))) montant(u, "montant");
     });
+    /* V49 : structure légère : un montant au milieu si deux appuis sont trop loin (hors ouvertures) */
+    var bouts = leger && POT ? (face ? [s0 - EB, s1] : [s1]) : [];   /* les poteaux comptent comme appuis aux bouts */
+    if (leger) for (var tour = 0; tour < 6; tour++) {
+      var tri = pris.concat(bouts).sort(function (a, b) { return a - b; }), ajout = false;
+      for (var j = 0; j < tri.length - 1; j++) {
+        var ga = tri[j] + EB, gb = tri[j + 1];
+        if (gb - ga <= ENTRAXE_LEGER) continue;
+        if (os.some(function (o) { return o.a <= ga + 0.06 && o.b >= gb - 0.06; })) continue;
+        montant(Math.round(((ga + gb) / 2 - EB / 2) * 1000) / 1000, "montant"); ajout = true; break;
+      }
+      if (!ajout) break;
+    }
     /* 3. linteaux, appuis de fenêtre, petits montants et rails (ou lisses) du haut */
     os.forEach(function (o) {
       var libre = Math.min(sousHaut(o.a), sousHaut(o.b)) - o.z1;
@@ -1378,7 +1424,7 @@ function ossature() {
       mur("linteau", 3, o.a, o.b, o.z1, o.z1 + hl);
       if (!o.porte && o.z0 > ES + 0.05) mur("linteau", 3, o.a, o.b, o.z0 - RAIL, o.z0);
       reg.forEach(function (u) {
-        if (u < o.a + 0.03 || u + EB > o.b - 0.03) return;
+        if (u < o.a + 0.03 || u + EB > o.b - 0.03 || leger) return;   /* structure légère : le panneau tient seul au-dessus et en dessous */
         var bas = acier ? o.z1 + AME : o.z1 + hl;
         if (sousHaut(u) - (o.z1 + hl) > 0.05) mur("potelet", 3, u, u + EB, bas, sousHaut);
         if (!o.porte && o.z0 - ES > 0.12) mur("potelet", 2, u, u + EB, PIED, o.z0 - (acier ? AME : EP_BOIS));
@@ -1653,8 +1699,8 @@ function etapes() {
       (acier ? "Cheviller les rails dans la terrasse" : "Fixer les lisses traitées") + ", en laissant libre le passage des portes et de la baie."],
       attention: "Avant de commencer, faites vérifier que la terrasse peut porter la pièce." + (D.sol ? " Le plancher isolé rehaussera le sol d'environ 11 cm : décidez de la hauteur des seuils." : "") },
     { e: 2, titre: "Montants", faire: (acier ? ["Couper chaque montant à sa longueur (écran Mur par mur), à la cisaille ou à la scie à métaux.", "Protéger les coupes avec une bombe de zinc contre la rouille.",
-        "Les emboîter dans les rails, bien droits, tous les 60 cm, et les visser avec des vis autoperceuses."]
-      : ["Couper chaque montant à sa longueur (écran Mur par mur).", "Les fixer bien droits sur les lisses basses, tous les 60 cm."]).concat([
+        "Les emboîter dans les rails, bien droits, " + (structureLegere() ? "à leur place sur le plan" : "tous les 60 cm") + ", et les visser avec des vis autoperceuses."]
+      : ["Couper chaque montant à sa longueur (écran Mur par mur).", "Les fixer bien droits sur les lisses basses, " + (structureLegere() ? "à leur place sur le plan." : "tous les 60 cm.")]).concat([
       large ? "Doubler les montants " + (acier ? "dos à dos " : "") + "de chaque côté des grandes ouvertures." : "Placer un montant de chaque côté des ouvertures.", "Tenir les murs debout avec des planches en biais."]),
       attention: acier ? "Portez des gants : les bords coupés de l'acier sont tranchants." : "" },
     { e: 3, titre: (neuf ? "Poutre et " : "Linteaux et ") + (acier ? "rails du haut" : "lisses hautes"),
@@ -2221,13 +2267,24 @@ function surfaceMur(k) {
   return Math.max(0, s);
 }
 function panneauxFacade() {
-  var lg = {}, petits = 0, vis = 0, surf = 0;
+  var lg = {}, petits = 0, vis = 0, surf = 0, leger = structureLegere(), PO = leger ? ossature() : [], Cd = cadreAcier();
   mursFermes().forEach(function (k) {
     surf += surfaceMur(k);
+    /* V49 : structure légère : les vraies places des appuis (montants, cadre des ouvertures, poteaux), dans le repère des panneaux */
+    var cf = courseFacade(k), appuis = [];
+    if (leger) {
+      PO.forEach(function (q) {
+        if (q.t !== "montant" && q.t !== "jambage" && q.t !== "poteau") return;
+        var c = (q.u + q.u1) / 2;
+        if (q.mur === k) appuis.push(k === "f" ? Cd.gx + c + cf.decal : c);
+        else if (q.t === "poteau" && k !== "f" && (k === "g") === (q.u < Cd.Aw / 2)) appuis.push(Cd.Bw - cotePoteau() / 2);
+      });
+    }
     rangeesMur(k).forEach(function (r) {
       r.morceaux.forEach(function (mo) {
         var l = Math.ceil((mo[1] - mo[0]) * 20 - 1e-6) / 20;
-        vis += 2 * (Math.ceil(l / 0.6) + 1);
+        /* deux vis par appui et par panneau ; sans les vraies places, un appui tous les 60 cm */
+        vis += 2 * (leger ? Math.max(2, appuis.filter(function (u) { return u > mo[0] - 0.08 && u < mo[1] + 0.08; }).length) : Math.ceil(l / 0.6) + 1);
         if (l < 0.4) { petits++; return; }
         lg[l] = (lg[l] || 0) + 1;
       });
@@ -2306,7 +2363,7 @@ function devisMursPrix() {
       '<ul>' + puces.map(function (p) { return '<li>' + p + '</li>'; }).join("") + '</ul><div class="bprix"><span>Prix : <i></i> €</span><span>Total : <i></i> €</span></div></div>';
   }
   html += carte(1, dessinPanneauFacade(), "Panneaux de façade", "", pf.n + " panneaux", [
-    "Panneau sandwich de façade, <b>largeur utile 1,00 m</b>, posé à l'horizontale sur les montants",
+    "Panneau sandwich de façade, <b>largeur utile 1,00 m</b>, posé à l'horizontale sur " + (structureLegere() ? "les poteaux, les montants des bouts et le cadre des ouvertures (" + mm1(porteeMaxPanneau()) + " cm au plus entre deux appuis)" : "les montants"),
     "Épaisseur : <b>" + Math.round(EP_PANNEAU * 1000) + " mm</b>, âme PIR · parements acier laqué 0,5 / 0,4 mm",
     "Longueurs : " + pf.longueurs.map(function (l) { return l[1] + " × " + m(l[0]) + " m"; }).join(", "),
     "Surface des murs : ≈ " + dec(pf.surf, 1) + " m² (ouvertures déduites)",
@@ -2327,7 +2384,7 @@ function devisMursPrix() {
       '<ul><li>Taille : <b>' + f.taille + '</b></li>' + (f.boites ? '<li>Soit ' + conditionnement(f, n) + '</li>' : "") + '<li>' + f.ou + '</li></ul><div class="bprix"><span>Prix : <i></i> €</span></div></div>';
   }).join("");
   return '<section class="pdev pbar"><div class="dtete"><div class="dsur">Demande de prix</div><h1>Murs en bac acier isolé</h1></div>' +
-    '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour des panneaux de façade en bac acier isolé, <b>les plus épais possible</b>, avec leurs finitions et leurs fixations, livraison comprise ? C\'est pour fermer une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m, sur une ossature ' + (acier ? "acier" : "bois") + ' (montants tous les 60 cm). Merci.</p>' +
+    '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour des panneaux de façade en bac acier isolé, <b>de ' + Math.round(EP_PANNEAU * 1000) + ' mm</b>, avec leurs finitions et leurs fixations, livraison comprise ? C\'est pour fermer une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m, sur une ossature ' + (acier ? "acier" : "bois") + (structureLegere() ? " légère (les panneaux portent seuls entre les poteaux, les bouts de mur et le cadre des ouvertures : merci de me confirmer la portée pour le vent)" : " (montants tous les 60 cm)") + '. Merci.</p>' +
     '<div class="dcarte bmurs">' + dessinMursFacade() + '</div><p class="dnote dcentre">Les murs vus de dehors, avec les rangées de panneaux de 1,00 m (pointillés) et les ouvertures.</p>' +
     '<div class="bgrille b3">' + html + '</div>' +
     '<div class="bfixes bsuite"><h2>Fixations des panneaux</h2><p class="bintro">Pour fixer les panneaux sur les montants de l\'ossature. Nombres estimés : merci de me conseiller.</p><div class="bgrille b3">' + fixHtml + '</div></div>' +
@@ -2609,8 +2666,8 @@ var FICHES = [
   { id: "pluie", on: "mur", cles: ["bois.pluie"], nom: "Pare-pluie", court: "Arrête la pluie, laisse sortir l'humidité.", quoi: "Un film en rouleau, posé côté dehors.", sert: "Il arrête l'eau mais laisse sortir l'humidité du mur.", demander: "Pare-pluie pour mur à ossature bois (marqué HPV)", note: "Ce n'est pas le pare-vapeur, qui va dedans. « HPV » : il laisse bien respirer le mur.", poser: "De bas en haut, chaque bande recouvrant celle du dessous, dans le sens indiqué sur le rouleau.", photos: "pare-pluie HPV mur ossature bois rouleau", dessin: function () { return DESSINS.rouleau("#566170", "#c9d1da"); } },
   { id: "rigide", on: "mur", cles: ["acier.pont"], nom: "Isolant rigide dehors", court: "Arrête le froid qui passe par l'acier.", quoi: "Des panneaux isolants durs.", sert: "L'acier conduit le froid. Posés par-dessus l'OSB, ils coupent ce passage (le « pont thermique »).", demander: "Panneau isolant rigide pour façade, environ 4 cm", note: "Vérifiez qu'il convient à votre finition (enduit ou bardage).", poser: "Bord à bord, sans trou. Il faut des vis plus longues pour les tasseaux.", photos: "panneau isolant rigide façade 40 mm", dessin: function () { return DESSINS.plaque("rigide", ["", "", "4 cm"], 14); } },
   { id: "osb", on: "mur", cles: ["bois.osb"], nom: "Panneau OSB", court: "Lamelles de bois collées. Il empêche le mur de pencher.", quoi: "De longues lamelles de bois collées et pressées en grand panneau.", sert: "Vissé dehors sur les montants, il raidit les murs (on dit « contreventement »).", demander: "OSB 3 · 12 mm · 2,50 × 1,25 m", note: "« 3 » : adapté aux endroits humides.", poser: "Découper à la scie circulaire, avec un masque anti-poussière. Laisser quelques millimètres entre deux panneaux.", photos: "panneau OSB 3 12 mm", dessin: function () { return DESSINS.plaque("osb", ["2,50 m", "1,25 m", "12 mm"]); } },
-  { id: "montant", on: "mur", cles: ["bois.montant"], nom: "Montants en bois", court: "Les poteaux qui portent, un tous les 60 cm.", quoi: "Les pièces de bois debout qui forment l'ossature du mur.", sert: "Ils portent le toit et tiennent les panneaux.", demander: "Bois d'ossature sec 45 × 145 mm, traité classe 2", note: "« Classe 2 » : bois abrité qui peut prendre un peu d'humidité.", poser: "Choisir des pièces bien droites. Longueurs de coupe dans « Mur par mur ».", photos: "montant ossature bois 45x145", dessin: function () { return DESSINS.barres(1, BOIS_T, 22, 66, ["45 × 145", ""]); } },
-  { id: "montant-acier", on: "mur", cles: ["acier.montant"], nom: "Montants en acier", court: "Les poteaux qui portent, un tous les 60 cm.", quoi: "Des profils en forme de C, en acier galvanisé (protégé contre la rouille).", sert: "Ce sont les poteaux des murs : ils portent le toit et tiennent les panneaux.", demander: "Profilés C 150 × 50 × 2 mm en acier galvanisé (type panne C)", note: "Pas les montants fins pour cloisons en plâtre : ils ne portent pas un toit.", poser: "Couper à la cisaille ou à la scie à métaux, avec des gants, puis protéger les coupes au zinc.", photos: "profilé C acier galvanisé porteur 150 ossature métallique", dessin: function () { return DESSINS.profil("C", ACIER_T, ["150 mm", ""]); } },
+  { id: "montant", on: "mur", cles: ["bois.montant"], nom: "Montants en bois", get court() { return structureLegere() ? "Aux bouts des murs et autour des ouvertures : ils tiennent les panneaux." : "Les poteaux qui portent, un tous les 60 cm."; }, quoi: "Les pièces de bois debout qui forment l'ossature du mur.", sert: "Ils portent le toit et tiennent les panneaux.", demander: "Bois d'ossature sec 45 × 145 mm, traité classe 2", note: "« Classe 2 » : bois abrité qui peut prendre un peu d'humidité.", poser: "Choisir des pièces bien droites. Longueurs de coupe dans « Mur par mur ».", photos: "montant ossature bois 45x145", dessin: function () { return DESSINS.barres(1, BOIS_T, 22, 66, ["45 × 145", ""]); } },
+  { id: "montant-acier", on: "mur", cles: ["acier.montant"], nom: "Montants en acier", get court() { return structureLegere() ? "Aux bouts des murs et autour des ouvertures : ils tiennent les panneaux." : "Les poteaux qui portent, un tous les 60 cm."; }, quoi: "Des profils en forme de C, en acier galvanisé (protégé contre la rouille).", sert: "Ce sont les poteaux des murs : ils portent le toit et tiennent les panneaux.", demander: "Profilés C 150 × 50 × 2 mm en acier galvanisé (type panne C)", note: "Pas les montants fins pour cloisons en plâtre : ils ne portent pas un toit.", poser: "Couper à la cisaille ou à la scie à métaux, avec des gants, puis protéger les coupes au zinc.", photos: "profilé C acier galvanisé porteur 150 ossature métallique", dessin: function () { return DESSINS.profil("C", ACIER_T, ["150 mm", ""]); } },
   { id: "isolant", on: "mur", cles: ["bois.isolant"], nom: "Isolant des murs", court: "La laine isolante, entre les montants.", quoi: "Des panneaux ou des rouleaux de laine (bois, verre ou roche).", sert: "Placé entre les montants, il garde la chaleur l'hiver et la fraîcheur l'été.", demander: "Isolant pour ossature, épaisseur 145 mm", note: "Plus le chiffre « R » est grand, mieux ça isole.", poser: "Couper environ 1 cm plus large pour qu'il tienne serré, sans l'écraser. Gants et masque.", photos: "isolant 145 mm ossature bois panneau", dessin: function () { return DESSINS.plaque("laine", ["", "", "145 mm"], 26); } },
   { id: "vapeur", on: "mur", cles: ["bois.vapeur"], nom: "Pare-vapeur", court: "Film côté pièce qui protège le mur de l'humidité.", quoi: "Un film mince en rouleau, posé côté pièce, sur l'isolant.", sert: "Il empêche l'humidité de la maison d'entrer dans le mur et de l'abîmer.", demander: "Film pare-vapeur et son ruban adhésif", note: "Ce n'est pas le pare-pluie, qui va dehors.", poser: "Il doit être continu : coller tous les raccords et le tour des prises.", photos: "film pare-vapeur isolation rouleau", dessin: function () { return DESSINS.rouleau("#BFDBEC", "#ffffff"); } },
   { id: "platre", on: "mur", cles: ["bois.platre"], nom: "Plaque de plâtre", court: "Le mur intérieur, à peindre.", quoi: "Du plâtre entre deux cartons. On l'appelle souvent BA13.", sert: "C'est le mur que vous verrez dedans, prêt à peindre après les joints.", demander: "Plaque BA13 · 2,50 × 1,20 m", note: "Dans une pièce humide, prendre la plaque hydrofuge (souvent verte).", poser: "Se coupe au cutter. Vis à plaque de plâtre, puis bande et enduit sur les joints.", photos: "plaque de plâtre BA13", dessin: function () { return DESSINS.plaque("platre", ["2,50 m", "1,20 m", "13 mm"]); } },
@@ -2682,6 +2739,7 @@ function planFiches(on) {
   var couches = [], points = {}, num = {}, ordre = [];
   function placer(id, n) { if (present(id) && !num[id]) { num[id] = n; ordre.push(id); return true; } return false; }
   if (COUCHES[on] && (on !== "mur" || enOssature())) COUCHES[on].forEach(function (c) {
+    if (on === "mur" && structureLegere() && /^montant/.test(c[0])) return;   /* V49 : structure légère : le mur, c'est le panneau */
     var ids = c.slice(1).filter(present);
     if (!ids.length || !present(c[1])) return;
     couches.push({ tex: c[0], ids: ids, nom: fiche(ids[0]).nom });
@@ -2788,8 +2846,8 @@ var FIXATIONS = {
   chevMaison: { get nom() { return murPierre() ? "Tiges scellées dans la pierre (montants contre la maison)" : "Chevilles à béton (montants contre la maison)"; },
     get taille() { return murPierre() ? "tiges filetées M10 × 250 mm galvanisées, avec écrou et rondelle, scellées avec tamis et résine" : "vis à béton Ø 10 × 100 mm tête hexagonale (mur creux : cheville chimique)"; }, d: 10, get l() { return murPierre() ? 250 : 120; }, type: "goujon",
     get ou() { return murPierre() ? "Le premier montant de chaque côté est fixé dans le mur de la maison : une tige tous les 50 à 60 cm, à au moins 20 cm dans la pierre." : "Le premier montant de chaque côté est fixé dans le mur de la maison : une cheville tous les 50 à 60 cm."; }, get boites() { return murPierre() ? undefined : [10, 25, 50]; }, get unite() { return murPierre() ? "tiges" : undefined; }, pour: ["montants contre la maison"] },
-  visFacadeA: { nom: "Vis autoperceuses de façade avec rondelle étanche (sur acier)", taille: "5,5 × 150 mm, pointe n° 3, rondelle EPDM Ø 19", d: 5.5, l: 150, type: "auto", ou: "Deux à chaque montant, en haut et en bas de chaque panneau (dans le joint). Longueur : épaisseur du panneau + 50 mm.", boites: [100, 250, 500] },
-  visFacadeB: { nom: "Vis à bois de façade avec rondelle étanche", taille: "6,5 × 150 mm, rondelle EPDM Ø 19", d: 6.5, l: 150, type: "bois", ou: "Deux à chaque montant, en haut et en bas de chaque panneau (dans le joint). Longueur : épaisseur du panneau + 50 mm.", boites: [100, 250, 500] },
+  visFacadeA: { nom: "Vis autoperceuses de façade avec rondelle étanche (sur acier)", taille: "5,5 × 150 mm, pointe n° 3, rondelle EPDM Ø 19", d: 5.5, l: 150, type: "auto", get ou() { return (structureLegere() ? "Deux à chaque appui (poteau, montant, cadre d'ouverture)" : "Deux à chaque montant") + ", en haut et en bas de chaque panneau (dans le joint). Longueur : épaisseur du panneau + 50 mm."; }, boites: [100, 250, 500] },
+  visFacadeB: { nom: "Vis à bois de façade avec rondelle étanche", taille: "6,5 × 150 mm, rondelle EPDM Ø 19", d: 6.5, l: 150, type: "bois", get ou() { return (structureLegere() ? "Deux à chaque appui (poteau, montant, cadre d'ouverture)" : "Deux à chaque montant") + ", en haut et en bas de chaque panneau (dans le joint). Longueur : épaisseur du panneau + 50 mm."; }, boites: [100, 250, 500] },
   visConnecteur: { nom: "Vis pour équerres (connecteurs)", taille: "5 × 40 mm", d: 5, l: 40, type: "bois", ou: "Dans tous les trous des équerres.", boites: [100, 200, 500], pour: ["équerres"] },
   visAlu: { nom: "Vis inox et chevilles pour menuiserie alu", taille: "selon la notice du fabricant", type: "autre", ou: "Fixation des poteaux et profils, en haut et en bas.", unite: "lot" },
   colleMap: { nom: "Mortier adhésif pour doublage (MAP)", taille: "sac de 25 kg", type: "autre", ou: "En plots sur le mur, puis on presse la plaque.", unite: "sacs" }
@@ -3437,6 +3495,8 @@ ECRANS.cotes = { titre: "Mes mesures", faire: function (z) {
     (enOssature() ? '<p class="question">Finition dehors</p>' + choix("fini", [["panneau", "Panneaux sandwich"], ["enduit", "Enduit"], ["bardage", "Bardage bois"]], D.fini) +
       (D.fini === "panneau" ? '<p class="question">Au bord de la terrasse</p>' + choix("bord", [["panneau", "Le panneau"], ["acier", "L'acier"]], D.bord) +
         '<p class="note">' + (D.bord === "panneau" ? "Le panneau de façade (10 cm) arrive au bord : l'acier recule de 10 cm." : "L'acier arrive au bord : le panneau de façade dépasse de 10 cm.") + '</p>' +
+        '<p class="question">Dedans</p>' + choix("interieur", [["panneau", "Le panneau seul"], ["platre", "Laine et plâtre"]], D.interieur) +
+        '<p class="note">' + (D.interieur === "platre" ? "Montants tous les 60 cm pour tenir la laine et le plâtre." : "Structure légère : seulement les poteaux, les bouts de mur et le cadre des ouvertures ; dedans, la face du panneau.") + '</p>' +
         '<p class="question">Couleur des panneaux</p>' + choix("teinteFacade", [["maison", "Comme la maison"], ["gris", "Gris clair"]], D.teinteFacade) +
         '<p class="question">Coins et tours des ouvertures</p>' + choix("coinsFacade", [["assorti", "Assortis"], ["blanc", "Blancs"]], D.coinsFacade) : "") : "") +
     (D.murs === "parpaing" ? '<p class="note">Le parpaing est lourd : faites vérifier la dalle et les fondations.</p>' : "") +
@@ -3937,11 +3997,15 @@ function etapesChantier() {
     attention: de(3).attention });
   if (ch && !pot) L.push({ id: "chevrons", titre: "Les chevrons", angle: -24, haut: 40, pieces: function (q) { return q.t === "chevron"; }, faire: de(4).faire, attention: de(4).attention });
   L.push({ id: "murs", titre: "Fermer les murs", angle: -30, haut: 16, pieces: function (q) { return q.e === 5; },
-    faire: sw ? ["Passez les câbles électriques dans les montants (avec des passe-câbles).",
+    faire: structureLegere() ? ["La bavette en bas, puis les panneaux de façade à l'horizontale, de bas en haut.",
+        "Vissez chaque panneau dans tous ses appuis : poteaux, montants, cadre des ouvertures et poutre, avec les vis de façade.",
+        "Dedans, c'est fini : la face du panneau reste. L'électricité passe dans des goulottes."]
+      : sw ? ["Passez les câbles électriques dans les montants (avec des passe-câbles).",
         "Dehors : la bavette en bas, puis les panneaux de façade vissés à l'horizontale dans les montants, de bas en haut.",
         "Dedans : la laine de 145 mm entre les montants, le pare-vapeur bien scotché, puis le plâtre."]
       : de(5).faire.slice(0, 3),
-    attention: sw ? "Avec ces panneaux, le pare-vapeur est indispensable : sans lui, l'humidité de la pièce se condense dans le mur." + (acier ? " Faites relier l'acier à la terre par l'électricien." : "") : "" });
+    attention: structureLegere() ? "Les panneaux tiennent seuls entre leurs appuis : faites confirmer au vendeur la portée et le nombre de vis pour le vent chez vous." + (acier ? " Faites relier l'acier à la terre par l'électricien." : "")
+      : sw ? "Avec ces panneaux, le pare-vapeur est indispensable : sans lui, l'humidité de la pièce se condense dans le mur." + (acier ? " Faites relier l'acier à la terre par l'électricien." : "") : "" });
   if (neuf && !pot) L.push({ id: "toit", titre: "Le toit", angle: -24, haut: 38, pieces: function (q) { return q.e === 6; }, faire: de(6).faire, attention: de(6).attention });
   L.push({ id: "fin", titre: "Portes, fenêtres et finitions", angle: 0, haut: 16, pieces: function (q) { return q.e === 7 && q.t !== "sol"; },
     faire: sw ? ["Posez la baie, les portes et la fenêtre" + (sol ? " sur le nouveau sol" : "") + ", bien d'aplomb, fixées dans l'acier.",
@@ -4340,7 +4404,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V48", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Bois vérifié aussi : toutes les coupes recalculées (0 erreur), poteaux bois de 12 cm ; en bois, la poutre fait 28 cm de haut et l'appli prévient si la baie ne passe plus dessous.", "Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent.", "Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre ».", "Construire › Les rails du bas : bouton « En plan, avec les cotes » (le rectangle à tracer, la place et la longueur de chaque rail, les diagonales) et des consignes pas à pas avec vos mesures."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V49", "date": "16/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Structure légère : les panneaux de façade tiennent seuls, on ne garde que les poteaux, le montant contre la maison et le cadre des ouvertures ; plus de laine ni de plâtre dedans. Coupes, plans, liste et devis refaits.", "Bois vérifié aussi : toutes les coupes recalculées (0 erreur), poteaux bois de 12 cm ; en bois, la poutre fait 28 cm de haut et l'appli prévient si la baie ne passe plus dessous.", "Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent.", "Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre »."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
