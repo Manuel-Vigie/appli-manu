@@ -425,7 +425,7 @@ var CLE = "piece-en-plus-v1";
 var DEPART = {
   v: 1, saisi: false, A: 4, B: 3, H: 2.6, Hf: 2.35,
   fermer: { g: true, f: true, d: true }, toit: false, murs: "bois", fini: "panneau", sol: true,
-  bord: "panneau", terrasse: "beton", epSol: 0.062,
+  bord: "panneau", terrasse: "beton", epSol: 0.062, teinteFacade: "maison", coinsFacade: "assorti",
   ouvertures: [
     { id: 1, type: "baie", mur: "f", l: 2.4, h: 2.05, pos: 0.8, allege: 0 },
     { id: 2, type: "portev", mur: "d", l: 0.9, h: 2.05, pos: 1.05, allege: 0 }
@@ -486,6 +486,7 @@ function nettoyer(r) {
     toit: r.toit === true, sol: r.sol !== false,
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: r.bord === undefined ? "panneau" : parmi(r.fini, ["panneau", "enduit", "bardage"], "panneau"),
     bord: parmi(r.bord, ["acier", "panneau"], "panneau"), terrasse: parmi(r.terrasse, ["beton", "bois"], "beton"), epSol: nb(r.epSol, 0, 0.3, 0.062),
+    teinteFacade: parmi(r.teinteFacade, ["maison", "gris"], "maison"), coinsFacade: parmi(r.coinsFacade, ["assorti", "blanc", "anthracite"], "assorti"),
     decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"), ravin: parmi(r.ravin, ["oui", "non"], "oui"),
     menuiserie: parmi(r.menuiserie, ["anthracite", "blanc"], "anthracite"),
     bordToit: parmi(r.bordToit, ["anthracite", "blanc", "tuile"], "anthracite"), gouttiere: parmi(r.gouttiere, ["anthracite", "blanc"], "anthracite"), volets: parmi(r.volets, ["bleu", "blanc"], "bleu"), murMaison: parmi(r.murMaison, ["beton", "pierre"], "beton"), jardinHaut: parmi(r.jardinHaut, ["oui", "non"], "non"),
@@ -517,6 +518,8 @@ var REGLAGES_LIEN = {
   murs: ["Les murs", MATIERES],
   sol: ["Refaire le sol (plancher isolé)", { oui: "Oui", non: "Non" }, function (v) { return v === "oui"; }],
   menuiserie: ["Couleur des portes et fenêtres", { anthracite: "Anthracite", blanc: "Blanc" }],
+  teinteFacade: ["Couleur des panneaux de façade", { maison: "Comme la maison", gris: "Gris clair" }],
+  coinsFacade: ["Coins et tours des ouvertures", { assorti: "Assortis aux panneaux", blanc: "Blancs", anthracite: "Anthracite" }],
   bordToit: ["Contour du toit", { anthracite: "Anthracite", blanc: "Blanc", tuile: "Comme le toit" }],
   gouttiere: ["Gouttière", { anthracite: "Anthracite", blanc: "Blanche" }],
   volets: ["Volets de la maison", { bleu: "Bleus", blanc: "Blancs" }],
@@ -1178,7 +1181,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "094af028";
+var VERSION_3D = "6581a034";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -1192,7 +1195,7 @@ function charger3D(fini) {
 }
 function fermer3D() { if (vue3d) { try { vue3d.detruire(); } catch (e) {} vue3d = null; } }
 function donnees3D(plus) {
-  return Object.assign({ A: D.A, B: D.B, H: D.H, Hf: D.Hf, fermer: D.fermer, toit: D.toit, sol: D.sol, solNeuf: epSolNeuf(), murs: D.murs, fini: D.fini, maison: D.maison,
+  return Object.assign({ A: D.A, B: D.B, H: D.H, Hf: D.Hf, fermer: D.fermer, toit: D.toit, sol: D.sol, solNeuf: epSolNeuf(), murs: D.murs, fini: D.fini, teinteFacade: D.teinteFacade, coinsFacade: D.coinsFacade, maison: D.maison,
     decor: D.decor, rocher: D.rocher, toitMaison: D.toitMaison, ravin: D.ravin, jardinHaut: D.jardinHaut, menuiserie: D.menuiserie, bordToit: D.bordToit, gouttiere: D.gouttiere, volets: D.volets,
     ouvertures: ouvertures(), acier: enAcier(), amenagement: D.amenagement || "non" }, plus || {});
 }
@@ -1263,6 +1266,9 @@ function epMur() { return enAcier() ? 0.154 : 0.145; }
    (posés sur le plancher d'origine), la poutre dessus, l'appui contre la maison sur toute la largeur ; puis, à l'abri,
    le nouveau sol (isolant + panneaux bois, D.epSol) ; puis les murs posés dessus. Trous des menuiseries : 1 cm de jeu. */
 var EP_PANNEAU = 0.10, JEU_POSE = 0.01, COTE_POTEAU = 0.10, PLATINE = 0.01;
+/* V44 : la couleur des panneaux de façade et de leurs tôles (Manuel : « de la même couleur que la maison », version A) */
+function couleurPanneaux() { return D.teinteFacade === "gris" ? "gris clair (ex. RAL 9002)" : "comme l'enduit de la maison (teinte RAL à choisir sur un nuancier, contre le mur, ex. RAL 1002)"; }
+function couleurTole() { return D.coinsFacade === "blanc" ? "blanc (ex. RAL 9016)" : D.coinsFacade === "anthracite" ? "anthracite (ex. RAL 7016)" : "la couleur des panneaux"; }
 function panneauxSandwich() { return enOssature() && D.fini === "panneau"; }
 function retraitPanneau() { return panneauxSandwich() && D.bord === "panneau" ? EP_PANNEAU : 0; }
 function cadreAcier() {
@@ -2025,7 +2031,7 @@ function devisComplet(sansFix) {
     '<div class="dboite"><b>Merci de préciser dans votre devis</b><ul>' +
     '<li>Les sections sont des propositions courantes : merci de les confirmer, ou de m\'en proposer d\'autres, selon la neige et le vent du lieu' + (D.toit ? "" : " (poutre du devant : " + m(porteePoutre()) + " m sans appui)") + '.</li>' +
     (D.toit ? "" : '<li>Un panneau de toit qui accepte une pente de ' + dec(pente() * 100, 1) + ' %.</li>') +
-    (mursFermes().length && panneauxSandwich() ? '<li>Les panneaux de façade de ' + Math.round(EP_PANNEAU * 1000) + ' mm : la couleur, et les vis assorties.</li>' : "") +
+    (mursFermes().length && panneauxSandwich() ? '<li>Les panneaux de façade de ' + Math.round(EP_PANNEAU * 1000) + ' mm : couleur ' + couleurPanneaux() + ', avec les tôles et les vis assorties' + (D.teinteFacade !== "gris" ? " ; dites-moi si cette teinte demande un minimum de commande" : "") + '.</li>' : "") +
     (murPierre() && !sansFix ? '<li>Le mur de la maison est en pierre montée à la chaux : merci de me confirmer la résine, les tamis et la longueur des tiges pour bien tenir dans la pierre.</li>' : "") +
     (sansFix ? "" : '<li>Les nombres de vis et de pattes sont estimés : merci de les ajuster.</li>') + '</ul></div>' +
     '<div class="dpied"><span>Demande de devis · ' + (sansFix ? "matériel principal" : "matériel à fournir") + ' · ' + date + '</span><span>Dessins de principe · quantités comptées avec les chutes</span></div></section>';
@@ -2227,10 +2233,11 @@ function bardage() {
 }
 /* dessins */
 function dessinPanneauFacade() {
-  var t = forme([[40, 70], [230, 40], [290, 58], [100, 88]], "#E9ECEF", "#4a5560") +
-    forme([[100, 88], [290, 58], [290, 112], [100, 142]], "#D3D8DD", "#4a5560") +
+  var mai = D.teinteFacade !== "gris";
+  var t = forme([[40, 70], [230, 40], [290, 58], [100, 88]], mai ? "#E4B470" : "#E9ECEF", "#4a5560") +
+    forme([[100, 88], [290, 58], [290, 112], [100, 142]], mai ? "#D6A15E" : "#D3D8DD", "#4a5560") +
     forme([[40, 70], [100, 88], [100, 142], [40, 124]], "#F2C94C", "#4a5560");
-  for (var i = 1; i < 7; i++) { var a = i / 7; t += tracer("M" + r1(40 + 60 * a) + " " + r1(70 + 18 * a) + "L" + r1(230 + 60 * a) + " " + r1(40 + 18 * a), "#c3c9cf", 1); }
+  for (var i = 1; i < 7; i++) { var a = i / 7; t += tracer("M" + r1(40 + 60 * a) + " " + r1(70 + 18 * a) + "L" + r1(230 + 60 * a) + " " + r1(40 + 18 * a), mai ? "#C8934F" : "#c3c9cf", 1); }
   t += tracer("M40 70L100 88M40 124L100 142", "#2c3540", 2.2) + forme([[100, 104], [110, 101], [110, 113], [100, 116]], "#F2C94C", "#4a5560");
   return cadreDessin(t + etiquette(70, 160, "épaisseur") + etiquette(200, 150, "1,00 m utile"), "Panneau de façade", "0 0 312 178");
 }
@@ -2290,13 +2297,13 @@ function devisMursPrix() {
     "Épaisseur : <b>" + Math.round(EP_PANNEAU * 1000) + " mm</b>, âme PIR · parements acier laqué 0,5 / 0,4 mm",
     "Longueurs : " + pf.longueurs.map(function (l) { return l[1] + " × " + m(l[0]) + " m"; }).join(", "),
     "Surface des murs : ≈ " + dec(pf.surf, 1) + " m² (ouvertures déduites)",
-    "Couleur au choix (ex. gris clair ou anthracite)"]);
+    "Couleur : <b>" + couleurPanneaux() + "</b>" + (D.teinteFacade !== "gris" ? " ; si cette teinte demande un minimum de commande, merci de me le dire" : "")]);
   var bd = bardage(), coins = bd.coins, bas = bd.bas, encad = bd.encad, appuis = bd.appuis, haut = bd.haut;
   var i = 2;
-  if (coins) html += carte(i++, dessinCorniere(), "Cornières d'angle", "3,00 m", coins + (coins > 1 ? " cornières" : " cornière"), ["Pour habiller les coins extérieurs des murs", "Cornière acier laqué 0,75 mm, ailes 250 × 250 mm, couleur des panneaux", "Hauteur à couvrir : " + m(D.Hf) + " m"]);
+  if (coins) html += carte(i++, dessinCorniere(), "Cornières d'angle", "3,00 m", coins + (coins > 1 ? " cornières" : " cornière"), ["Pour habiller les coins extérieurs des murs", "Cornière acier laqué 0,75 mm, ailes 250 × 250 mm, " + couleurTole(), "Hauteur à couvrir : " + m(D.Hf) + " m"]);
   html += carte(i++, dessinBavette(), "Bavette de départ (en bas)", "3,00 m", par(Math.max(0, bas), 3) + " bandes", ["Le long du bas des murs : l'eau ne rentre pas sous les panneaux", "Bavette acier laqué 0,75 mm, développé ≈ 300 mm, couleur des panneaux", "Longueur à couvrir : ≈ " + dec(Math.max(0, bas), 1) + " m (portes et baie déduites)"]);
-  html += carte(i++, dessinEncadrement(), "Encadrements des ouvertures", "3,00 m", par(encad + appuis, 3) + " bandes", ["Autour de la baie, des portes et des fenêtres", "Tôle pliée acier laqué 0,75 mm, développé ≈ 300 mm, couleur des panneaux ou des menuiseries", "≈ " + dec(encad, 1) + " m d'encadrement" + (appuis ? " + " + dec(appuis, 1) + " m d'appuis de fenêtre" : "")]);
-  html += carte(i++, dessinCorniere(), "Finition en haut des murs", "3,00 m", par(haut, 3) + " bandes", ["Profil de finition sous le toit, sur le haut des panneaux", "Acier laqué 0,75 mm, développé ≈ 250 mm, couleur des panneaux", "Longueur à couvrir : ≈ " + dec(haut, 1) + " m"]);
+  html += carte(i++, dessinEncadrement(), "Encadrements des ouvertures", "3,00 m", par(encad + appuis, 3) + " bandes", ["Autour de la baie, des portes et des fenêtres", "Tôle pliée acier laqué 0,75 mm, développé ≈ 300 mm, " + couleurTole(), "≈ " + dec(encad, 1) + " m d'encadrement" + (appuis ? " + " + dec(appuis, 1) + " m d'appuis de fenêtre" : "")]);
+  html += carte(i++, dessinCorniere(), "Finition en haut des murs", "3,00 m", par(haut, 3) + " bandes", ["Profil de finition sous le toit, sur le haut des panneaux", "Acier laqué 0,75 mm, développé ≈ 250 mm, " + couleurTole(), "Longueur à couvrir : ≈ " + dec(haut, 1) + " m"]);
   /* fixations */
   var kv = acier ? "visFacadeA" : "visFacadeB", fx = [[kv, pf.vis], ["mastic", bd.mastic]];
   var fixHtml = fx.map(function (u, j) {
@@ -2785,12 +2792,12 @@ var ACHATS = {
   /* l'habillage des murs (V39) : panneaux de façade et tôles pliées */
   "panneau-facade": function (x) { var pf = bardage().pf, lg = pf.longueurs.map(function (l) { return l[1] + " × " + m(l[0]) + " m"; }).join(", ");
     return { rayon: "facade", ref: "Panneau sandwich de façade " + Math.round(EP_PANNEAU * 1000) + " mm, âme PIR, largeur utile 1,00 m · " + lg, ligne: Math.round(EP_PANNEAU * 1000) + " mm · largeur utile 1,00 m · " + lg,
-      specs: [["epaisseur", "Épaisseur", Math.round(EP_PANNEAU * 1000) + " mm", "âme PIR, comme le toit"], ["largeur", "Largeur utile", "1,00 m", "posés à l'horizontale"], ["longueur", "Longueurs", lg, "coupés sur mesure"], ["surface", "Surface", "≈ " + dec(pf.surf, 1) + " m²", "ouvertures déduites"], ["couleur", "Parements", "acier laqué 0,5 / 0,4 mm", "couleur au choix"], ["poids", "Poids", "≈ " + kg(pf.surf * 1.1 * 14), "à deux"]],
+      specs: [["epaisseur", "Épaisseur", Math.round(EP_PANNEAU * 1000) + " mm", "âme PIR, comme le toit"], ["largeur", "Largeur utile", "1,00 m", "posés à l'horizontale"], ["longueur", "Longueurs", lg, "coupés sur mesure"], ["couleur", "Couleur", D.teinteFacade === "gris" ? "gris clair" : "comme la maison", D.teinteFacade === "gris" ? "ex. RAL 9002" : "teinte RAL à choisir sur nuancier, contre le mur"], ["surface", "Surface", "≈ " + dec(pf.surf, 1) + " m²", "ouvertures déduites"], ["couleur", "Parements", "acier laqué 0,5 / 0,4 mm", "couleur au choix"], ["poids", "Poids", "≈ " + kg(pf.surf * 1.1 * 14), "à deux"]],
       poids: pf.surf * 1.1 * 14, fixe: [[enAcier() ? "visFacadeA" : "visFacadeB", pf.vis]],
-      savoir: ["Longueurs arrondies aux 5 cm" + (pf.petits ? " ; " + pf.petits + " petits morceaux (moins de 40 cm) se coupent dans les chutes" : "") + ".", "Ils arrivent laqués : pas de peinture à prévoir."] }; },
-  "corniere-facade": function (x) { return { rayon: "facade", ref: "Cornière d'angle extérieur acier laqué 0,75 mm, ailes 250 × 250 mm · 3,00 m", ligne: "0,75 mm · 250 × 250 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Ailes", "250 × 250 mm", "panneau de 200 mm"], ["couleur", "Couleur", "celle des panneaux"]], savoir: [] }; },
+      savoir: ["Longueurs arrondies aux 5 cm" + (pf.petits ? " ; " + pf.petits + " petits morceaux (moins de 40 cm) se coupent dans les chutes" : "") + ".", "Ils arrivent laqués : pas de peinture à prévoir."].concat(D.teinteFacade === "gris" ? [] : ["Couleur de la maison : prenez un nuancier RAL, posez-le contre le mur au soleil et choisissez la teinte la plus proche ; elle n'est pas toujours en stock (minimum de commande possible)."]) }; },
+  "corniere-facade": function (x) { return { rayon: "facade", ref: "Cornière d'angle extérieur acier laqué 0,75 mm, ailes 250 × 250 mm · 3,00 m", ligne: "0,75 mm · 250 × 250 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Ailes", "250 × 250 mm", "panneau de " + Math.round(EP_PANNEAU * 1000) + " mm"], ["couleur", "Couleur", couleurTole()]], savoir: [] }; },
   "bavette-facade": function (x) { var b = bardage(); return { rayon: "facade", ref: "Bavette de départ acier laqué 0,75 mm, développé ≈ 300 mm · 3,00 m", ligne: "0,75 mm · développé ≈ 300 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Développé", "≈ 300 mm"], ["surface", "À couvrir", "≈ " + dec(b.bas, 1) + " m", "portes déduites"]], savoir: [] }; },
-  "encadrement-facade": function (x) { var b = bardage(); return { rayon: "facade", ref: "Tôle pliée d'encadrement acier laqué 0,75 mm, développé ≈ 300 mm · 3,00 m", ligne: "0,75 mm · développé ≈ 300 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Développé", "≈ 300 mm"], ["surface", "À couvrir", "≈ " + dec(b.encad + b.appuis, 1) + " m", "tour des ouvertures"]], fixe: [["mastic", b.mastic]], savoir: [] }; },
+  "encadrement-facade": function (x) { var b = bardage(); return { rayon: "facade", ref: "Tôle pliée d'encadrement acier laqué 0,75 mm, développé ≈ 300 mm · 3,00 m", ligne: "0,75 mm · développé ≈ 300 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Développé", "≈ 300 mm"], ["surface", "À couvrir", "≈ " + dec(b.encad + b.appuis, 1) + " m", "tour des ouvertures"], ["couleur", "Couleur", couleurTole()]], fixe: [["mastic", b.mastic]], savoir: [] }; },
   "finition-facade": function (x) { var b = bardage(); return { rayon: "facade", ref: "Profil de finition haute acier laqué 0,75 mm, développé ≈ 250 mm · 3,00 m", ligne: "0,75 mm · développé ≈ 250 mm · 3,00 m", specs: [["longueur", "Longueur", "3,00 m"], ["largeur", "Développé", "≈ 250 mm"], ["surface", "À couvrir", "≈ " + dec(b.haut, 1) + " m"]], savoir: [] }; },
   /* ---- murs en bois ou en acier ---- */
   enduit: function (x) { return { rayon: "facade", ref: "Système d'enduit pour ossature : plaque support, sous-enduit armé et finition", ligne: "Pour " + dec(x.q) + " m² de mur · teinte à choisir",
@@ -3413,7 +3420,9 @@ ECRANS.cotes = { titre: "Mes mesures", faire: function (z) {
     '<div class="carte"><h2>Les murs</h2>' + choix("murs", Object.keys(MATIERES).map(function (k) { return [k, MATIERES[k]]; }), D.murs).replace('class="choix"', 'class="choix grille"') +
     (enOssature() ? '<p class="question">Finition dehors</p>' + choix("fini", [["panneau", "Panneaux sandwich"], ["enduit", "Enduit"], ["bardage", "Bardage bois"]], D.fini) +
       (D.fini === "panneau" ? '<p class="question">Au bord de la terrasse</p>' + choix("bord", [["panneau", "Le panneau"], ["acier", "L'acier"]], D.bord) +
-        '<p class="note">' + (D.bord === "panneau" ? "Le panneau de façade (10 cm) arrive au bord : l'acier recule de 10 cm." : "L'acier arrive au bord : le panneau de façade dépasse de 10 cm.") + '</p>' : "") : "") +
+        '<p class="note">' + (D.bord === "panneau" ? "Le panneau de façade (10 cm) arrive au bord : l'acier recule de 10 cm." : "L'acier arrive au bord : le panneau de façade dépasse de 10 cm.") + '</p>' +
+        '<p class="question">Couleur des panneaux</p>' + choix("teinteFacade", [["maison", "Comme la maison"], ["gris", "Gris clair"]], D.teinteFacade) +
+        '<p class="question">Coins et tours des ouvertures</p>' + choix("coinsFacade", [["assorti", "Assortis"], ["blanc", "Blancs"]], D.coinsFacade) : "") : "") +
     (D.murs === "parpaing" ? '<p class="note">Le parpaing est lourd : faites vérifier la dalle et les fondations.</p>' : "") +
     ["g", "f", "d"].map(function (k) { return '<p class="question">' + MURS[k] + '</p>' + choix("fermer." + k, [[true, "À fermer"], [false, "Mur déjà là"]], D.fermer[k]); }).join("") + '</div>' +
     '<div class="carte"><h2>Les ouvertures</h2>' + D.ouvertures.map(function (o) {
@@ -4262,7 +4271,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V43", "date": "14/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Plus simple : l'accueil en 4 grandes tuiles (Les plans, Acheter, Construire, Papiers), moins de texte, et les dessins s'agrandissent.", "Construire dans votre ordre : les 2 poteaux, la poutre et le toit d'abord, puis le nouveau sol, puis les murs ; à chaque étape la 3D, quoi faire et les pièces à couper.", "Vos matériaux : panneaux de façade de 10 cm au bord de la terrasse, sol isolé (isolant 40 mm + panneaux 22 mm, parquet à la fin), poteaux sur mesure, fixations pour une terrasse en bois ; toutes les coupes revérifiées.", "Nouveau : « Couper mes barres, pas à pas » : chaque pièce barre par barre, au millimètre, avec son repère à écrire et une case à cocher ; le haut en biais en deux traits."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V44", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["La nouvelle pièce prend la couleur de la maison : panneaux de façade, coins et tours des fenêtres assortis (réglable dans Mes mesures › Les murs).", "Plus simple : l'accueil en 4 grandes tuiles (Les plans, Acheter, Construire, Papiers), moins de texte, et les dessins s'agrandissent.", "Construire dans votre ordre : les 2 poteaux, la poutre et le toit d'abord, puis le nouveau sol, puis les murs ; à chaque étape la 3D, quoi faire et les pièces à couper.", "Vos matériaux : panneaux de façade de 10 cm au bord de la terrasse, sol isolé (isolant 40 mm + panneaux 22 mm, parquet à la fin), poteaux sur mesure, fixations pour une terrasse en bois ; toutes les coupes revérifiées."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

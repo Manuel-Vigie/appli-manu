@@ -119,6 +119,14 @@ var DESSINS_TEX = {
     }
   }); },
   /* V43 : panneaux sandwich de façade, posés à l'horizontale (un joint par mètre, fines nervures) */
+  /* V44 : les mêmes panneaux, de la couleur de l'enduit de la maison */
+  facadeMaison: function (c) { return toile(256, 256, function (x, w, h) {
+    x.fillStyle = c ? "#D6A15E" : "#9a9a9a"; x.fillRect(0, 0, w, h);
+    grain(x, w, h, 2500, c ? ["#D19B58", "#DAA764", "#CF9956"] : ["#949494", "#a0a0a0"], 1.2, 5);
+    for (var y = 16; y < h; y += 32) { x.fillStyle = c ? "rgba(90,55,20,.06)" : "#8c8c8c"; x.fillRect(0, y, w, 2); }
+    x.fillStyle = c ? "#9E7238" : "#3a3a3a"; x.fillRect(0, 0, w, 4);
+    x.fillStyle = c ? "rgba(255,236,200,.5)" : "#b0b0b0"; x.fillRect(0, 4, w, 1);
+  }); },
   facade: function (c) { return toile(256, 256, function (x, w, h) {
     x.fillStyle = c ? "#D9DCD8" : "#9a9a9a"; x.fillRect(0, 0, w, h);
     for (var y = 16; y < h; y += 32) { x.fillStyle = c ? "rgba(0,0,0,.05)" : "#8c8c8c"; x.fillRect(0, y, w, 2); }
@@ -156,7 +164,7 @@ function matieres(acier) {
     return new MeshStandardMaterial(Object.assign({ map: texture(nom, rep, true), bumpMap: texture(nom, rep, false), bumpScale: 1.2, roughness: 0.92, color: couleur || 0xffffff }, plus || {}));
   }
   return {
-    enduit: relief("enduit", [1, 1]), facade: relief("facade", [1, 1], 0xffffff, { roughness: 0.55, metalness: 0.15, bumpScale: 0.6 }), dedans: relief("blanc", [1, 1], 0xffffff, { roughness: 0.95, bumpScale: 0.3 }),
+    enduit: relief("enduit", [1, 1]), facade: relief("facade", [1, 1], 0xffffff, { roughness: 0.55, metalness: 0.15, bumpScale: 0.6 }), facadeMaison: relief("facadeMaison", [1, 1], 0xffffff, { roughness: 0.62, metalness: 0.08, bumpScale: 0.6 }), dedans: relief("blanc", [1, 1], 0xffffff, { roughness: 0.95, bumpScale: 0.3 }),
     tuiles: relief("tuiles", [1, 1], 0xffffff, { roughness: 0.8, bumpScale: 3 }),
     bac: new MeshStandardMaterial({ color: 0xA9502F, roughness: 0.5, metalness: 0.25 }),
     dessousBac: new MeshStandardMaterial({ color: 0xF2F2EE, roughness: 0.7, metalness: 0.1 }),
@@ -171,6 +179,8 @@ function matieres(acier) {
     rainureBlanc: new MeshStandardMaterial({ color: 0xCFCFC8, roughness: 0.6 }),
     rainureAlu: new MeshStandardMaterial({ color: 0x24272B, roughness: 0.6, metalness: 0.4 }),
     laqueBlanc: new MeshStandardMaterial({ color: 0xF4F4F0, roughness: 0.35, metalness: 0.1, side: DoubleSide }),
+    laqueMaison: new MeshStandardMaterial({ color: 0xD09A58, roughness: 0.5, metalness: 0.1 }),
+    laqueGris: new MeshStandardMaterial({ color: 0xCDD1CD, roughness: 0.45, metalness: 0.15 }),
     herbe: relief("herbe", [14, 14], 0xffffff, { roughness: 1, bumpScale: 2 }),
     dalle: relief("dalle", [3, 3], 0xffffff, { roughness: 0.85, bumpScale: 0.6 }),
     parquet: relief("parquet", [0.8, 0.8], 0xffffff, { roughness: 0.55, bumpScale: 0.4 }),
@@ -552,6 +562,9 @@ function construire(d, mat) {
   var finition = d.murs === "alu" ? null : d.fini === "bardage" ? "bardage" : d.fini === "panneau" ? "panneau" : "enduit";
   /* V43 : le nouveau sol (ossature) passe sous les murs ; les portes et fenêtres sont posées dessus */
   var SO = d.solNeuf > 0 ? d.solNeuf : 0, SOL_FINI = SO ? SO + 0.016 : 0.11;
+  /* V44 : couleur des panneaux de façade (gris clair ou comme la maison) et de leurs coins et encadrements */
+  var matFacade = d.teinteFacade === "maison" ? mat.facadeMaison : mat.facade;
+  var matBordure = d.coinsFacade === "blanc" ? mat.laqueBlanc : d.coinsFacade === "anthracite" ? mat.zinc : d.teinteFacade === "maison" ? mat.laqueMaison : mat.laqueGris;
   ["g", "d", "f"].forEach(function (k) {
     if (!d.fermer[k]) {
       /* mur déjà là : un mur simple, sans ouverture */
@@ -575,7 +588,7 @@ function construire(d, mat) {
       var n = Math.ceil(L / 1.2);
       for (var i = 0; i <= n; i++) { var u = (sens < 0 ? -1 : 1) * L * i / n, hz = hauteur(k, L * i / n); var p = boite(0.07, hz, 0.1, mat.alu, 0, hz / 2, 0.06); p.applyMatrix4(R); p.position.add(new Vector3().copy(c.u).multiplyScalar(u)); murs.add(p); }
     } else {
-      var ext = new Mesh(uvMetres(new ExtrudeGeometry(contour(), { depth: 0.03, bevelEnabled: false }).applyMatrix4(R), 1), finition === "bardage" ? mat.bois : finition === "panneau" ? mat.facade : mat.enduit);
+      var ext = new Mesh(uvMetres(new ExtrudeGeometry(contour(), { depth: 0.03, bevelEnabled: false }).applyMatrix4(R), 1), finition === "bardage" ? mat.bois : finition === "panneau" ? matFacade : mat.enduit);
       var inte = new Mesh(uvMetres(new ExtrudeGeometry(contour(), { depth: EPM - 0.03, bevelEnabled: false }).applyMatrix4(new Matrix4().makeTranslation(0, 0, 0.03)).applyMatrix4(R), 1), mat.dedans);
       ext.castShadow = inte.castShadow = ext.receiveShadow = inte.receiveShadow = true; murs.add(ext, inte);
     }
@@ -593,11 +606,28 @@ function construire(d, mat) {
       else { var v = new Mesh(new PlaneGeometry(l - 2 * cad, h - 2 * cad), mat.vitre); v.position.set(u + l / 2, o.allege + h / 2, wz + ep / 2); v.castShadow = false; g.add(v); }
       if (o.type === "porte" || o.type === "portev") { var poi = boite(0.03, 0.2, 0.05, mat.zinc, u + (sens < 0 ? l * 0.12 : l * 0.88), o.allege + 1.0, wz + ep + 0.02); g.add(poi); }
       g.add(boite(l + 0.04, 0.035, 0.24, mMen, u + l / 2, o.allege - 0.0175 + (o.type === "fenetre" ? 0 : 0.01), 0.04));
+      if (finition === "panneau") {
+        /* les encadrements en tôle pliée autour de l'ouverture, sur la face dehors */
+        var eb = 0.07;
+        g.add(boite(l + 2 * eb, eb, 0.012, matBordure, u + l / 2, o.allege + h + eb / 2, -0.006));
+        g.add(boite(eb, h + eb, 0.012, matBordure, u - eb / 2, o.allege + (h + eb) / 2, -0.006));
+        g.add(boite(eb, h + eb, 0.012, matBordure, u + l + eb / 2, o.allege + (h + eb) / 2, -0.006));
+      }
       g.children.forEach(function (m) { m.castShadow = m.material !== mat.vitre; });
       g.applyMatrix4(R); murs.add(g);
     });
   });
 
+  /* V44 : cornières d'angle (25 cm de chaque côté) aux deux coins de devant */
+  if (finition === "panneau" && d.fermer.f) {
+    var hc = hauteur("f", 0), lc0 = 0.25, ec = 0.012;
+    [[0, -1], [A, 1]].forEach(function (cn) {
+      if (!d.fermer[cn[1] < 0 ? "g" : "d"]) return;
+      var x = cn[0], sx = cn[1];
+      murs.add(boite(lc0, hc, ec, matBordure, x - sx * lc0 / 2, hc / 2, B + ec / 2));
+      murs.add(boite(ec, hc, lc0, matBordure, x + sx * ec / 2, hc / 2, B - lc0 / 2));
+    });
+  }
   /* sol intérieur */
   if (d.sol) {
     var sl = boite(A - 2 * EPM + 0.02, SOL_FINI, B - (d.fermer.f ? EPM : 0), mat.parquet, A / 2, SOL_FINI / 2, (B - (d.fermer.f ? EPM : 0)) / 2, false);
