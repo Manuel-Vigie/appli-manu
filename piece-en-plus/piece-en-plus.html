@@ -680,7 +680,7 @@ function problemes() {
   });
   /* V43 : en ossature, le trou (1 cm de jeu) et ses montants doivent tenir dans l'acier, avec un montant à chaque bout */
   if (enOssature()) {
-    var Cd = cadreAcier(), EBm = enAcier() ? 0.05 : EP_BOIS, POT = avecPoteaux() ? COTE_POTEAU : 0;
+    var Cd = cadreAcier(), EBm = enAcier() ? 0.05 : EP_BOIS, POT = avecPoteaux() ? cotePoteau() : 0;
     D.ouvertures.forEach(function (o) {
       if (!D.fermer[o.mur] || o.l + o.pos > longueur(o.mur) + 0.001) return;
       var face = o.mur === "f", s0 = face ? POT : 0, s1 = face ? Cd.Aw - POT : (D.fermer.f ? Cd.Bw - epMur() : Cd.Bw - POT), dec0 = face ? Cd.gx : 0;
@@ -691,7 +691,7 @@ function problemes() {
       /* V47 : en hauteur, le cadre du dessus (5 cm) doit passer sous la poutre ou sous le rail du haut */
       var ac = enAcier(), z1 = epSolNeuf() + o.allege + o.h + JEU_POSE, toitU = function (u) { return D.H - (D.H - D.Hf) * u / Cd.Bw; };
       var lim = face && !D.toit ? D.Hf - (sectionPoutre().h || 0.15) - (ac ? 0.05 : 0) : Math.min(face ? D.Hf : toitU(o.pos), face ? D.Hf : toitU(o.pos + o.l)) - (ac ? 0.05 : 2 * EP_BOIS);
-      if (z1 + 0.05 > lim + 0.001) p.push(nom + " : trop haute de " + mm1(z1 + 0.05 - lim) + " cm : son cadre touche " + (face && !D.toit ? "la poutre" : "le haut du mur") + ". Réduisez sa hauteur ou l'épaisseur du nouveau sol.");
+      if (z1 + 0.05 > lim + 0.001) p.push(nom + " : trop haute de " + mm1(z1 + 0.05 - lim) + " cm : son cadre touche " + (face && !D.toit ? "la poutre" : "le haut du mur") + ". Réduisez sa hauteur ou l'épaisseur du nouveau sol." + (!ac && face && !D.toit ? " En acier, la poutre est moins haute (" + Math.round(sectionPoutreAcier().h * 100) + " cm au lieu de " + Math.round((sectionPoutre().h || 0.15) * 100) + ")." : ""));
     });
   }
   var os = ouvertures();
@@ -1271,7 +1271,9 @@ function epMur() { return enAcier() ? 0.154 : 0.145; }
    l'acier recule de 10 cm (D.bord = "panneau"). Toit neuf : le toit d'abord, sur 2 poteaux à platines aux coins de devant
    (posés sur le plancher d'origine), la poutre dessus, l'appui contre la maison sur toute la largeur ; puis, à l'abri,
    le nouveau sol (isolant + panneaux bois, D.epSol) ; puis les murs posés dessus. Trous des menuiseries : 1 cm de jeu. */
-var EP_PANNEAU = 0.10, JEU_POSE = 0.01, COTE_POTEAU = 0.10, PLATINE = 0.01;
+var EP_PANNEAU = 0.10, JEU_POSE = 0.01, PLATINE = 0.01;
+/* côté des poteaux de soutien : tube acier 100 × 100, ou bois lamellé-collé 120 × 120 (V48 : avant, 10 cm aussi en bois) */
+function cotePoteau() { return enAcier() ? 0.10 : 0.12; }
 /* V47 : isolant PIR du nouveau sol : 60 mm (au lieu de 40) ; le sol est au-dessus d'un vide aéré, c'est là que l'isolant compte le plus */
 var ISOL_SOL = 0.06, P5_SOL = 0.022;
 /* V44 : la couleur des panneaux de façade et de leurs tôles (Manuel : « de la même couleur que la maison », version A) */
@@ -1299,7 +1301,7 @@ function plancher() {
 
 function ossature() {
   var A = D.A, H = D.H, Hf = D.Hf, P = [], tous = ouvertures(), neuf = !D.toit;
-  var Cd = cadreAcier(), gx = Cd.gx, dx = Cd.dx, Aw = Cd.Aw, Bw = Cd.Bw, ES = epSolNeuf(), POT = avecPoteaux() ? COTE_POTEAU : 0, LED = neuf ? appuiProf() : 0;
+  var Cd = cadreAcier(), gx = Cd.gx, dx = Cd.dx, Aw = Cd.Aw, Bw = Cd.Bw, ES = epSolNeuf(), POT = avecPoteaux() ? cotePoteau() : 0, LED = neuf ? appuiProf() : 0;
   /* le toit : un plan qui passe par le dessus de l'appui (H, contre la maison) et le dessus de la poutre (Hf, devant l'acier) */
   function toit(y) { return H - (H - Hf) * y / Bw; }
   function fixe(z) { return typeof z === "function" ? z : function () { return z; }; }
@@ -1745,7 +1747,7 @@ function ecranMontage(z) {
 var murChoisi = "f";
 function dessinMur(k, P) {
   var face = k === "f", W = P.filter(function (q) { return q.mur === k && q.e <= 3; }), Cd = cadreAcier(), pot = avecPoteaux();
-  var L = face ? Cd.Aw : D.fermer.f ? Cd.Bw - epMur() : Cd.Bw - (pot ? COTE_POTEAU : 0), Hm = face ? D.Hf : Math.max(D.H, D.Hf);
+  var L = face ? Cd.Aw : D.fermer.f ? Cd.Bw - epMur() : Cd.Bw - (pot ? cotePoteau() : 0), Hm = face ? D.Hf : Math.max(D.H, D.Hf);
   var debord = face && !D.toit && !pot ? Cd.gx + 0.1 : 0, s = Math.min(292 / (L + 2 * debord), 250 / Hm);
   var larg = L * s, x0 = 180 - larg / 2, sol = 34 + Hm * s;
   /* de dehors : la maison est à gauche du côté gauche, à droite du côté droit */
@@ -1985,9 +1987,11 @@ function devisPages() {
 var PROFILS = { c: "C 150 × 50 × 2 mm", u: "U 154 × 50 × 2 mm", appui: "U 150 × 50 × 3 mm", muraliere: "75 × 150 mm", chevron: "63 × 150 mm" };
 function porteePoutre() {
   /* V43 : avec les 2 poteaux, la poutre va d'un poteau à l'autre */
-  if (avecPoteaux()) return Math.round((cadreAcier().Aw - COTE_POTEAU) * 100) / 100;
+  if (avecPoteaux()) return Math.round((cadreAcier().Aw - cotePoteau()) * 100) / 100;
   var p = 0; D.ouvertures.forEach(function (o) { if (o.mur === "f") p = Math.max(p, o.l); }); return Math.round((p + 0.2) * 100) / 100;
 }
+/* la section qu'aurait la poutre en acier, pour comparer quand on est en bois (V48) */
+function sectionPoutreAcier() { var m0 = D.murs; D.murs = "acier"; try { return sectionPoutre(); } finally { D.murs = m0; } }
 function sectionPoutre() {
   var p = porteePoutre(), i = p <= 3 ? 0 : p <= 4.5 ? 1 : p <= 5.5 ? 2 : 3;
   /* h : hauteur de la poutre posée (sert aux longueurs des montants de la façade, V42) */
@@ -4336,7 +4340,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V47", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent.", "Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre ».", "Construire › Les rails du bas : bouton « En plan, avec les cotes » (le rectangle à tracer, la place et la longueur de chaque rail, les diagonales) et des consignes pas à pas avec vos mesures.", "La nouvelle pièce prend la couleur de la maison : panneaux de façade, coins et tours des fenêtres assortis (réglable dans Mes mesures › Les murs)."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V48", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Bois vérifié aussi : toutes les coupes recalculées (0 erreur), poteaux bois de 12 cm ; en bois, la poutre fait 28 cm de haut et l'appli prévient si la baie ne passe plus dessous.", "Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent.", "Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre ».", "Construire › Les rails du bas : bouton « En plan, avec les cotes » (le rectangle à tracer, la place et la longueur de chaque rail, les diagonales) et des consignes pas à pas avec vos mesures."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
