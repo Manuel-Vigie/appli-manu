@@ -2058,7 +2058,7 @@ function dessinTamis() {
   return cadreDessin(t + etiquette(155, 88, "à couper : 30 cm par trou"), "Tamis d'injection", "0 0 312 108");
 }
 function dessinFix(k) { var f = FIXATIONS[k]; return f.type === "tamis" ? dessinTamis() : f.type === "equerre" ? dessinEquerre() : f.type === "cartouche" ? dessinCartouche(k === "scellement" ? "RÉSINE" : "MASTIC") : dessinFixation(k); }
-var ORDRE_FIX_DEVIS = ["equerre", "vis55x25", "vis6x120", "visConnecteur", "cheville", "chevMaison", "ancrage", "scellement", "tamis", "sabots"];
+var ORDRE_FIX_DEVIS = ["equerre", "vis55x25", "vis6x120", "visConnecteur", "boulonPoutre", "cheville", "boulonDeck", "visRail", "chevMaison", "ancrage", "scellement", "tamis", "sabots"];
 function devisBarres() {
   var acier = enAcier(), S = materiel().filter(function (x) { return CLE_OSSATURE.test(x.cle) && !/\.divers$/.test(x.cle); });
   var cartes = [];
@@ -2081,7 +2081,8 @@ function devisBarres() {
   });
   var mot = acier ? "barre" : "pièce", baie = D.ouvertures.filter(function (o) { return o.mur === "f"; }).sort(function (a, b) { return b.l - a.l; })[0];
   var html = cartes.map(function (c, i) {
-    if (/poutre/.test(c.x.cle) && baie) c.puces[0] = "Porte le toit au-dessus de la " + TYPES[baie.type].toLowerCase() + " de " + m(baie.l) + " m";
+    if (/poutre/.test(c.x.cle) && avecPoteaux()) c.puces[0] = "Porte l'avant du toit, d'un poteau à l'autre" + (baie ? ", au-dessus de la " + TYPES[baie.type].toLowerCase() + " de " + m(baie.l) + " m" : "");
+    else if (/poutre/.test(c.x.cle) && baie) c.puces[0] = "Porte le toit au-dessus de la " + TYPES[baie.type].toLowerCase() + " de " + m(baie.l) + " m";
     var dz = cadreDessin(c.f.dessin(), c.nom, "0 0 312 178");
     return '<div class="bcarte"><div class="bdessin">' + dz + '</div>' +
       '<div class="btete"><span class="bn">' + noter(i + 1, c.nom, c.carac, c.n + " " + mot + (c.n > 1 ? "s" : ""), dz) + '</span><h3>' + c.nom + '</h3></div>' +
@@ -2115,7 +2116,7 @@ function devisBarres() {
   return '<section class="pdev pbar"><div class="dtete"><div class="dsur">Demande de prix</div><h1>' + (acier ? "Barres d'acier" : "Bois de structure") + ' pour une ossature</h1></div>' +
     '<p class="bintro">Bonjour, pourriez-vous me faire un prix pour ' + (acier ? "les barres ci-dessous, en <b>acier galvanisé</b>" : "les pièces de bois ci-dessous") + ', avec leurs pattes de fixation et leurs vis, livraison comprise ? C\'est pour l\'ossature d\'une petite pièce de ' + m(D.A) + ' × ' + m(D.B) + ' m' + (D.toit ? "" : ", avec un toit en bac acier") + '. Merci.</p>' +
     '<div class="bgrille' + (cartes.length > 4 ? " b3" : "") + '">' + html + '</div>' + planMontants +
-    (fixHtml ? '<div class="bfixes"><h2>Pattes de fixation et vis</h2><p class="bintro">Pour fixer la structure à la dalle, au mur de la maison et entre ses pièces. Nombres estimés : merci de me conseiller.</p><div class="bgrille ' + (fx.length > 6 ? "b4" : "b3") + '">' + fixHtml + '</div></div>' : "") +
+    (fixHtml ? '<div class="bfixes"><h2>Pattes de fixation et vis</h2><p class="bintro">Pour fixer la structure ' + (D.terrasse === "bois" && enOssature() ? "à la terrasse" : "à la dalle") + ', au mur de la maison et entre ses pièces. Nombres estimés : merci de me conseiller.</p><div class="bgrille ' + (fx.length > 6 ? "b4" : "b3") + '">' + fixHtml + '</div></div>' : "") +
     '<div class="bbas"><div>Total<i></i></div><div>Livraison<i></i></div><div>Délai<i></i></div></div>' +
     '<p class="dnote">Quantités comptées avec les chutes.' + (conseil ? " Pour la poutre et l'appui contre la maison, merci de me conseiller la section (le toit fait " + m(D.B) + " m de profondeur)." : "") + '</p>' +
     '<div class="dpied"><span>Demande de prix · ' + (acier ? "barres d'acier" : "bois de structure") + ' · ' + new Date().toLocaleDateString("fr-FR") + '</span><span>Dessins de principe</span></div></section>';
@@ -2756,8 +2757,8 @@ var FIXATIONS = {
   visDalle: { nom: "Vis à bois tête fraisée", taille: "4,5 × 45 mm", d: 4.5, l: 45, type: "bois", ou: "Tous les 15 cm sur les lambourdes au bout des dalles, tous les 30 cm sur celles du milieu.", boites: [200, 500, 1000], pas: true },
   chevilleSol: { nom: "Chevilles à frapper pour béton", taille: "Ø 8 × 120 mm", d: 8, l: 120, type: "goujon", ou: "Environ une tous les 80 cm le long de chaque lambourde, après l'avoir calée de niveau.", boites: [25, 50, 100] },
   collePlinthe: { nom: "Colle de fixation (ou pointes sans tête)", taille: "cartouche 300 ml", type: "cartouche", ou: "Sur le mur, jamais sur le sol.", unite: "cartouches" },
-  boulonDeck: { nom: "Boulons traversants pour la terrasse en bois", taille: "tiges filetées M12 zinguées, écrous et larges rondelles Ø 40", d: 12, l: 200, type: "goujon", ou: "4 par platine, à travers une poutre de la terrasse (jamais seulement dans les lames).", boites: [4, 10, 25] },
-  boulonPoutre: { nom: "Boulons de la poutre", taille: "M12 × 140 mm classe 8.8 galvanisés, écrous et rondelles", d: 12, l: 140, type: "goujon", ou: "2 par poteau, à travers l'étrier et la poutre.", boites: [4, 10, 25] },
+  boulonDeck: { nom: "Boulons traversants pour la terrasse en bois", taille: "tiges filetées M12 zinguées, écrous et larges rondelles Ø 40", d: 12, l: 200, type: "goujon", unite: "boulons", ou: "4 par platine, à travers une poutre de la terrasse (jamais seulement dans les lames).", boites: [4, 10, 25] },
+  boulonPoutre: { nom: "Boulons de la poutre", taille: "M12 × 140 mm classe 8.8 galvanisés, écrous et rondelles", d: 12, l: 140, type: "goujon", unite: "boulons", ou: "2 par poteau, à travers l'étrier et la poutre.", boites: [4, 10, 25] },
   visRail: { nom: "Vis à bois zinguées, tête large", taille: "6 × 140 mm", d: 6, l: 140, type: "bois", ou: "À travers le rail et le nouveau sol, dans les poutres de la terrasse : une tous les 60 cm et près de chaque bout (tous les 30 cm si le rail ne tombe pas sur une poutre).", boites: [50, 100, 200] },
   adhAlu: { nom: "Adhésif aluminium", taille: "rouleau de 50 m, 50 mm de large", type: "rouleau", ou: "Sur tous les joints des panneaux isolants du sol.", rouleau: 50 },
   colleD3: { nom: "Colle à bois D3 (résiste à l'humidité)", taille: "flacon de 750 g", type: "cartouche", ou: "Dans les rainures des panneaux de plancher.", unite: "flacons" },
@@ -2770,7 +2771,8 @@ var FIXATIONS = {
     get ou() { return murPierre() ? "Pour sceller les tiges dans la pierre, avec un tamis dans chaque trou. Comptez large : la résine se perd dans les vides du mur." : "Pour sceller les tiges d'ancrage dans le mur de la maison (avec tamis si le mur est creux)."; }, unite: "cartouches" },
   tamis: { nom: "Tamis d'injection pour maçonnerie (douilles grillagées)", taille: "Ø 16 mm (tige M12) et Ø 12 mm (tige M10), en longueurs de 1 m à couper", type: "tamis", ou: "Un morceau de 30 cm dans chaque trou du mur en pierre, avant la résine : elle remplit le tamis au lieu de se perdre dans les vides.", unite: "longueurs de 1 m" },
   sabots: { nom: "Sabots ou équerres de charpente renforcés", taille: "sabots à ailes extérieures, à la largeur de la poutre, galvanisés", type: "autre", ou: "Pour poser la poutre sur ses poteaux et l'appui contre la maison.", unite: "lot" },
-  equerre: { nom: "Équerres de fixation renforcées (pattes)", taille: "90 × 90 × 65 mm, galvanisées, avec renfort", type: "equerre", ou: "Deux à chaque appui de la poutre (aux bouts et de chaque côté de la baie), et deux à chaque coin des murs. Nombre à faire valider.", unite: "équerres", pour: ["coins des murs", "appuis de la poutre"] },
+  equerre: { nom: "Équerres de fixation renforcées (pattes)", taille: "90 × 90 × 65 mm, galvanisées, avec renfort", type: "equerre", get ou() { return avecPoteaux() ? "Deux à chaque coin des murs. Nombre à faire valider." : "Deux à chaque appui de la poutre (aux bouts et de chaque côté de la baie), et deux à chaque coin des murs. Nombre à faire valider."; }, unite: "équerres",
+    get pour() { return avecPoteaux() ? ["coins des murs"] : ["coins des murs", "appuis de la poutre"]; } },
   chevMaison: { get nom() { return murPierre() ? "Tiges scellées dans la pierre (montants contre la maison)" : "Chevilles à béton (montants contre la maison)"; },
     get taille() { return murPierre() ? "tiges filetées M10 × 250 mm galvanisées, avec écrou et rondelle, scellées avec tamis et résine" : "vis à béton Ø 10 × 100 mm tête hexagonale (mur creux : cheville chimique)"; }, d: 10, get l() { return murPierre() ? 250 : 120; }, type: "goujon",
     get ou() { return murPierre() ? "Le premier montant de chaque côté est fixé dans le mur de la maison : une tige tous les 50 à 60 cm, à au moins 20 cm dans la pierre." : "Le premier montant de chaque côté est fixé dans le mur de la maison : une cheville tous les 50 à 60 cm."; }, get boites() { return murPierre() ? undefined : [10, 25, 50]; }, get unite() { return murPierre() ? "tiges" : undefined; }, pour: ["montants contre la maison"] },
@@ -2849,7 +2851,7 @@ var ACHATS = {
     poids: x.q * pu, savoir: ["Même bois que les montants.", "Coupez les traverses au-dessus des ouvertures à la largeur exacte."] }; },
   "rail-bas": function (x) { return { rayon: "acier", ref: "Rail " + PROFILS.u + " galvanisé (150 mm à l'intérieur : les montants C 150 s'emboîtent dedans) · 4,00 m", ligne: PROFILS.u + " · 4,00 m",
     specs: [["epaisseur", "Profil", PROFILS.u, "150 mm à l'intérieur"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Acier", "S350GD galvanisé Z275"], ["poids", "Poids", "≈ 16 kg", "la pièce"]],
-    poids: x.q * 16, fixe: (railsSurBois() ? [["visRail", x.q * 8]] : [["cheville", x.q * 8], ["arase", x.q * 4]]).concat([["equerre", coinsMurs() * 2], ["vis55x25", coinsMurs() * 2 * 8], ["chevMaison", chevillesMaison()]]).concat(resine(chevillesMaison(), true)),
+    poids: x.q * 16, fixe: (railsSurBois() ? [["visRail", x.q * 10]] : [["cheville", x.q * 8], ["arase", x.q * 4]]).concat([["equerre", coinsMurs() * 2], ["vis55x25", coinsMurs() * 2 * 8], ["chevMaison", chevillesMaison()]]).concat(resine(chevillesMaison(), true)),
     savoir: railsSurBois() ? ["Posé sur le nouveau sol, vissé à travers dans les poutres de la terrasse.", "Coupez-le au droit des portes et de la baie."] : ["Une bande d'étanchéité dessous.", "Coupez-le au droit des portes et de la baie."] }; },
   "rail-haut": function (x) { return { rayon: "acier", ref: "Rail " + PROFILS.u + " galvanisé (150 mm à l'intérieur) · 4,00 m", ligne: PROFILS.u + " · 4,00 m", specs: [["epaisseur", "Profil", PROFILS.u, "150 mm à l'intérieur"], ["longueur", "Longueur", "4,00 m"], ["qualite", "Acier", "S350GD galvanisé Z275"], ["poids", "Poids", "≈ 16 kg", "la pièce"]],
     poids: x.q * 16, savoir: ["Vissez-le dans chaque montant (vis autoperceuses)."] }; },
@@ -4324,7 +4326,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V45", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Construire › Les rails du bas : bouton « En plan, avec les cotes » (le rectangle à tracer, la place et la longueur de chaque rail, les diagonales) et des consignes pas à pas avec vos mesures.", "La nouvelle pièce prend la couleur de la maison : panneaux de façade, coins et tours des fenêtres assortis (réglable dans Mes mesures › Les murs).", "Plus simple : l'accueil en 4 grandes tuiles (Les plans, Acheter, Construire, Papiers), moins de texte, et les dessins s'agrandissent.", "Construire dans votre ordre : les 2 poteaux, la poutre et le toit d'abord, puis le nouveau sol, puis les murs ; à chaque étape la 3D, quoi faire et les pièces à couper."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V46", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre ».", "Construire › Les rails du bas : bouton « En plan, avec les cotes » (le rectangle à tracer, la place et la longueur de chaque rail, les diagonales) et des consignes pas à pas avec vos mesures.", "La nouvelle pièce prend la couleur de la maison : panneaux de façade, coins et tours des fenêtres assortis (réglable dans Mes mesures › Les murs).", "Plus simple : l'accueil en 4 grandes tuiles (Les plans, Acheter, Construire, Papiers), moins de texte, et les dessins s'agrandissent."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
