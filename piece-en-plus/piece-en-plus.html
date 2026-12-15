@@ -425,7 +425,7 @@ var CLE = "piece-en-plus-v1";
 var DEPART = {
   v: 1, saisi: false, A: 4, B: 3, H: 2.6, Hf: 2.35,
   fermer: { g: true, f: true, d: true }, toit: false, murs: "bois", fini: "panneau", sol: true,
-  bord: "panneau", terrasse: "beton", epSol: 0.062, teinteFacade: "maison", coinsFacade: "assorti",
+  bord: "panneau", terrasse: "beton", epSol: 0.082, sol60: true, teinteFacade: "maison", coinsFacade: "assorti",
   ouvertures: [
     { id: 1, type: "baie", mur: "f", l: 2.4, h: 2.05, pos: 0.8, allege: 0 },
     { id: 2, type: "portev", mur: "d", l: 0.9, h: 2.05, pos: 1.05, allege: 0 }
@@ -448,6 +448,8 @@ function charger() {
         d.Hf = d.H || DEPART.H; d.fini = "bardage";
         d.maison = Object.assign(copie(DEPART.maison), { visible: false });
       }
+      /* V47 : isolant du sol de 60 mm au lieu de 40 : l'épaisseur prévue (jamais corrigée) passe de 6,2 à 8,2 cm */
+      if (!d.sol60) { if (d.epSol === undefined || Math.abs(d.epSol - 0.062) < 1e-9) d.epSol = 0.082; d.sol60 = true; }
       /* projet d'avant la V43 : les panneaux de façade étaient toujours comptés (V39) : on garde cette finition */
       if (d.bord === undefined) d.fini = "panneau";
       return Object.assign(copie(DEPART), d);
@@ -485,7 +487,7 @@ function nettoyer(r) {
     fermer: { g: f.g !== false, f: f.f !== false, d: f.d !== false },
     toit: r.toit === true, sol: r.sol !== false,
     murs: parmi(r.murs, Object.keys(MATIERES), "bois"), fini: r.bord === undefined ? "panneau" : parmi(r.fini, ["panneau", "enduit", "bardage"], "panneau"),
-    bord: parmi(r.bord, ["acier", "panneau"], "panneau"), terrasse: parmi(r.terrasse, ["beton", "bois"], "beton"), epSol: nb(r.epSol, 0, 0.3, 0.062),
+    bord: parmi(r.bord, ["acier", "panneau"], "panneau"), terrasse: parmi(r.terrasse, ["beton", "bois"], "beton"), epSol: !r.sol60 && (r.epSol === undefined || Math.abs(r.epSol - 0.062) < 1e-9) ? 0.082 : nb(r.epSol, 0, 0.3, 0.082), sol60: true,
     teinteFacade: parmi(r.teinteFacade, ["maison", "gris"], "maison"), coinsFacade: parmi(r.coinsFacade, ["assorti", "blanc", "anthracite"], "assorti"),
     decor: parmi(r.decor, ["plat", "montagne"], "plat"), rocher: parmi(r.rocher, ["d", "g"], "d"), toitMaison: parmi(r.toitMaison, ["tuiles", "tole"], "tuiles"), ravin: parmi(r.ravin, ["oui", "non"], "oui"),
     menuiserie: parmi(r.menuiserie, ["anthracite", "blanc"], "anthracite"),
@@ -686,6 +688,10 @@ function problemes() {
       if (maxi < mini - 0.001) p.push(nom + " : trop large pour ce mur en acier.");
       else if (o.pos > maxi + 0.002) p.push(nom + " : trop près " + (face ? "du coin droit" : "de la façade") + " ; les montants ne tiennent pas. Mettez-la à " + m(Math.floor(maxi * 100) / 100) + " m " + (face ? "du coin gauche" : "de la maison") + " au plus.");
       else if (o.pos < mini - 0.002) p.push(nom + " : trop près " + (face ? "du coin gauche" : "de la maison") + " ; les montants ne tiennent pas. Mettez-la à " + m(Math.ceil(mini * 100) / 100) + " m au moins.");
+      /* V47 : en hauteur, le cadre du dessus (5 cm) doit passer sous la poutre ou sous le rail du haut */
+      var ac = enAcier(), z1 = epSolNeuf() + o.allege + o.h + JEU_POSE, toitU = function (u) { return D.H - (D.H - D.Hf) * u / Cd.Bw; };
+      var lim = face && !D.toit ? D.Hf - (sectionPoutre().h || 0.15) - (ac ? 0.05 : 0) : Math.min(face ? D.Hf : toitU(o.pos), face ? D.Hf : toitU(o.pos + o.l)) - (ac ? 0.05 : 2 * EP_BOIS);
+      if (z1 + 0.05 > lim + 0.001) p.push(nom + " : trop haute de " + mm1(z1 + 0.05 - lim) + " cm : son cadre touche " + (face && !D.toit ? "la poutre" : "le haut du mur") + ". Réduisez sa hauteur ou l'épaisseur du nouveau sol.");
     });
   }
   var os = ouvertures();
@@ -863,11 +869,11 @@ function materielTout() {
     add(T, "toit.divers", "Fixations de toiture", haut(A * B), "m²", 5);
   }
   if (D.sol && epSolNeuf() > 0) {
-    /* V43 : le nouveau sol de Manuel, posé sur le plancher d'origine avant les murs : isolant PIR 40 mm (joints scotchés),
+    /* V43 : le nouveau sol de Manuel, posé sur le plancher d'origine avant les murs : isolant PIR 60 mm depuis la V47 (joints scotchés),
        panneaux de plancher P5 22 mm ; les murs dessus ; le parquet flottant à la fin, entre les murs */
     var passagesN = os.reduce(function (s, x) { return s + (x.type === "fenetre" ? 0 : x.l); }, 0), Cs = cadreAcier();
     var dedansS = Math.max(0, Cs.Aw - (D.fermer.g ? epMur() : 0) - (D.fermer.d ? epMur() : 0)) * Math.max(0, Cs.Bw - (D.fermer.f ? epMur() : 0));
-    add("Sol", "sol.pir", "Isolant PIR 40 mm sur la terrasse", haut1(Cs.Aw * Cs.Bw * 1.05), "m²", 0);
+    add("Sol", "sol.pir", "Isolant PIR " + Math.round(ISOL_SOL * 1000) + " mm sur la terrasse", haut1(Cs.Aw * Cs.Bw * 1.05), "m²", 0);
     add("Sol", "sol.p5", "Panneaux de plancher P5 22 mm", haut1(Cs.Aw * Cs.Bw * 1.08), "m²", 0);
     add("Sol", "sol.souscouche", "Sous-couche de parquet", haut1(dedansS * 1.1), "m²", 1);
     add("Sol", "sol.parquet", "Parquet flottant", haut1(dedansS * 1.1), "m²", 0);
@@ -1266,6 +1272,8 @@ function epMur() { return enAcier() ? 0.154 : 0.145; }
    (posés sur le plancher d'origine), la poutre dessus, l'appui contre la maison sur toute la largeur ; puis, à l'abri,
    le nouveau sol (isolant + panneaux bois, D.epSol) ; puis les murs posés dessus. Trous des menuiseries : 1 cm de jeu. */
 var EP_PANNEAU = 0.10, JEU_POSE = 0.01, COTE_POTEAU = 0.10, PLATINE = 0.01;
+/* V47 : isolant PIR du nouveau sol : 60 mm (au lieu de 40) ; le sol est au-dessus d'un vide aéré, c'est là que l'isolant compte le plus */
+var ISOL_SOL = 0.06, P5_SOL = 0.022;
 /* V44 : la couleur des panneaux de façade et de leurs tôles (Manuel : « de la même couleur que la maison », version A) */
 function couleurPanneaux() { return D.teinteFacade === "gris" ? "gris clair (ex. RAL 9002)" : "comme l'enduit de la maison (teinte RAL à choisir sur un nuancier, contre le mur, ex. RAL 1002)"; }
 function couleurTole() { return D.coinsFacade === "blanc" ? "blanc (ex. RAL 9016)" : D.coinsFacade === "anthracite" ? "anthracite (ex. RAL 7016)" : "la couleur des panneaux"; }
@@ -2643,16 +2651,16 @@ var FICHES = [
   { id: "souscouche", on: "sol", cles: ["sol.souscouche"], nom: "Sous-couche", court: "La mousse mince sous le parquet.", quoi: "Une feuille mince et souple en rouleau.", sert: "Elle atténue le bruit et rattrape les petits défauts.", demander: "Sous-couche pour sol stratifié", note: "", poser: "Dérouler bord à bord, juste avant les lames.", photos: "sous-couche parquet stratifié rouleau", dessin: function () { return DESSINS.rouleau("#CFE3D3", "#8fb59a"); } },
   { id: "dalle", on: "sol", cles: ["sol.plancher"], nom: "Dalles OSB 18 mm", court: "Le plancher solide, posé sur les lambourdes.", quoi: "Le même matériau que pour les murs, plus épais.", sert: "Elles font le plancher solide sous le revêtement.", demander: "Dalle de plancher OSB 3 · 18 mm, bords qui s'emboîtent", note: "On dit « rainure et languette ».", poser: "En travers des lambourdes, vissées, joints décalés.", photos: "dalle OSB 3 18 mm rainure languette", dessin: function () { return DESSINS.plaque("osb", ["", "", "18 mm"], 11); } },
   { id: "lambourde", on: "sol", cles: ["sol.lambourde"], nom: "Lambourdes", court: "Le bois à plat qui porte le plancher.", quoi: "Des pièces de bois posées sur la terrasse.", sert: "Elles portent le plancher et laissent la place de l'isolant.", demander: "Lambourdes en bois traité, environ 45 × 95 mm", note: "La hauteur décide de celle du sol fini : à régler avant de poser portes et baie.", poser: "De niveau, sur des cales, tous les 40 cm.", photos: "lambourde bois traité plancher 45x95", dessin: function () { return DESSINS.barres(3, BOIS_T, 22, 38, ["45 × 95", ""]); } },
-  { id: "pir-sol", on: "sol", cles: ["sol.pir"], nom: "Isolant du sol", court: "Les panneaux isolants posés sur la terrasse.", quoi: "Des panneaux de mousse rigide PIR, couverts d'aluminium.", sert: "Ils arrêtent le froid qui monte de la terrasse.", demander: "Panneaux isolants PIR 40 mm à faces aluminium (λ 0,022)", note: "Pour la même place, bien plus isolant qu'un isolant mince en rouleau.", poser: "Bord à bord sur la terrasse, joints scotchés à l'adhésif alu.", photos: "panneau isolant PIR 40 mm aluminium sol", dessin: function () { return DESSINS.plaque("laine", ["", "", "40 mm"], 14); } },
+  { id: "pir-sol", on: "sol", cles: ["sol.pir"], nom: "Isolant du sol", court: "Les panneaux isolants posés sur la terrasse.", quoi: "Des panneaux de mousse rigide PIR, couverts d'aluminium.", sert: "Ils arrêtent le froid qui monte de la terrasse.", demander: "Panneaux isolants PIR 60 mm à faces aluminium (λ 0,022)", note: "Pour la même place, bien plus isolant qu'un isolant mince en rouleau.", poser: "Bord à bord sur la terrasse, joints scotchés à l'adhésif alu.", photos: "panneau isolant PIR 40 mm aluminium sol", dessin: function () { return DESSINS.plaque("laine", ["", "", "40 mm"], 14); } },
   { id: "p5-sol", on: "sol", cles: ["sol.p5"], nom: "Panneaux de plancher", court: "Le plancher solide, posé sur l'isolant.", quoi: "Des panneaux de bois aggloméré qui résistent à l'humidité et s'emboîtent.", sert: "Ils portent les murs, puis le parquet.", demander: "Panneaux de plancher aggloméré P5 22 mm, rainure et languette", note: "« P5 » : qui résiste à l'humidité.", poser: "Rainures collées, joints décalés, 1 cm de jeu au bord.", photos: "panneau aggloméré P5 22 mm plancher rainure languette", dessin: function () { return DESSINS.plaque("osb", ["", "", "22 mm"], 12); } },
   { id: "parquet", on: "sol", cles: ["sol.parquet"], nom: "Parquet flottant", court: "Le sol fini, posé à la toute fin.", quoi: "Des lames de bois qui s'emboîtent.", sert: "C'est le sol de la pièce.", demander: "Parquet contrecollé flottant 14 mm (ou stratifié AC4)", note: "Posé en dernier, après les murs : il doit pouvoir bouger.", poser: "Sur sa sous-couche, 8 à 10 mm de jeu le long des murs.", photos: "parquet contrecollé flottant lames", dessin: function () { return DESSINS.plaque("stratifie"); } },
   { id: "isolant-sol", on: "sol", cles: ["sol.isolant"], nom: "Isolant du plancher", court: "Entre les lambourdes, contre le froid du sol.", quoi: "Des panneaux isolants.", sert: "Ils coupent le froid qui vient de la terrasse.", demander: "Isolant pour plancher, de l'épaisseur des lambourdes", note: "", poser: "Entre les lambourdes, sans laisser de vide.", photos: "isolant entre lambourdes plancher", dessin: function () { return DESSINS.plaque("laine", null, 24); } },
   { id: "plinthe", on: "sol", cles: ["sol.plinthe"], nom: "Plinthes", court: "La baguette au bas des murs.", quoi: "Des baguettes plates posées au bas des murs.", sert: "Elles cachent le vide autour du sol et protègent le mur.", demander: "Plinthes assorties au sol", note: "", poser: "Coller ou clouer sur le mur, pas sur le sol.", photos: "plinthe stratifié", dessin: function () { return DESSINS.barres(1, BOIS_T, 12, 52); } },
   /* ouvertures */
-  { id: "baie", on: "autres", cles: ["ouv.baie"], ouverture: "baie", nom: "Baie vitrée", court: "La grande porte vitrée qui coulisse.", quoi: "De grands panneaux vitrés qui glissent l'un devant l'autre.", sert: "La lumière et l'accès sur le devant.", demander: "Baie coulissante alu à double vitrage", note: "Ne commander qu'après avoir mesuré l'ouverture finie, sol compris.", poser: "À plusieurs, bien de niveau et d'aplomb.", photos: "baie vitrée coulissante aluminium 3 vantaux" },
-  { id: "portev", on: "autres", cles: ["ouv.portev"], ouverture: "portev", nom: "Porte vitrée", court: "La porte avec une grande vitre.", quoi: "Une porte à un battant, avec un grand vitrage.", sert: "Sortir sur le côté en gardant la lumière.", demander: "Porte-fenêtre alu à un vantail, double vitrage", note: "Préciser le sens d'ouverture (poussant, droite ou gauche).", poser: "D'aplomb, avec des cales, puis joint tout autour.", photos: "porte-fenêtre aluminium 1 vantail" },
+  { id: "baie", on: "autres", cles: ["ouv.baie"], ouverture: "baie", nom: "Baie vitrée", court: "La grande porte vitrée qui coulisse.", quoi: "De grands panneaux vitrés qui glissent l'un devant l'autre.", sert: "La lumière et l'accès sur le devant.", demander: "Baie coulissante alu à rupture de pont thermique, double vitrage renforcé (Uw ≤ 1,3)", note: "Ne commander qu'après avoir mesuré l'ouverture finie, sol compris.", poser: "À plusieurs, bien de niveau et d'aplomb.", photos: "baie vitrée coulissante aluminium 3 vantaux" },
+  { id: "portev", on: "autres", cles: ["ouv.portev"], ouverture: "portev", nom: "Porte vitrée", court: "La porte avec une grande vitre.", quoi: "Une porte à un battant, avec un grand vitrage.", sert: "Sortir sur le côté en gardant la lumière.", demander: "Porte-fenêtre alu à un vantail, rupture de pont thermique, double vitrage renforcé (Uw ≤ 1,3)", note: "Préciser le sens d'ouverture (poussant, droite ou gauche).", poser: "D'aplomb, avec des cales, puis joint tout autour.", photos: "porte-fenêtre aluminium 1 vantail" },
   { id: "porte", on: "autres", cles: ["ouv.porte"], ouverture: "porte", nom: "Porte", court: "La porte pleine.", quoi: "Une porte d'extérieur sans vitre.", sert: "L'accès à la pièce.", demander: "Porte d'entrée de service isolée", note: "Préciser le sens d'ouverture.", poser: "D'aplomb, avec des cales, puis joint tout autour.", photos: "porte de service extérieure isolée" },
-  { id: "fenetre", on: "autres", cles: ["ouv.fenetre"], ouverture: "fenetre", nom: "Fenêtre", court: "La fenêtre à double vitrage.", quoi: "Un cadre avec double vitrage qui s'ouvre.", sert: "La lumière et l'aération.", demander: "Fenêtre à double vitrage", note: "Commander après avoir mesuré l'ouverture finie.", poser: "D'aplomb, avec des cales, puis joint tout autour.", photos: "fenêtre aluminium double vitrage" }
+  { id: "fenetre", on: "autres", cles: ["ouv.fenetre"], ouverture: "fenetre", nom: "Fenêtre", court: "La fenêtre à double vitrage.", quoi: "Un cadre avec double vitrage qui s'ouvre.", sert: "La lumière et l'aération.", demander: "Fenêtre alu à rupture de pont thermique, double vitrage renforcé (Uw ≤ 1,3)", note: "Commander après avoir mesuré l'ouverture finie.", poser: "D'aplomb, avec des cales, puis joint tout autour.", photos: "fenêtre aluminium double vitrage" }
 ];
 /* ===================== Écrans : le matériel expliqué ===================== */
 function fiche(id) { return FICHES.filter(function (f) { return f.id === id; })[0]; }
@@ -2759,7 +2767,7 @@ var FIXATIONS = {
   collePlinthe: { nom: "Colle de fixation (ou pointes sans tête)", taille: "cartouche 300 ml", type: "cartouche", ou: "Sur le mur, jamais sur le sol.", unite: "cartouches" },
   boulonDeck: { nom: "Boulons traversants pour la terrasse en bois", taille: "tiges filetées M12 zinguées, écrous et larges rondelles Ø 40", d: 12, l: 200, type: "goujon", unite: "boulons", ou: "4 par platine, à travers une poutre de la terrasse (jamais seulement dans les lames).", boites: [4, 10, 25] },
   boulonPoutre: { nom: "Boulons de la poutre", taille: "M12 × 140 mm classe 8.8 galvanisés, écrous et rondelles", d: 12, l: 140, type: "goujon", unite: "boulons", ou: "2 par poteau, à travers l'étrier et la poutre.", boites: [4, 10, 25] },
-  visRail: { nom: "Vis à bois zinguées, tête large", taille: "6 × 140 mm", d: 6, l: 140, type: "bois", ou: "À travers le rail et le nouveau sol, dans les poutres de la terrasse : une tous les 60 cm et près de chaque bout (tous les 30 cm si le rail ne tombe pas sur une poutre).", boites: [50, 100, 200] },
+  visRail: { nom: "Vis à bois zinguées, tête large", taille: "6 × 180 mm", d: 6, l: 180, type: "bois", ou: "À travers le rail et le nouveau sol, dans les poutres de la terrasse : une tous les 60 cm et près de chaque bout (tous les 30 cm si le rail ne tombe pas sur une poutre).", boites: [50, 100, 200] },
   adhAlu: { nom: "Adhésif aluminium", taille: "rouleau de 50 m, 50 mm de large", type: "rouleau", ou: "Sur tous les joints des panneaux isolants du sol.", rouleau: 50 },
   colleD3: { nom: "Colle à bois D3 (résiste à l'humidité)", taille: "flacon de 750 g", type: "cartouche", ou: "Dans les rainures des panneaux de plancher.", unite: "flacons" },
   fixMenuiserie: { nom: "Vis de fixation de menuiserie + mousse ou compribande", taille: "selon la notice de la menuiserie", type: "autre", ou: "Pattes ou vis de bâti dans l'ossature, cales, puis joint tout autour.", unite: "lot" },
@@ -2926,9 +2934,9 @@ var ACHATS = {
     specs: [["epaisseur", "Section", "45 × 95 mm", "posée sur la tranche"], ["longueur", "Longueur", m(l) + " m"], ["qualite", "Qualité", "classe 3", "sur la terrasse"], ["poids", "Poids", "≈ " + kg(pu), "la pièce"]],
     poids: x.q * pu, fixe: [["chevilleSol", x.q * Math.ceil(l / 0.8)]],
     savoir: ["Calez-les bien de niveau avant de les fixer.", "Leur hauteur décide de celle du sol fini : réglez-la avant de poser les portes et la baie."] }; },
-  "pir-sol": function (x) { var n = par(x.q, 0.72); return { rayon: "isolation", ref: "Panneau isolant PIR 40 mm à faces aluminium · λ 0,022 · R ≈ 1,8 · 1,20 × 0,60 m", ligne: pieces(n, "panneaux") + " de 1,20 × 0,60 m · 40 mm", q: n, u: "panneaux",
-    specs: [["epaisseur", "Épaisseur", "40 mm", "R ≈ 1,8"], ["qualite", "Isolant", "PIR, faces alu", "λ 0,022"], ["longueur", "Taille", "1,20 × 0,60 m"], ["surface", "Besoin", dec(x.q) + " m²", "toute la pièce, sous les murs"]],
-    poids: n * 0.8, fixe: [["adhAlu", Math.ceil(x.q * 2.5)]],
+  "pir-sol": function (x) { var n = par(x.q, 0.72); return { rayon: "isolation", ref: "Panneau isolant PIR " + Math.round(ISOL_SOL * 1000) + " mm à faces aluminium · λ 0,022 · R ≈ " + dec(ISOL_SOL / 0.022, 1) + " · 1,20 × 0,60 m", ligne: pieces(n, "panneaux") + " de 1,20 × 0,60 m · " + Math.round(ISOL_SOL * 1000) + " mm", q: n, u: "panneaux",
+    specs: [["epaisseur", "Épaisseur", Math.round(ISOL_SOL * 1000) + " mm", "R ≈ " + dec(ISOL_SOL / 0.022, 1)], ["qualite", "Isolant", "PIR, faces alu", "λ 0,022"], ["longueur", "Taille", "1,20 × 0,60 m"], ["surface", "Besoin", dec(x.q) + " m²", "toute la pièce, sous les murs"]],
+    poids: n * 1.2, fixe: [["adhAlu", Math.ceil(x.q * 2.5)]],
     savoir: ["Bord à bord sur la terrasse ; joints scotchés à l'adhésif alu : c'est aussi le pare-vapeur.", "Ne fermez pas le vide sous la terrasse : il doit rester aéré.", "Découpez autour des 2 poteaux."] }; },
   "p5-sol": function (x) { var n = par(x.q, 1.23); return { rayon: "panneaux", ref: "Panneau de plancher aggloméré P5 · 22 mm · 2,05 × 0,60 m · rainure et languette", ligne: pieces(n, "panneaux") + " · 2,05 × 0,60 m · ≈ 19 kg", q: n, u: "panneaux",
     specs: [["longueur", "Taille", "2,05 × 0,60 m"], ["epaisseur", "Épaisseur", "22 mm"], ["qualite", "Qualité", "P5", "résiste à l'humidité"], ["poids", "Poids", "≈ 19 kg", "le panneau"]],
@@ -2948,10 +2956,12 @@ function achatOuverture(x, f) {
   var nom = { baie: "Baie coulissante aluminium " + (l >= 3 ? "3 ou 4 vantaux" : "2 vantaux"), portev: "Porte-fenêtre aluminium 1 vantail", porte: "Porte de service isolée", fenetre: "Fenêtre aluminium" }[t];
   if (bois) nom = t === "porte" ? "Porte d'entrée en bois, pleine et isolée" : "Porte-fenêtre en bois 1 vantail";
   var sens = t === "baie" ? "coulissante" : "préciser le sens (droite ou gauche, vu de dedans)";
-  return { rayon: "menuiserie", ref: nom + " · " + m(l) + " × " + m(h) + " m (ouverture finie)" + (t === "porte" ? "" : " · double vitrage"), ligne: m(l) + " × " + m(h) + " m · " + (t === "porte" ? "porte pleine" : "double vitrage") + " · " + coul,
-    specs: [["longueur", "Largeur", m(l) + " m", "ouverture finie"], ["largeur", "Hauteur", m(h) + " m", "sol fini compris"], ["qualite", "Vitrage", t === "porte" ? "porte isolée" : "double vitrage", t === "porte" ? "" : "4/16/4 argon"], ["couleur", bois ? "Finition" : "Couleur", coul, ral], ["attention", "Ouverture", t === "baie" ? "coulissante" : "à la française", t === "baie" ? "" : "côté à préciser"], ["poids", "Poids", "lourde", "à plusieurs"]],
+  /* V47 : vitrage à isolation renforcée : c'est par le verre que la pièce perd le plus de chaleur */
+  var alu = !bois && t !== "porte";
+  return { rayon: "menuiserie", ref: nom + (alu ? " à rupture de pont thermique" : "") + " · " + m(l) + " × " + m(h) + " m (ouverture finie)" + (t === "porte" ? "" : " · double vitrage à isolation renforcée, Uw ≤ 1,3"), ligne: m(l) + " × " + m(h) + " m · " + (t === "porte" ? "porte pleine" : "double vitrage renforcé") + " · " + coul,
+    specs: [["longueur", "Largeur", m(l) + " m", "ouverture finie"], ["largeur", "Hauteur", m(h) + " m", "sol fini compris"], ["qualite", "Vitrage", t === "porte" ? "porte isolée" : "double vitrage renforcé", t === "porte" ? "" : "4/16/4 argon, Ug 1,1, Uw ≤ 1,3"], ["couleur", bois ? "Finition" : "Couleur", coul, ral], ["attention", "Ouverture", t === "baie" ? "coulissante" : "à la française", t === "baie" ? "" : "côté à préciser"], ["poids", "Poids", "lourde", "à plusieurs"]],
     fixe: [["fixMenuiserie", x.q], ["mastic", x.q]],
-    savoir: ["Mesurez l'ouverture finie, sol fini compris, avant de commander : le fabricant retire le jeu de pose.", "Demandez le délai : souvent plusieurs semaines sur mesure.", t === "baie" ? "Choisissez le seuil (encastré ou non) selon la hauteur du sol de la pièce." : "Dites le sens : " + sens + "."] };
+    savoir: (t === "porte" ? [] : ["Vitrage à isolation renforcée (gaz argon, intercalaire « warm edge »), Uw de 1,3 ou moins" + (alu ? ", alu à rupture de pont thermique" : "") + " : c'est par le verre que la pièce perd le plus de chaleur."]).concat(["Mesurez l'ouverture finie, sol fini compris, avant de commander : le fabricant retire le jeu de pose.", "Demandez le délai : souvent plusieurs semaines sur mesure.", t === "baie" ? "Choisissez le seuil (encastré ou non) selon la hauteur du sol de la pièce." : "Dites le sens : " + sens + "."]) };
 }
 function achatDe(f, x) {
   var a = f.ouverture ? achatOuverture(x, f) : (ACHATS[f.id] || function () { return { rayon: "fixations", ref: f.demander, ligne: "", specs: [], savoir: [] }; })(x);
@@ -3418,7 +3428,7 @@ ECRANS.cotes = { titre: "Mes mesures", faire: function (z) {
     '<p class="question">Refaire le sol ?</p>' + choix("sol", [[true, "Oui"], [false, "Non"]], D.sol) +
     (enOssature() ? '<p class="question">La terrasse (le plancher d\'origine) est en</p>' + choix("terrasse", [["beton", "Béton"], ["bois", "Bois"]], D.terrasse) : "") +
     (D.sol && enOssature() ? '<label class="champ"><span>Épaisseur du nouveau sol sous les murs (isolant + panneaux, sans le parquet)</span><span class="unite"><input type="text" inputmode="decimal" autocomplete="off" id="epSol" value="' + dec(D.epSol * 100, 1) + '">cm</span></label>' +
-      '<p class="note">Prévu : isolant 40 mm + panneaux 22 mm = 6,2 cm. Une fois le sol posé, mesurez-le et corrigez ici : les montants suivent.</p>' : "") + '</div>' +
+      '<p class="note">Prévu : isolant ' + Math.round(ISOL_SOL * 1000) + ' mm + panneaux ' + Math.round(P5_SOL * 1000) + ' mm = ' + dec((ISOL_SOL + P5_SOL) * 100, 1) + ' cm. Une fois le sol posé, mesurez-le et corrigez ici : les montants suivent.</p>' : "") + '</div>' +
     '<div class="carte"><h2>Les murs</h2>' + choix("murs", Object.keys(MATIERES).map(function (k) { return [k, MATIERES[k]]; }), D.murs).replace('class="choix"', 'class="choix grille"') +
     (enOssature() ? '<p class="question">Finition dehors</p>' + choix("fini", [["panneau", "Panneaux sandwich"], ["enduit", "Enduit"], ["bardage", "Bardage bois"]], D.fini) +
       (D.fini === "panneau" ? '<p class="question">Au bord de la terrasse</p>' + choix("bord", [["panneau", "Le panneau"], ["acier", "L'acier"]], D.bord) +
@@ -3885,7 +3895,7 @@ function etapesChantier() {
       attention: ch ? "" : "Vérifiez sur la notice du panneau qu'il franchit " + m(Cd.Bw) + " m sans appui, vent et neige compris." });
     if (sol) L.push({ id: "sol", titre: "Le nouveau sol", angle: 30, haut: 40,
       pieces: function (q) { return q.t === "sol"; },
-      faire: ["Posez l'isolant de 40 mm bord à bord sur la terrasse, joints scotchés à l'adhésif alu. Découpez autour des platines.",
+      faire: ["Posez l'isolant de " + Math.round(ISOL_SOL * 1000) + " mm bord à bord sur la terrasse, joints scotchés à l'adhésif alu. Découpez autour des platines.",
         "Posez les panneaux de 22 mm par-dessus : rainures collées, joints décalés, 1 cm de jeu au bord.",
         "Mesurez l'épaisseur : si ce n'est pas " + dec(D.epSol * 100, 1) + " cm, corrigez-la dans Mes mesures (les montants suivent)."],
       attention: bois ? "Laissez le vide sous la terrasse bien aéré : ne le fermez pas." : "" });
@@ -3897,7 +3907,7 @@ function etapesChantier() {
         "Tracez sur le sol le rectangle de l'" + (acier ? "acier" : "ossature") + " : <b>" + mm1(Cd.Aw) + " × " + mm1(Cd.Bw) + " cm</b>" + (r ? ", à " + cm(r) + " cm des bords de la terrasse" : "") + ", le grand côté contre le mur de la maison (voir « En plan, avec les cotes »).",
         "Vérifiez l'équerre : les deux diagonales font <b>" + mm1(Math.hypot(Cd.Aw, Cd.Bw)) + " cm</b>. Sinon, poussez un coin jusqu'à ce qu'elles soient égales.",
         "Posez chaque " + (acier ? "rail à plat sur le tracé, le U ouvert vers le haut" : "lisse à plat sur le tracé") + ", sur une bande mousse, à sa place sur le plan (G gauche, D droite, F façade, entre les poteaux).",
-        (railsSurBois() ? "Vissez-les à travers le sol dans les poutres de la terrasse, tous les 60 cm." : "Chevillez-les tous les 60 cm.") + " Laissez vides les passages des portes et de la baie."]
+        (railsSurBois() ? "Vissez-les à travers le sol dans les poutres de la terrasse (vis 6 × 180), tous les 60 cm." : "Chevillez-les tous les 60 cm.") + " Laissez vides les passages des portes et de la baie."]
       : ["Tracez le contour au cordeau : les deux diagonales doivent être égales. Vérifiez au niveau que la terrasse est plate.",
       "Posez une bande d'étanchéité, puis les " + rail + ", fixés tous les 60 cm" + (acier ? " avec des chevilles" : "") + ".",
       "Laissez libre le passage des portes et de la baie."],
@@ -4326,7 +4336,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V46", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre ».", "Construire › Les rails du bas : bouton « En plan, avec les cotes » (le rectangle à tracer, la place et la longueur de chaque rail, les diagonales) et des consignes pas à pas avec vos mesures.", "La nouvelle pièce prend la couleur de la maison : panneaux de façade, coins et tours des fenêtres assortis (réglable dans Mes mesures › Les murs).", "Plus simple : l'accueil en 4 grandes tuiles (Les plans, Acheter, Construire, Papiers), moins de texte, et les dessins s'agrandissent."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V47", "date": "15/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent.", "Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre ».", "Construire › Les rails du bas : bouton « En plan, avec les cotes » (le rectangle à tracer, la place et la longueur de chaque rail, les diagonales) et des consignes pas à pas avec vos mesures.", "La nouvelle pièce prend la couleur de la maison : panneaux de façade, coins et tours des fenêtres assortis (réglable dans Mes mesures › Les murs)."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
