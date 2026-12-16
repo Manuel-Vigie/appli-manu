@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V49",
+ "version": "V50",
  "date": "16/12/2026",
  "nouveautes": [
+  "Gros plans du toit : le toit posé sur la poutre et sur l'appui, vus de côté et numérotés ; dans Les plans et à l'étape « La poutre et l'appui ».",
   "Structure légère : les panneaux de façade tiennent seuls, on ne garde que les poteaux, le montant contre la maison et le cadre des ouvertures ; plus de laine ni de plâtre dedans. Coupes, plans, liste et devis refaits.",
   "Bois vérifié aussi : toutes les coupes recalculées (0 erreur), poteaux bois de 12 cm ; en bois, la poutre fait 28 cm de haut et l'appli prévient si la baie ne passe plus dessous.",
-  "Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent.",
-  "Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre »."
+  "Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v49"
+  "cache": "piece-en-plus-app-v50"
  },
  "fichiers": [
   "piece-en-plus.html"

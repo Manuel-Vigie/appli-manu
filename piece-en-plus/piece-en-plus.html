@@ -166,11 +166,18 @@
   .carte.dessin.zoomable{position:relative;padding-bottom:50px}
   .dessin .agrandir svg{width:20px;height:20px;max-height:none;display:block;margin:0}
   .agrandir{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--bord);border-radius:99px;padding:6px 11px;font:600 13px system-ui,sans-serif;color:var(--marine)}
+  ol.leg-num{list-style:none;margin:10px 0 0;padding:0;counter-reset:n}
+  ol.leg-num li{counter-increment:n;position:relative;padding:4px 0 4px 32px;line-height:1.35;text-align:left}
+  ol.leg-num li::before{content:counter(n);position:absolute;left:0;top:3px;width:22px;height:22px;border-radius:50%;background:#15315C;color:#fff;font-weight:700;font-size:13px;text-align:center;line-height:22px}
+  .gros-plan h2{text-align:left}
+  .carte.retenir{background:#15315C;color:#fff}.carte.retenir b{color:#C9A646}.carte.retenir p{margin:6px 0}
   .surmesure .ligne-sm{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #eee5cc}
   .surmesure .ligne-sm b{color:#15315C;white-space:nowrap}
   .surmesure .ligne-sm small{display:block;color:var(--gris);font-size:13px}
   .grand-dessin{position:fixed;inset:0;z-index:60;background:#fff;display:flex;flex-direction:column}
   .gd-haut{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-top,0px) * 0);background:var(--marine);color:#fff;font-size:13.5px;border-bottom:3px solid var(--dore)}
+  /* V50 : la pastille de mise à jour reste en haut à droite : « Fermer » passe à gauche */
+  .grand-dessin .gd-haut{flex-direction:row-reverse;padding-right:96px}
   .gd-fermer{background:var(--dore);color:var(--marine);border:0;border-radius:10px;padding:9px 16px;font-weight:700;font-size:15px}
   .gd-boite{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}.gd-boite svg{display:block;width:210%;max-width:none;height:auto}
   body.sans-defil{overflow:hidden}
@@ -3945,14 +3952,14 @@ function etapesChantier() {
         bois ? "Boulonnez chaque platine à travers la poutre de la terrasse (4 tiges M12), puis tenez le poteau par 2 étais en biais."
           : "Chevillez chaque platine (4 chevilles), puis tenez le poteau par 2 étais en biais."]),
       attention: "Faites vérifier par un professionnel que la terrasse, les poteaux et la poutre portent le toit, neige comprise." });
-    L.push({ id: "poutre", titre: "La poutre et l'appui", angle: 24, haut: 26,
+    L.push({ id: "poutre", titre: "La poutre et l'appui", angle: 24, haut: 26, grosPlans: true,
       pieces: function (q) { return q.t === "poutre" || q.t === "lambourde"; },
       faire: ["Montez la poutre sur les 2 poteaux, à trois, et boulonnez-la.",
         "Fixez l'appui contre la maison" + (pierre ? " : tiges filetées scellées à la résine dans la pierre." : ", avec des fixations adaptées au mur."),
         "Au niveau, depuis le plancher de la terrasse : dessus de l'appui à " + m(D.H) + " m, dessus de la poutre à " + m(D.Hf) + " m."],
       attention: "Gardez les étais jusqu'à ce que les murs soient finis." });
     if (ch) L.push({ id: "chevrons", titre: "Les chevrons", angle: -24, haut: 40, pieces: function (q) { return q.t === "chevron"; }, faire: de(4).faire, attention: de(4).attention });
-    L.push({ id: "toit", titre: "Le toit", angle: -24, haut: 38, pieces: function (q) { return q.e === 6; },
+    L.push({ id: "toit", titre: "Le toit", angle: -24, haut: 38, lienGrosPlans: true, pieces: function (q) { return q.e === 6; },
       faire: ["Posez les panneaux de toit côte à côte, sur l'appui et la poutre.",
         "Vissez-les " + (ch ? "dans les chevrons" : "dans l'appui et la poutre") + ", avec les vis à rondelle étanche.",
         "Étanchez contre la maison, puis posez la gouttière. Vous êtes à l'abri pour la suite."],
@@ -4067,6 +4074,8 @@ ECRANS.chantier = { titre: "Construire", faire: function (z) {
     '<div class="carte"><h2>À faire</h2><ol class="gestes grands">' + q.faire.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ol>' +
       (q.attention ? '<p class="note attention">' + icone("attention", 16) + ' ' + q.attention + '</p>' : "") + '</div>' +
     (q.surMesure ? carteSurMesure() : "") +
+    (q.grosPlans ? cartesGrosPlans() : "") +
+    (q.lienGrosPlans && !D.toit ? '<button type="button" class="bouton clair" data-aller="grosplans">' + icone("loupe", 20) + ' Gros plans : le toit sur la poutre et l\'appui</button>' : "") +
     (aCouper.length ? '<div class="carte"><h2>À couper <small class="compte">' + faites + ' / ' + aCouper.length + '</small></h2>' +
       aCouper.map(function (p) { var b = ouBarre[cleCoupe(p)] || ""; return ligneCoupe(p, b.charAt(0).toUpperCase() + b.slice(1)); }).join("") +
       '<p class="note">Touchez une pièce quand elle est coupée. La « barre » : celle de « Couper mes barres ».</p>' +
@@ -4080,7 +4089,8 @@ ECRANS.chantier = { titre: "Construire", faire: function (z) {
   z.querySelectorAll("[data-coupe]").forEach(function (b) {
     b.addEventListener("click", function () { var k = b.dataset.coupe; if (D.coupes[k]) delete D.coupes[k]; else D.coupes[k] = true; sauver(); var y = window.scrollY; rendre(); window.scrollTo(0, y); });
   });
-  if (plan) { brancherAgrandir(z); return; }
+  if (plan || q.grosPlans) brancherAgrandir(z);
+  if (plan) return;
   var vueEl = $("#vue");
   function ancien() {
     vueEl.innerHTML = '<canvas id="structure" role="img" aria-label="Étape ' + (i + 1) + ' en 3D"></canvas>'; $("#aide3d").textContent = "En doré : ce qu'on pose maintenant. Glissez pour tourner.";
@@ -4093,6 +4103,105 @@ ECRANS.chantier = { titre: "Construire", faire: function (z) {
   /* les panneaux et le toit n'arrivent dans la liste qu'à leur étape : on peut donc toujours les montrer (V43 : toit d'abord) */
   monter3D(vueEl, donnees3D({ structure: piecesStructure(avant.concat(ici), function (x) { return ici.indexOf(x) >= 0; }, function (x) { return avant.indexOf(x) >= 0 && x.t !== "verre" && x.t !== "cadre"; }), voirOsb: true }),
     { mode: "structure", angle: q.angle, haut: q.haut, cadre: cadrePieces(ici.length ? ici : P), cotes: reperes3D(ici) }, ancien);
+} };
+
+/* ===================== Gros plans du toit (V50) =====================
+   Manuel et son ami ferronnier : « est-ce que la toiture rentrera dans le U ? ». Deux coupes de côté, à l'échelle :
+   devant, le toit posé SUR la poutre ; contre la maison, le toit posé SUR l'appui. Repères numérotés, légende en dessous. */
+function grosPlans() {
+  var p = Math.abs(pente()), acier = enAcier(), sw = panneauxSandwich(), Cd = cadreAcier(), pierre = murPierre();
+  var HP = sectionPoutre().h || 0.15, LP = acier ? 0.10 : 0.12, LED = appuiProf(), EPF = sw ? EP_PANNEAU : 0.03, deb = D.B + 0.2 - Cd.Bw;
+  var ACIER = "#8FA3B6", TRAIT = "#33475c", NAVY = "#15315C", GRIS = "#6b665c", BOIS = "#C99C5E";
+  var coulF = sw ? (D.teinteFacade === "gris" ? "#D9DCD8" : "#E4B470") : "#E9E2D2";
+  function pt(a) { return a.map(function (q) { return r1(q[0]) + "," + r1(q[1]); }).join(" "); }
+  function poly(a, f, st, w, plus) { return '<polygon points="' + pt(a) + '" fill="' + f + '" stroke="' + (st || TRAIT) + '" stroke-width="' + (w || 1.2) + '" stroke-linejoin="round"' + (plus || "") + '/>'; }
+  function lig(a, st, w, plus) { return '<polyline points="' + pt(a) + '" fill="none" stroke="' + st + '" stroke-width="' + (w || 1.2) + '" stroke-linejoin="round"' + (plus || "") + '/>'; }
+  function rect(x, y, w, h, f, st, sw2, plus) { return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(w) + '" height="' + r1(h) + '" fill="' + f + '" stroke="' + (st || TRAIT) + '" stroke-width="' + (sw2 || 1.2) + '"' + (plus || "") + '/>'; }
+  function num(x, y, n) { return '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="8.5" fill="' + NAVY + '" stroke="#fff" stroke-width="1.5"/><text x="' + r1(x) + '" y="' + r1(y + 4) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">' + n + '</text>'; }
+  function txt(x, y, t, anc) { return '<text x="' + r1(x) + '" y="' + r1(y) + '" text-anchor="' + (anc || "start") + '" font-size="9.5" fill="' + GRIS + '">' + t + '</text>'; }
+  /* le panneau de toit : dessous plat, 10 cm de mousse, relief tuile seulement dessus (une « tuile » tous les 35 cm) */
+  function toit(X, Z, y0, y1, zu) {
+    var haut = [], n = 60;
+    for (var i = 0; i <= n; i++) { var y = y0 + (y1 - y0) * i / n, ph = ((y - y0) % 0.35) / 0.35; haut.push([X(y), Z(zu(y) + 0.10 + 0.032 * Math.pow(ph, 0.8))]); }
+    return poly([[X(y0), Z(zu(y0))], [X(y1), Z(zu(y1))]].concat(haut.slice().reverse()), "#F1E6C2", TRAIT, 1.1) +
+      lig([[X(y0), Z(zu(y0) + 0.004)], [X(y1), Z(zu(y1) + 0.004)]], "#7f8c99", 1.5) + lig(haut, "#9E5A3C", 2.2);
+  }
+  function svg(w, h, corps, nom) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + r1(h) + '" ' + POLICE + ' role="img" aria-label="' + nom + '"><rect width="' + w + '" height="' + r1(h) + '" fill="#fff"/>' + corps + '</svg>'; }
+  var zu = function (y) { return -p * y; };
+  /* ---- 1. devant : le toit sur la poutre ---- */
+  var ymin = -0.36, ymax = deb + 0.13, zmax = 0.10 + 0.035 + p * 0.36 + 0.07, zmin = -(HP + (acier ? 0.05 : 0) + 0.11);
+  var S = 330 / (ymax - ymin), X = function (y) { return 15 + (y - ymin) * S; }, Z = function (z) { return 10 + (zmax - z) * S; };
+  var H1 = (zmax - zmin) * S + 34, c = "";
+  c += '<clipPath id="gp-c1"><rect x="0" y="0" width="360" height="' + r1(Z(zmin)) + '"/></clipPath>';
+  if (acier) {
+    c += rect(X(-0.150), Z(-HP - 0.002), 0.146 * S, 0.3 * S, "#C9D4DE", TRAIT, 0.8, ' clip-path="url(#gp-c1)" stroke-dasharray="4 2"');
+    c += poly([[X(-0.154), Z(-HP)], [X(0), Z(-HP)], [X(0), Z(-HP - 0.05)], [X(-0.004), Z(-HP - 0.05)], [X(-0.004), Z(-HP - 0.004)], [X(-0.150), Z(-HP - 0.004)], [X(-0.150), Z(-HP - 0.05)], [X(-0.154), Z(-HP - 0.05)]], ACIER);
+  } else c += rect(X(-0.145), Z(-HP), 0.145 * S, 0.3 * S, "#E2C9A0", TRAIT, 0.8, ' clip-path="url(#gp-c1)"');
+  c += rect(X(0), Z(zu(EPF) - 0.012), EPF * S, 0.6 * S, coulF, TRAIT, 1.2, ' clip-path="url(#gp-c1)"');
+  if (acier) c += rect(X(-LP), Z(0), LP * S, HP * S, ACIER, TRAIT, 1.4) + rect(X(-LP + 0.005), Z(-0.005), (LP - 0.01) * S, (HP - 0.01) * S, "#fff", TRAIT, 0.8);
+  else { c += rect(X(-LP), Z(0), LP * S, HP * S, BOIS, "#6b4a22", 1.4); for (var g = 1; g < 7; g++) c += lig([[X(-LP), Z(-HP * g / 7)], [X(0), Z(-HP * g / 7)]], "#a87c45", 0.6); }
+  c += poly([[X(-LP), Z(0)], [X(0), Z(0)], [X(-LP), Z(p * LP)]], "#3d3d3d", "#3d3d3d", 0.5);
+  c += toit(X, Z, ymin, deb, zu);
+  var vx = -LP / 2;
+  c += lig([[X(vx), Z(zu(vx) + 0.14)], [X(vx), Z(-0.025)]], "#222", 2.2) + poly([[X(vx - 0.022), Z(zu(vx - 0.022) + 0.136)], [X(vx), Z(zu(vx) + 0.152)], [X(vx + 0.022), Z(zu(vx + 0.022) + 0.136)]], "none", "#222", 1.6);
+  c += poly([[X(0), Z(zu(0) - 0.002)], [X(EPF), Z(zu(EPF) - 0.002)], [X(EPF), Z(zu(EPF) - 0.012)], [X(0), Z(-0.012)]], "#3d3d3d", "#3d3d3d", 0.5);
+  if (sw) c += lig([[X(EPF + 0.012), Z(zu(EPF + 0.012) - 0.001)], [X(EPF + 0.012), Z(-0.065)], [X(EPF - 0.004), Z(-0.078)]], "#9E7238", 2.6);
+  var gc = deb - 0.045, gr = 0.055, gz = zu(deb) - 0.03;
+  c += '<path d="M' + r1(X(gc - gr)) + ' ' + r1(Z(gz)) + ' A ' + r1(gr * S) + ' ' + r1(gr * S) + ' 0 0 0 ' + r1(X(gc + gr)) + ' ' + r1(Z(gz)) + ' Z" fill="#E7EAEE" stroke="' + TRAIT + '" stroke-width="1.6"/>';
+  var zc = zmax - 0.03;
+  /* le débord se lit depuis le dehors du mur (le panneau de façade) */
+  c += lig([[X(EPF), Z(zc)], [X(deb), Z(zc)]], GRIS, 0.8) + lig([[X(EPF), Z(zc) - 5], [X(EPF), Z(zc) + 5]], GRIS, 0.8) + lig([[X(deb), Z(zc) - 5], [X(deb), Z(zc) + 5]], GRIS, 0.8) + txt(X((EPF + deb) / 2), Z(zc) - 5, "dépasse le mur de " + cm(deb - EPF) + " cm", "middle");
+  c += txt(X(ymin) + 2, Z(zmin) + 18, "← la pièce") + txt(X(ymax) - 2, Z(zmin) + 18, "dehors →", "end");
+  c += num(X(-0.24), Z(zu(-0.24) + 0.06), 1) + num(X(vx) + 14, Z(zu(vx) + 0.165), 2) + num(X(-LP - 0.03), Z(0.012), 3) + num(X(-LP / 2), Z(-HP / 2), 4) +
+    num(X(-0.077), Z(-HP - (acier ? 0.09 : 0.06)), 5) + num(X(EPF / 2), Z(-HP - 0.07), 6) + (sw ? num(X(EPF + 0.035), Z(-0.05), 7) : "") + num(X(gc), Z(gz - 0.03), sw ? 8 : 7);
+  var mm = function (l) { return Math.max(1, Math.round(p * l * 1000)) + " mm"; };
+  var L1 = [["Panneau de toit", "10 cm de mousse + relief tuile, dessous plat"], ["Vis + cavalier", "à travers le toit, dans la poutre"], ["Bande mousse", "rattrape la pente sur la poutre (" + mm(LP) + ")"],
+    [acier ? "Poutre, tube " + Math.round(HP * 100) + " × " + Math.round(LP * 100) + " cm" : "Poutre en lamellé-collé " + Math.round(LP * 100) + " × " + Math.round(HP * 100) + " cm", "le toit est posé DESSUS"],
+    acier ? ["Rail U du mur, SOUS la poutre", "les montants y entrent ; le toit n'y entre pas"] : ["Montant du mur", "sous la poutre"],
+    [sw ? "Panneau de façade" : "Mur de façade", sw ? Math.round(EP_PANNEAU * 100) + " cm, vissé à la poutre et aux montants" : "et sa finition dehors"]]
+    .concat(sw ? [["Finition haute", "tôle + joint mousse sous le toit"]] : []).concat([["Gouttière", "sous le bout du toit"]]);
+  /* ---- 2. contre la maison : le toit sur l'appui ---- */
+  var y2min = -0.20, y2max = 0.75, z2max = 0.31, z2min = -0.22;
+  var S2 = 330 / (y2max - y2min), X2 = function (y) { return 15 + (y - y2min) * S2; }, Z2 = function (z) { return 10 + (z2max - z) * S2; };
+  var H2 = (z2max - z2min) * S2 + 34, e = "";
+  e += '<pattern id="gp-pierre" width="22" height="16" patternUnits="userSpaceOnUse"><rect width="22" height="16" fill="' + (pierre ? "#D9CDB5" : "#E6E1D6") + '"/>' + (pierre ? '<path d="M0 8h22M11 0v8M3 8v8" stroke="#a89a7c" stroke-width="1"/>' : '<path d="M0 16L16 0" stroke="#bdb5a3" stroke-width="1"/>') + '</pattern>';
+  e += rect(X2(y2min), Z2(z2max), (0 - y2min) * S2, (z2max - z2min) * S2, "url(#gp-pierre)", "#8a7d62", 1.2);
+  e += txt(X2(y2min / 2), Z2(z2min) + 18, "mur de la maison", "middle");
+  if (pierre) e += rect(X2(-0.025), Z2(0.262), 0.025 * S2, 0.012 * S2, "#555", "#555", 0.5);
+  e += poly([[X2(0.004), Z2(0.172)], [X2(0.15), Z2(0.162)], [X2(0.15), Z2(zu(0.15) + 0.142)], [X2(0.004), Z2(0.14)]], "#3d3d3d", "#3d3d3d", 0.5);
+  e += lig([[X2(pierre ? -0.022 : 0), Z2(0.256)], [X2(0), Z2(0.256)], [X2(0), Z2(0.18)], [X2(0.16), Z2(0.17)], [X2(0.178), Z2(0.15)]], "#6d7a86", 2.6);
+  if (acier) e += poly([[X2(0), Z2(0)], [X2(LED), Z2(0)], [X2(LED), Z2(-0.004)], [X2(0.004), Z2(-0.004)], [X2(0.004), Z2(-0.146)], [X2(LED), Z2(-0.146)], [X2(LED), Z2(-0.15)], [X2(0), Z2(-0.15)]], ACIER);
+  else e += rect(X2(0), Z2(0), LED * S2, 0.15 * S2, BOIS, "#6b4a22", 1.2);
+  var lt = pierre ? 0.17 : 0.08;
+  e += (pierre ? rect(X2(-lt), Z2(-0.066), (lt - 0.02) * S2, 0.018 * S2, "none", "#8a6d1d", 1, ' stroke-dasharray="3 2"') : "") +
+    lig([[X2(-lt), Z2(-0.075)], [X2(acier ? 0.025 : LED + 0.01), Z2(-0.075)]], "#333", 2.6) + rect(X2(acier ? 0.004 : LED), Z2(-0.06), 0.012 * S2, 0.03 * S2, "#444", "#222", 0.6);
+  e += poly([[X2(0.004), Z2(0)], [X2(LED), Z2(0)], [X2(0.004), Z2(p * LED)]], "#3d3d3d", "#3d3d3d", 0.5);
+  e += toit(X2, Z2, 0.008, y2max, zu);
+  e += lig([[X2(0.028), Z2(zu(0.028) + 0.15)], [X2(0.028), Z2(-0.02)]], "#222", 2.2);
+  e += lig([[X2(LED + 0.002), Z2(0)], [X2(0.12), Z2(0)]], GRIS, 0.8, ' stroke-dasharray="3 2"') + lig([[X2(0.12), Z2(0)], [X2(0.124), Z2(-0.09)]], GRIS, 0.6) + txt(X2(0.125), Z2(-0.10) + 3, "H1 = dessus de l'appui");
+  e += num(X2(0.45), Z2(zu(0.45) + 0.06), 1) + num(X2(LED + 0.03), Z2(-0.11), 2) + num(X2(-0.11), Z2(-0.11), 3) + num(X2(0.21), Z2(0.19), 4) +
+    num(X2(0.62), Z2(-0.10), 5) + lig([[X2(0.60), Z2(-0.09)], [X2(LED * 0.7), Z2(0.002)]], "#C9A646", 1);
+  var L2 = [["Panneau de toit", "posé SUR " + (acier ? "l'aile du haut de l'appui" : "la muralière") + ", vissé"],
+    [acier ? "Appui, U " + Math.round(0.15 * 100) + " × " + Math.round(LED * 100) + " cm" : "Muralière " + dec(LED * 100, 1) + " × 15 cm", acier ? "le dos contre le mur, les ailes vers la pièce" : "fixée contre le mur"],
+    [pierre ? "Tiges M12" : "Fixations", pierre ? "scellées à la résine dans la pierre" : "adaptées au mur de la maison"],
+    ["Solin", pierre ? "glissé dans une saignée + mastic, mousse dessous" : "fixé au mur + mastic, mousse dessous"], ["Bande mousse", "rattrape la pente sur l'appui (" + mm(LED) + ")"]];
+  return [{ titre: "Devant : le toit est posé sur la poutre", svg: svg(360, H1, c, "Coupe de côté : le toit posé sur la poutre de devant"), legende: L1 },
+    { titre: "Contre la maison : le toit est posé sur l'appui", svg: svg(360, H2, e, "Coupe de côté : le toit posé sur l'appui contre la maison"), legende: L2 }];
+}
+function cartesGrosPlans() {
+  if (D.toit) return "";
+  return grosPlans().map(function (g, i) {
+    return '<div class="carte dessin zoomable gros-plan"><h2>' + (i + 1) + ' · ' + g.titre + '</h2>' + g.svg +
+      '<ol class="leg-num">' + g.legende.map(function (l) { return '<li><b>' + l[0] + '</b>' + (l[1] ? " : " + l[1] : "") + '</li>'; }).join("") + '</ol></div>';
+  }).join("") +
+  '<div class="carte retenir"><p><b>Le toit ne rentre dans aucun U.</b> Il est posé dessus : sur la poutre devant, sur l\'appui contre la maison, et vissé à travers.</p>' +
+  '<p>Le panneau reste entier et droit : pas de coupe en biais. Son dessous est plat, le relief tuile est seulement dessus ; une bande mousse rattrape la pente.</p>' +
+  (enAcier() ? '<p><b>Les U (rails), c\'est pour les murs</b> : les montants y entrent.</p>' : "") + '</div>';
+}
+ECRANS.grosplans = { titre: "Gros plans du toit", faire: function (z) {
+  z.innerHTML = (D.toit ? '<p class="note">Le toit existe déjà : pas de gros plan à faire.</p>' : '<p class="note">Vu de côté, à l\'échelle. Touchez « Agrandir » pour voir de près.</p>' + cartesGrosPlans()) +
+    '<button type="button" class="bouton clair" data-aller="plans">Retour aux plans</button>';
+  brancherAgrandir(z);
 } };
 
 /* ===================== Les rubriques de l'accueil (V43) ===================== */
@@ -4128,6 +4237,7 @@ ECRANS.plans = { titre: "Les plans", faire: function (z) {
       : (oss ? '<div class="choix" role="group" style="margin:0 0 10px"><button type="button" data-pst="0" aria-pressed="' + !st + '">Fini</button><button type="button" data-pst="1" aria-pressed="' + st + '">La structure</button></div>' : "") +
         '<div class="carte dessin zoomable">' + (st ? dessinMur(ongletPlan, ossature()).svg : faceSVG(ongletPlan)) + '</div>' +
         (st ? '<button type="button" class="bouton" data-vers-etape="' + ongletPlan + '">' + icone("scie", 22) + ' Les pièces de ce mur à couper</button>' : "")) +
+    (D.toit ? "" : '<button type="button" class="bouton clair" data-aller="grosplans">' + icone("loupe", 20) + ' Gros plans du toit : sur la poutre et l\'appui</button>') +
     '<div class="deux"><button type="button" class="bouton clair" id="impPlans">Imprimer</button>' + (D.maison.visible ? '<button type="button" class="bouton clair" data-aller="surfaces">Toute la maison</button>' : '<button type="button" class="bouton clair" id="imgPlan">En image</button>') + '</div>' +
     '<p class="note">Cotes en mètres, prises à l\'extérieur. Touchez un onglet pour changer de dessin.</p>';
   z.querySelectorAll("[data-onglet]").forEach(function (b) { b.addEventListener("click", function () { ongletPlan = b.dataset.onglet; rendre(); }); });
@@ -4404,7 +4514,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V49", "date": "16/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Structure légère : les panneaux de façade tiennent seuls, on ne garde que les poteaux, le montant contre la maison et le cadre des ouvertures ; plus de laine ni de plâtre dedans. Coupes, plans, liste et devis refaits.", "Bois vérifié aussi : toutes les coupes recalculées (0 erreur), poteaux bois de 12 cm ; en bois, la poutre fait 28 cm de haut et l'appli prévient si la baie ne passe plus dessous.", "Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent.", "Devis de l'ossature complété : boulons des poteaux, boulons à travers la terrasse en bois et vis des rails du bas ; la poutre « d'un poteau à l'autre »."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V50", "date": "16/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["Gros plans du toit : le toit posé sur la poutre et sur l'appui, vus de côté et numérotés ; dans Les plans et à l'étape « La poutre et l'appui ».", "Structure légère : les panneaux de façade tiennent seuls, on ne garde que les poteaux, le montant contre la maison et le cadre des ouvertures ; plus de laine ni de plâtre dedans. Coupes, plans, liste et devis refaits.", "Bois vérifié aussi : toutes les coupes recalculées (0 erreur), poteaux bois de 12 cm ; en bois, la poutre fait 28 cm de haut et l'appli prévient si la baie ne passe plus dessous.", "Mieux isolé là où ça compte : portes et fenêtres en vitrage renforcé (Uw ≤ 1,3, alu à rupture de pont thermique) et isolant du sol de 60 mm ; le nouveau sol fait 8,2 cm, les coupes suivent."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
