@@ -110,3 +110,24 @@ Réponse du tableau de bord (`0B`) : numéro de tâche (u16), numéro de transfe
 
 À confirmer : l'ordre exact (négociation « début » → contrôle « mise à jour » par fichier → morceaux → contrôle « fin » → négociation « fin »), le sens du délai de 20 s sans réponse, le nom des fichiers d'une création, et le contenu exact de chaque widget dans `creation.cfg` (le JSON est écrit par Gson à partir de chaque widget : position `centerX`/`centerY`, `width`/`height`, `scale`, `alpha`, `visible`, couleur et police pour les textes, liste d'images…).
 
+### Une « création » météo : contenu exact (lu dans l'appli d'origine le 18/12/2026, rien essayé sur le scooter)
+Source : l'exemple météo fourni avec l'appli d'origine (non recopié ici, pour ne pas publier les fichiers de Kymco/Noodoe).
+
+**Un dossier de fichiers** : un fichier de réglages `.cfg` (JSON) et des images. Chaque fichier est nommé par **la somme MD5 de son contenu, en 32 caractères hexadécimaux, suivie de l'extension** (vérifié sur l'exemple). Ces 32 caractères servent aussi d'identifiant du fichier lors de l'envoi. **Taille totale annoncée = somme des tailles de tous les fichiers** (réglages + images).
+
+**Le fichier de réglages** a deux parties : `files` (liste de tous les noms d'images, sans le `.cfg`) et `configuration.widgets` (liste d'éléments, dans l'ordre d'empilement). Chaque élément a `name` = nom du widget. Éléments de l'exemple météo :
+| `name` | réglages vus | rôle |
+|---|---|---|
+| `BackgroundWidget` | `images` (1 JPG **480 × 480**), `imageType` = `single` | image de fond |
+| `WeatherEffectsWidget` | `weatherEffectsType` (1) | animation du scooter (pluie, nuages…), pas d'image envoyée |
+| `WeatherConditionWidget` | `weatherIconType` (1 à 6), `weatherIconColor` (`#rrggbb`) | grande icône : **dessinée par le scooter** (jeux d'icônes intégrés, teintés), pas d'image envoyée |
+| `ConditionTextWidget` | `images` (9 images de mots), `centerX`, `centerY` | texte du ciel : l'image est choisie par le **code de ciel** déjà envoyé dans la commande `09` (0 clair, 1 peu nuageux, 2 nuageux, 3 pluie faible, 4 pluie, 5 très nuageux, 6 orage, 7 brouillard, 8 neige) |
+| `TemperatureWidget` | `images` (11 images : chiffres 0 à 9, puis « ° »), `centerX`, `centerY` | température : le scooter assemble les chiffres avec **nos** images |
+Images de l'exemple : chiffres 25 × 36 px, « ° » 12 × 36, mots 55 px de haut (largeur selon le mot, 52 à 220), fond 480 × 480. Les images de texte sont des PNG avec transparence.
+
+Autres widgets météo qui existent dans l'appli (réglages d'après les noms de champs, **pas vus dans un exemple**) : `ForecastWidget` (`forecastType`, `forecastColor`, `centerX/Y`, `width/height` ; images prédéfinies « haut/bas » × 6 types), `AirQualityWidget` (6 niveaux 50…500), `LocationWidget` (`fontName`, `fontColor`, `fontSize`, `centerX/Y`, `width/height`, `visible`), `WeatherBackgroundWidget` (`weatherType` = `condition` ou `temperature`, `backgroundColor`, `images` : un fond par situation ?).
+
+**Ce que cela permet (à vérifier sur le scooter)** : fond joli à notre goût, chiffres et mots à notre style, choix de l'icône (6 types) et de sa couleur. **Pas sûr** : le nom du lieu (aucun exemple de `LocationWidget` avec ce scooter ; les textes de l'exemple sont des images toutes faites, donc un nom de ville libre est peut-être impossible), le signe « − » des températures négatives (pas d'image prévue dans l'exemple), les prévisions des heures suivantes.
+
+Échanges, ce qui est établi : envoi de `0A` « début » avec la taille totale (type fichier) ; la réponse `0A` doit porter l'état « suite » (sinon échec) ; ensuite, **pour chaque fichier** : `0B` (opération « mise à jour », numéro de transfert, MD5, CRC32, taille, nom) → réponse `0B` (octets reçus) → morceaux `0D` → `0B` « fin de mise à jour ». Suppression d'une création : tâche « supprimer » sur la même destination. À lire encore : l'état exact attendu dans chaque réponse du scooter, la gestion des erreurs et des reprises, la fin (`0A` « fin »), et ce que le scooter répond quand il active la création (`C1`/`CA`).
+
