@@ -70,6 +70,7 @@ class MainActivity : Activity() {
 
     @Volatile private var socket: BluetoothSocket? = null
     @Volatile private var link: SequenceLink? = null
+    @Volatile private var accueil: Accueil? = null
     @Volatile private var busy = false
     @Volatile private var voulu = false
 
@@ -91,7 +92,9 @@ class MainActivity : Activity() {
 
     private val ticker = object : Runnable {
         override fun run() {
-            link?.tick(SystemClock.elapsedRealtime())
+            val maintenant = SystemClock.elapsedRealtime()
+            accueil?.tick(maintenant)
+            link?.tick(maintenant)
             ui.postDelayed(this, 500)
         }
     }
@@ -225,6 +228,12 @@ class MainActivity : Activity() {
         ui.postDelayed(ticker, 500)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // le journal s'ouvre sur ses dernières lignes
+        logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
     override fun onDestroy() {
         ui.removeCallbacks(ticker)
         ui.removeCallbacks(refresher)
@@ -344,7 +353,7 @@ class MainActivity : Activity() {
             l.contains("Pas de réponse") || l.contains("fausse") || l.contains("illisible") || l.contains("invalide") -> Palette.rouge
         l.contains("→") -> Palette.cyan
         l.contains("←") -> Palette.vert
-        l.contains("Connecté") || l.contains("Accusé de réception reçu") -> Palette.ambre
+        l.contains("Connecté") || l.contains("Accusé de réception reçu") || l.contains("Accueil réussi") || l.contains("a répondu") -> Palette.ambre
         else -> Palette.discret
     }
 
@@ -497,26 +506,27 @@ class MainActivity : Activity() {
 
             val out = sock.outputStream
             val commandes = Protocol.CommandStream()
-            val l = SequenceLink(
-                write = { bytes ->
-                    try {
-                        writer.execute {
+            val ecrire: (ByteArray) -> Unit = { bytes ->
+                try {
+                    writer.execute {
+                        try {
+                            out.write(bytes)
+                            out.flush()
+                        } catch (e: IOException) {
+                            journal("Erreur d'envoi : " + e.message)
                             try {
-                                out.write(bytes)
-                                out.flush()
-                            } catch (e: IOException) {
-                                journal("Erreur d'envoi : " + e.message)
-                                try {
-                                    socket?.close()
-                                } catch (e2: IOException) {
-                                    // déjà fermé : rien à faire
-                                }
+                                socket?.close()
+                            } catch (e2: IOException) {
+                                // déjà fermé : rien à faire
                             }
                         }
-                    } catch (e: RejectedExecutionException) {
-                        // l'appli se ferme
                     }
-                },
+                } catch (e: RejectedExecutionException) {
+                    // l'appli se ferme
+                }
+            }
+            val l = SequenceLink(
+                write = ecrire,
                 onPayload = { charge ->
                     for (c in commandes.feed(charge)) {
                         journal("← " + c.toString())
@@ -528,9 +538,19 @@ class MainActivity : Activity() {
                 log = { msg -> journal(msg) },
             )
             link = l
+            val a = Accueil(
+                write = { bytes ->
+                    tx++
+                    majCompteurs()
+                    ecrire(bytes)
+                },
+                log = { msg -> journal(msg) },
+            )
+            accueil = a
             appliquerEtat(EtatCockpit.EN_LIGNE)
             ui.post { cockpit.balayage() }
-            journal("Connecté. Touchez « Démarrage complet » ou un bouton d'essai.")
+            journal("Connecté. Prise de contact avec le tableau de bord (comme l'appli d'origine)…")
+            a.demarrer(SystemClock.elapsedRealtime())
 
             val input = sock.inputStream
             val buf = ByteArray(4096)
@@ -538,7 +558,16 @@ class MainActivity : Activity() {
                 val n = input.read(buf)
                 if (n < 0) break
                 ui.post { cockpit.pulse(false) }
-                l.feed(buf.copyOf(n), SystemClock.elapsedRealtime())
+                val maintenant = SystemClock.elapsedRealtime()
+                val avant = a.etat
+                val reste = a.feed(buf.copyOf(n), maintenant)
+                if (avant == Accueil.Etat.ATTENTE && a.etat == Accueil.Etat.FINI) {
+                    rx++
+                    majCompteurs()
+                    ui.post { cockpit.pulse(true) }
+                    journal("Le tableau de bord a répondu. Vous pouvez maintenant toucher « Lire infos » ou « Démarrage complet ».")
+                }
+                if (reste.isNotEmpty()) l.feed(reste, maintenant)
             }
             journal("Le tableau de bord a fermé la connexion.")
         } catch (e: IOException) {
@@ -553,6 +582,7 @@ class MainActivity : Activity() {
             }
             socket = null
             link = null
+            accueil = null
             busy = false
             appliquerEtat(EtatCockpit.HORS_LIGNE)
             // Coupure qu'on n'a pas demandée (scooter éteint, éloignement) : on note où le scooter est garé.
@@ -583,6 +613,10 @@ class MainActivity : Activity() {
         val l = link
         if (l == null) {
             journal("Pas connecté : touchez d'abord « Se connecter ».")
+            return
+        }
+        if (accueil?.etat == Accueil.Etat.ATTENTE) {
+            journal("Patientez : le tableau de bord n'a pas encore répondu à la prise de contact.")
             return
         }
         l.send(Protocol.buildCommand(id, attr, data), Protocol.SESSION_CONTROL, tag, SystemClock.elapsedRealtime())

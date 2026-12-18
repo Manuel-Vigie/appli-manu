@@ -8,6 +8,14 @@ Le CV3 est probablement un tableau de bord « version 2.0 » (?).
 - Association Android normale (code à 6 caractères). Pas de chiffrement ni de signature vus dans les messages.
 - Le tableau de bord ne retient que le dernier téléphone associé.
 
+## Prise de contact (« sync ») : AVANT les paquets 5A FF
+Découvert après le premier essai sur un vrai scooter (18/12/2026) : connecté en RFCOMM, le tableau de bord ne répondait à AUCUN paquet `5A FF…`. L'appli d'origine (`SunrayBTSyncProcessor`) commence par une demande dans un **ancien format brut**, sans enveloppe :
+- Demande : `05 00 00 00 00` = code de commande 05 (GET_DEVICE_INFO) + longueur 0 sur 4 octets.
+- Réponse attendue sous 5 s (3 essais, comme l'appli d'origine) : `85` + longueur sur 4 octets (petit-boutiste, signée ; longueur = octet d'état + infos) + octet d'état + infos. Taille totale = longueur + 5.
+- Les infos (lues à partir de l'octet 6 de la réponse) : firmware majeur (16 bits) / mineur (16 bits) ; octet de version de protocole (haut = majeur, bas = mineur) ; version du matériel (1 octet) ; 6 octets d'identifiant ; si au moins 20 octets : chargeur majeur/mineur et ressources majeur/mineur (16 bits chacun) ; si au moins 36 octets : 16 octets de langues. (Octets 16 bits supposés petit-boutistes (?) ; décalage de 6 déduit du code (?) : vérifier avec le journal.)
+- Type de tableau de bord : « ancien » si protocole 0.0, matériel 0 et firmware < 4 (l'appli d'origine lui envoie alors des messages de réglage d'usine : **jamais implémentés ici**) ; 1.5 si protocole 0.0 sinon ; 2.0 si protocole majeur ≥ 2.
+- Une fois cette étape finie, l'appli d'origine passe aux paquets `5A FF` (c'est là que « Lire infos » en paquet 05 sert de relecture). V4 de Kymco CV3 fait la même chose automatiquement à la connexion (`Accueil.kt`). Pas encore vérifié sur un vrai tableau de bord.
+
 ## Couche « paquet » (l'enveloppe)
 | Octets | Contenu |
 |---|---|
