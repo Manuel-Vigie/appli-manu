@@ -1,8 +1,9 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V1",
+  "version": "V2",
   "date": "18/12/2026",
   "nouveautes": [
+    "Nouvelle apparence : fond de tableau de bord sombre, grand compteur animé (l'aiguille bondit à chaque message du scooter), boutons en relief 3D qui s'enfoncent quand on les touche, journal en couleurs, nouvelle icône.",
     "Première version d'essai : se connecte au tableau de bord du Kymco CV3 en Bluetooth, lit ses infos, lui envoie l'heure et une notification de test, et garde un journal à partager."
   ],
   "pastille": false,

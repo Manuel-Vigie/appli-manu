@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icône neutre (guidon + signal Bluetooth stylisé), sans rapport avec le logo de Kymco. -->
+<!-- Icône neutre : un petit compteur à aiguille (sans rapport avec le logo de Kymco). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,15 +7,29 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="5"
+        android:strokeColor="#1E3A5F"
+        android:strokeWidth="7"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M54,30 L54,78 L72,64 L36,44 M54,78 L36,64 L72,44 L54,30" />
+        android:pathData="M35.6,74.4 A26,26 0 1,1 72.4,74.4" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M35.6,74.4 A26,26 0 0,1 54,30" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#34D399"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M54,30 A26,26 0 0,1 72.4,37.6" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="4"
+        android:strokeWidth="4.5"
         android:strokeLineCap="round"
-        android:pathData="M30,84 L78,84" />
+        android:pathData="M54,56 L66,40" />
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M48.5,56 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
 </vector>

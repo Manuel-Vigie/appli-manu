@@ -6,7 +6,8 @@ Dossier Android (Kotlin, sans bibliothèque), compilé par GitHub Actions, APK `
 ## Fichiers
 - `app/src/main/java/fr/kymco/Protocol.kt` : format des paquets et des commandes (sans Android, testé).
 - `app/src/main/java/fr/kymco/SequenceLink.kt` : numéros, accusés de réception, renvoi après 3 s (un seul), morceaux reçus en désordre (sans Android, testé).
-- `app/src/main/java/fr/kymco/MainActivity.kt` : l'écran, la connexion Bluetooth (RFCOMM/SPP), le journal.
+- `app/src/main/java/fr/kymco/MainActivity.kt` : l'écran, la connexion Bluetooth (RFCOMM/SPP), le journal coloré.
+- `app/src/main/java/fr/kymco/Decor.kt` : palette, fond (dégradé + trame), icônes dessinées au trait. `Button3D.kt` : boutons en relief (face + socle, appui animé avec rebond). `Cockpit.kt` : le compteur animé (hors ligne / connexion / en ligne, aiguille, ondes, compteurs envoyés/reçus). Tout est dessiné à la main avec Canvas : aucune image, aucune bibliothèque.
 - `app/src/test/java/fr/kymco/` : les tests ; les valeurs attendues viennent d'un second programme indépendant (Python) écrit d'après la lecture de l'appli d'origine.
 - `PROTOCOLE.md` : ce qu'on sait du protocole, et ce qu'il reste à vérifier.
 
@@ -14,6 +15,7 @@ Dossier Android (Kotlin, sans bibliothèque), compilé par GitHub Actions, APK `
 - Rien n'a été vérifié sur un vrai tableau de bord avant la V1 : si la connexion échoue ou si le tableau de bord ne répond pas, le journal dira où.
 - Le tableau de bord ne parle qu'à une appli à la fois : forcer l'arrêt de Noodoe avant l'essai.
 - Les accusés de réception reproduisent un détail de l'appli d'origine (le numéro d'accusé 0 compte même sans octet de contrôle). Si le journal montre des « Pas de réponse », regarder d'abord de ce côté.
+- L'apparence n'a pas été vue sur un vrai téléphone : les proportions ont été contrôlées sur un aperçu refait à l'identique sur ordinateur (mêmes cotes), et la compilation par GitHub. Si un bouton ou un texte est mal placé, demander une capture d'écran.
 - `targetSdk` 34 (et non 35) pour éviter l'affichage « bord à bord » d'Android 15 sur cet écran sans barre d'outils.
 - Ne jamais ajouter d'envoi libre d'octets ni les commandes de réglages d'usine / firmware / mode usine.
 - Dépôt public : ne pas y mettre l'APK de Noodoe, son code décompilé, ses images ni un journal contenant des identifiants du scooter.
@@ -23,3 +25,4 @@ Décoder la réponse « infos » ; réglages (unités, luminosité) ; vrais appe
 
 ## Historique
 - V1 (18/12/2026) : création (version 0.1.0). Connexion Bluetooth, lecture des infos, heure, notification de test, « Démarrage complet », journal à copier/partager. Tests du protocole sur ordinateur ; non essayée sur un vrai scooter.
+- V2 (18/12/2026) : nouvelle apparence (version 0.2.0). Thème sombre « tableau de bord » ; compteur animé en haut (aiguille qui balaie le cadran à l'ouverture et à la connexion, bondit et envoie une onde à chaque message, compteurs ENVOYÉS/REÇUS, voyant d'état) ; boutons 3D colorés qui s'enfoncent à l'appui (rebond, léger vibreur) ; touches grisées quand l'action n'est pas possible (pas connecté) ; liste d'appareils dans une pilule ; journal en couleurs (→ cyan, ← vert, erreurs rouge) qui ne saute plus en bas quand on lit plus haut ; page défilante ; entrée en scène animée ; nouvelle icône (compteur). Aucun changement du protocole ni des commandes envoyées. Non vu sur un vrai téléphone.

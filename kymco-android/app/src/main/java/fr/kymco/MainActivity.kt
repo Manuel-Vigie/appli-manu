@@ -11,17 +11,26 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.ArrayAdapter
-import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -45,13 +54,17 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private val writer = Executors.newSingleThreadExecutor()
 
-    private val logBuf = StringBuilder()
+    private val logLignes = ArrayList<String>()
     private val timeFmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
+    private lateinit var cockpit: Cockpit
     private lateinit var spinner: Spinner
-    private lateinit var statusView: TextView
     private lateinit var logView: TextView
     private lateinit var logScroll: ScrollView
+
+    private lateinit var toucheConnecter: Button3D
+    private lateinit var toucheDeconnecter: Button3D
+    private val touchesCommande = ArrayList<Button3D>()
 
     private var devices: List<BluetoothDevice> = emptyList()
 
@@ -59,9 +72,20 @@ class MainActivity : Activity() {
     @Volatile private var link: SequenceLink? = null
     @Volatile private var busy = false
 
+    @Volatile private var tx = 0
+    @Volatile private var rx = 0
+
     private val refresher = Runnable {
-        logView.text = synchronized(logBuf) { logBuf.toString() }
-        logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
+        val dernieres = synchronized(logLignes) { ArrayList(logLignes.takeLast(250)) }
+        val sb = SpannableStringBuilder()
+        for (l in dernieres) {
+            val debut = sb.length
+            sb.append(l).append('\n')
+            sb.setSpan(ForegroundColorSpan(couleurLigne(l)), debut, sb.length - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        val auBas = logScroll.scrollY + logScroll.height >= logView.height - dpi(40f)
+        logView.text = sb
+        if (auBas) logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
     private val ticker = object : Runnable {
@@ -73,63 +97,111 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------------------ Écran
 
+    private fun dpi(v: Float): Int = dpf(v).toInt()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Palette.fondHaut
+        window.navigationBarColor = Palette.fondBas
 
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(10), dp(8), dp(10), dp(8))
+        val contenu = LinearLayout(this)
+        contenu.orientation = LinearLayout.VERTICAL
+        contenu.clipChildren = false
+        contenu.setPadding(dpi(14f), dpi(10f), dpi(14f), dpi(28f))
 
-        val title = TextView(this)
-        title.text = "Kymco CV3 – outil d'essai"
-        title.textSize = 18f
-        title.setTypeface(null, Typeface.BOLD)
-        root.addView(title)
+        // --- titre
+        val titre = TextView(this)
+        titre.text = "KYMCO  CV3"
+        titre.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        titre.textSize = 32f
+        titre.letterSpacing = 0.12f
+        val largeurTitre = titre.paint.measureText(titre.text.toString())
+        titre.paint.shader = LinearGradient(0f, 0f, largeurTitre, 0f, Palette.cyan, Palette.violet, Shader.TileMode.CLAMP)
+        contenu.addView(titre, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val sousTitre = TextView(this)
+        sousTitre.text = "Tableau de bord  ·  outil d'essai non officiel"
+        sousTitre.textSize = 12f
+        sousTitre.letterSpacing = 0.05f
+        sousTitre.setTextColor(Palette.discret)
+        contenu.addView(sousTitre, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        // --- compteur
+        cockpit = Cockpit(this)
+        val lpCockpit = LinearLayout.LayoutParams(MATCH, dpi(222f))
+        lpCockpit.topMargin = dpi(6f)
+        contenu.addView(cockpit, lpCockpit)
+
+        // --- choix de l'appareil
+        contenu.addView(legende("Tableau de bord"))
+        contenu.addView(creerChoixAppareil(), LinearLayout.LayoutParams(MATCH, dpi(54f)))
+
+        // --- touches
+        contenu.addView(legende("Connexion"))
+        toucheConnecter = touche("Se connecter", Icons.BLUETOOTH, Palette.cyan, false) { connecter() }
+        toucheDeconnecter = touche("Déconnecter", Icons.POWER, Palette.rouge, false) { deconnecter() }
+        contenu.addView(rangee(64f, toucheConnecter, toucheDeconnecter))
+
+        contenu.addView(legende("Essais"))
+        val toucheDemarrage = touche("Démarrage complet", Icons.PLAY, Palette.ambre, false) { demarrageComplet() }
+        touchesCommande.add(toucheDemarrage)
+        contenu.addView(rangee(64f, toucheDemarrage))
+        val toucheInfos = touche("Lire infos", Icons.INFO, Palette.bleu, true) { lireInfos() }
+        val toucheHeure = touche("Heure", Icons.CLOCK, Palette.violet, true) { envoyerHeure() }
+        val toucheNotif = touche("Notification", Icons.BELL, Palette.rose, true) { notificationTest() }
+        val toucheCompat = touche("Compatible", Icons.CHECK, Palette.vert, true) { direCompatible() }
+        touchesCommande.addAll(listOf(toucheInfos, toucheHeure, toucheNotif, toucheCompat))
+        contenu.addView(rangee(78f, toucheInfos, toucheHeure, toucheNotif, toucheCompat))
+
+        contenu.addView(legende("Outils"))
+        contenu.addView(
+            rangee(
+                74f,
+                touche("Actualiser la liste", Icons.REFRESH, Palette.ardoise, true) { chargerAppareils() },
+                touche("Copier le journal", Icons.COPY, Palette.ardoise, true) { copierJournal() },
+                touche("Partager le journal", Icons.SHARE, Palette.ardoise, true) { partagerJournal() },
+            ),
+        )
+
+        // --- journal
+        contenu.addView(creerJournal(), LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dpi(18f) })
 
         val note = TextView(this)
-        note.text = "N'envoie que : lecture des infos, heure, notification de test. Rien qui change les réglages du scooter."
-        note.textSize = 12f
-        root.addView(note)
+        note.text = "Bluetooth seulement : rien ne quitte le téléphone. Aucune commande de réglage du scooter."
+        note.textSize = 11f
+        note.setTextColor(Palette.discret)
+        note.gravity = Gravity.CENTER
+        note.setPadding(0, dpi(14f), 0, 0)
+        contenu.addView(note, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        statusView = TextView(this)
-        statusView.text = "Non connecté"
-        statusView.textSize = 15f
-        statusView.setPadding(0, dp(6), 0, dp(2))
-        root.addView(statusView)
+        val defilement = ScrollView(this)
+        defilement.isVerticalScrollBarEnabled = false
+        defilement.addView(contenu, ViewGroup.LayoutParams(MATCH, WRAP))
+        val racine = FrameLayout(this)
+        racine.background = CockpitBackground()
+        racine.addView(defilement, FrameLayout.LayoutParams(MATCH, MATCH))
+        setContentView(racine)
 
-        spinner = Spinner(this)
-        root.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // Entrée en scène : les blocs montent l'un après l'autre, et le compteur balaie le cadran.
+        for (i in 0 until contenu.childCount) {
+            val v = contenu.getChildAt(i)
+            v.alpha = 0f
+            v.translationY = dpf(30f)
+        }
+        racine.post {
+            for (i in 0 until contenu.childCount) {
+                contenu.getChildAt(i).animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(45L * minOf(i, 12))
+                    .setDuration(420L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            cockpit.balayage()
+        }
 
-        root.addView(ligne(
-            bouton("Actualiser la liste") { chargerAppareils() },
-            bouton("Se connecter") { connecter() },
-        ))
-        root.addView(ligne(
-            bouton("Déconnecter") { deconnecter() },
-            bouton("Lire les infos") { lireInfos() },
-        ))
-        root.addView(ligne(
-            bouton("Envoyer l'heure") { envoyerHeure() },
-            bouton("Notification test") { notificationTest() },
-        ))
-        root.addView(ligne(
-            bouton("Démarrage complet") { demarrageComplet() },
-            bouton("Dire « compatible »") { direCompatible() },
-        ))
-        root.addView(ligne(
-            bouton("Copier le journal") { copierJournal() },
-            bouton("Partager le journal") { partagerJournal() },
-        ))
-
-        logView = TextView(this)
-        logView.typeface = Typeface.MONOSPACE
-        logView.textSize = 11f
-        logView.setTextIsSelectable(true)
-        logScroll = ScrollView(this)
-        logScroll.addView(logView)
-        root.addView(logScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        setContentView(root)
+        appliquerEtat(EtatCockpit.HORS_LIGNE)
 
         val version = try {
             packageManager.getPackageInfo(packageName, 0).versionName
@@ -149,44 +221,158 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun legende(texte: String): TextView {
+        val t = TextView(this)
+        t.text = texte.uppercase(Locale.ROOT)
+        t.textSize = 11f
+        t.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        t.letterSpacing = 0.2f
+        t.setTextColor(Palette.discret)
+        t.setPadding(dpi(4f), dpi(16f), 0, dpi(6f))
+        return t
+    }
 
-    private fun bouton(texte: String, action: () -> Unit): Button {
-        val b = Button(this)
-        b.text = texte
-        b.isAllCaps = false
-        b.textSize = 13f
+    private fun touche(libelle: String, icone: Int, couleur: Int, compacte: Boolean, action: () -> Unit): Button3D {
+        val b = Button3D(this, libelle, icone, couleur, compacte)
         b.setOnClickListener { action() }
         return b
     }
 
-    private fun ligne(vararg boutons: Button): LinearLayout {
+    private fun rangee(hauteur: Float, vararg touches: Button3D): LinearLayout {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        for (b in boutons) {
-            row.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.clipChildren = false
+        for (t in touches) {
+            row.addView(t, LinearLayout.LayoutParams(0, dpi(hauteur), 1f))
         }
         return row
     }
 
-    private fun setStatus(t: String) {
-        ui.post { statusView.text = t }
+    /** Liste déroulante des appareils, dans une « pilule » sombre. */
+    private fun creerChoixAppareil(): View {
+        val pilule = LinearLayout(this)
+        pilule.orientation = LinearLayout.HORIZONTAL
+        pilule.gravity = Gravity.CENTER_VERTICAL
+        pilule.setPadding(dpi(14f), 0, dpi(10f), 0)
+        val fond = GradientDrawable()
+        fond.setColor(Palette.panneau)
+        fond.cornerRadius = dpf(16f)
+        fond.setStroke(dpi(1.5f), Palette.trait)
+        pilule.background = fond
+
+        pilule.addView(IconView(this, Icons.BLUETOOTH, Palette.cyan), LinearLayout.LayoutParams(dpi(24f), dpi(24f)))
+
+        spinner = Spinner(this, Spinner.MODE_DROPDOWN)
+        spinner.background = null
+        val fondListe = GradientDrawable()
+        fondListe.setColor(Palette.panneau)
+        fondListe.cornerRadius = dpf(12f)
+        fondListe.setStroke(dpi(1.5f), Palette.trait)
+        spinner.setPopupBackgroundDrawable(fondListe)
+        val lpSpinner = LinearLayout.LayoutParams(0, MATCH, 1f)
+        lpSpinner.leftMargin = dpi(6f)
+        pilule.addView(spinner, lpSpinner)
+
+        pilule.addView(IconView(this, Icons.CHEVRON, Palette.discret), LinearLayout.LayoutParams(dpi(22f), dpi(22f)))
+        pilule.setOnClickListener { spinner.performClick() }
+        return pilule
+    }
+
+    /** Fenêtre du journal : écran sombre avec trois petits voyants et un texte en couleurs. */
+    private fun creerJournal(): View {
+        val panneau = LinearLayout(this)
+        panneau.orientation = LinearLayout.VERTICAL
+        val fond = GradientDrawable()
+        fond.setColor(Palette.ecran)
+        fond.cornerRadius = dpf(18f)
+        fond.setStroke(dpi(1.5f), Palette.trait)
+        panneau.background = fond
+
+        val entete = LinearLayout(this)
+        entete.orientation = LinearLayout.HORIZONTAL
+        entete.gravity = Gravity.CENTER_VERTICAL
+        entete.setPadding(dpi(14f), dpi(10f), dpi(14f), dpi(4f))
+        for (couleur in intArrayOf(Palette.rouge, Palette.ambre, Palette.vert)) {
+            val voyant = View(this)
+            val rond = GradientDrawable()
+            rond.shape = GradientDrawable.OVAL
+            rond.setColor(couleur)
+            voyant.background = rond
+            val lp = LinearLayout.LayoutParams(dpi(9f), dpi(9f))
+            lp.rightMargin = dpi(6f)
+            entete.addView(voyant, lp)
+        }
+        val etiquette = TextView(this)
+        etiquette.text = "JOURNAL"
+        etiquette.textSize = 11f
+        etiquette.letterSpacing = 0.2f
+        etiquette.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        etiquette.setTextColor(Palette.discret)
+        etiquette.setPadding(dpi(6f), 0, 0, 0)
+        entete.addView(etiquette)
+        panneau.addView(entete, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        logView = TextView(this)
+        logView.typeface = Typeface.MONOSPACE
+        logView.textSize = 10.5f
+        logView.setTextIsSelectable(true)
+        logView.setPadding(dpi(14f), dpi(4f), dpi(14f), dpi(12f))
+        logScroll = ScrollView(this)
+        logScroll.addView(logView)
+        // Le journal défile seul quand il a du texte à montrer ; sinon la page entière défile.
+        logScroll.setOnTouchListener { v, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) {
+                v.parent.requestDisallowInterceptTouchEvent(v.canScrollVertically(1) || v.canScrollVertically(-1))
+            }
+            false
+        }
+        panneau.addView(logScroll, LinearLayout.LayoutParams(MATCH, dpi(280f)))
+        return panneau
+    }
+
+    private fun appliquerEtat(e: EtatCockpit) {
+        ui.post {
+            cockpit.setEtat(e)
+            toucheConnecter.estompe = e != EtatCockpit.HORS_LIGNE
+            toucheDeconnecter.estompe = e == EtatCockpit.HORS_LIGNE
+            for (t in touchesCommande) t.estompe = e != EtatCockpit.EN_LIGNE
+        }
+    }
+
+    private fun majCompteurs() {
+        val a = tx
+        val b = rx
+        ui.post { cockpit.setCompteurs(a, b) }
     }
 
     // ------------------------------------------------------------------------------ Journal
 
+    private fun couleurLigne(l: String): Int = when {
+        l.contains("Erreur") || l.contains("impossible") || l.contains("refusée") || l.contains("abandon") ||
+            l.contains("Pas de réponse") || l.contains("fausse") || l.contains("illisible") || l.contains("invalide") -> Palette.rouge
+        l.contains("→") -> Palette.cyan
+        l.contains("←") -> Palette.vert
+        l.contains("Connecté") || l.contains("Accusé de réception reçu") -> Palette.ambre
+        else -> Palette.discret
+    }
+
     private fun journal(msg: String) {
-        synchronized(logBuf) {
-            logBuf.append(timeFmt.format(Date())).append("  ").append(msg).append('\n')
-            if (logBuf.length > 120_000) logBuf.delete(0, logBuf.length - 90_000)
+        synchronized(logLignes) {
+            logLignes.add(timeFmt.format(Date()) + "  " + msg)
+            if (logLignes.size > 3000) logLignes.subList(0, 1000).clear()
         }
         ui.removeCallbacks(refresher)
         ui.postDelayed(refresher, 100)
     }
 
-    private fun texteJournal(): String = synchronized(logBuf) {
-        val s = logBuf.toString()
-        if (s.length > 60_000) s.substring(s.length - 60_000) else s
+    private fun texteJournal(): String = synchronized(logLignes) {
+        val sb = StringBuilder()
+        var i = logLignes.size - 1
+        while (i >= 0 && sb.length < 60_000) {
+            sb.insert(0, logLignes[i] + "\n")
+            i--
+        }
+        sb.toString()
     }
 
     private fun copierJournal() {
@@ -227,6 +413,31 @@ class MainActivity : Activity() {
         return n.contains("noodoe") || n.contains("kymco") || n.contains("cv3")
     }
 
+    /** Liste déroulante aux couleurs de l'appli. */
+    private inner class Adaptateur(items: List<String>) :
+        ArrayAdapter<String>(this@MainActivity, android.R.layout.simple_spinner_item, items) {
+        init {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = super.getView(position, convertView, parent) as TextView
+            v.setTextColor(Palette.texte)
+            v.textSize = 15f
+            v.setSingleLine()
+            v.setPadding(dpi(4f), 0, 0, 0)
+            return v
+        }
+
+        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = super.getDropDownView(position, convertView, parent) as TextView
+            v.setTextColor(Palette.texte)
+            v.setBackgroundColor(Palette.panneau)
+            v.textSize = 15f
+            return v
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun chargerAppareils() {
         if (!hasPermission()) {
@@ -242,7 +453,7 @@ class MainActivity : Activity() {
         val liste = adapter.bondedDevices.toList().sortedWith(compareBy<BluetoothDevice>({ !probable(it) }, { it.name ?: "" }))
         devices = liste
         val labels = liste.map { (if (probable(it)) "★ " else "") + (it.name ?: "(sans nom)") }
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        spinner.adapter = Adaptateur(if (labels.isEmpty()) listOf("Aucun appareil associé") else labels)
         val dernier = getSharedPreferences("kymco", MODE_PRIVATE).getString("appareil", null)
         val pos = liste.indexOfFirst { it.address == dernier }
         if (pos >= 0) spinner.setSelection(pos)
@@ -272,7 +483,10 @@ class MainActivity : Activity() {
         val dev = devices[index]
         getSharedPreferences("kymco", MODE_PRIVATE).edit().putString("appareil", dev.address).apply()
         busy = true
-        setStatus("Connexion…")
+        tx = 0
+        rx = 0
+        majCompteurs()
+        appliquerEtat(EtatCockpit.CONNEXION)
         Thread { lancerConnexion(dev) }.start()
     }
 
@@ -311,12 +525,16 @@ class MainActivity : Activity() {
                 onPayload = { charge ->
                     for (c in commandes.feed(charge)) {
                         journal("← " + c.toString())
+                        rx++
+                        majCompteurs()
+                        ui.post { cockpit.pulse(true) }
                     }
                 },
                 log = { msg -> journal(msg) },
             )
             link = l
-            setStatus("Connecté")
+            appliquerEtat(EtatCockpit.EN_LIGNE)
+            ui.post { cockpit.balayage() }
             journal("Connecté. Touchez « Démarrage complet » ou un bouton d'essai.")
 
             val input = sock.inputStream
@@ -324,6 +542,7 @@ class MainActivity : Activity() {
             while (true) {
                 val n = input.read(buf)
                 if (n < 0) break
+                ui.post { cockpit.pulse(false) }
                 l.feed(buf.copyOf(n), SystemClock.elapsedRealtime())
             }
             journal("Le tableau de bord a fermé la connexion.")
@@ -340,7 +559,7 @@ class MainActivity : Activity() {
             socket = null
             link = null
             busy = false
-            setStatus("Non connecté")
+            appliquerEtat(EtatCockpit.HORS_LIGNE)
         }
     }
 
@@ -365,6 +584,9 @@ class MainActivity : Activity() {
             return
         }
         l.send(Protocol.buildCommand(id, attr, data), Protocol.SESSION_CONTROL, tag, SystemClock.elapsedRealtime())
+        tx++
+        majCompteurs()
+        cockpit.pulse(false)
     }
 
     private fun lireInfos() {
@@ -400,5 +622,10 @@ class MainActivity : Activity() {
         direCompatible()
         lireInfos()
         envoyerHeure()
+    }
+
+    private companion object {
+        const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }
 }
