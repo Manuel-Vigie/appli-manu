@@ -41,6 +41,8 @@ Numéros : le téléphone utilise 0 à 127, le tableau de bord 128 à 255 (retou
 - Règle retenue (V5) : un accusé seul porte le numéro du dernier paquet déjà envoyé (celui en vol s'il y en a un, sinon le précédent ; 127 si rien n'est encore parti), jamais le prochain. À vérifier sur le scooter ; si le tableau de bord ignorait alors aussi l'accusé qu'il contient, il renverrait sa réponse (visible dans le journal : « Même paquet reçu une deuxième fois ») et la V5 le confirme à nouveau.
 - Si rien ne répond après le renvoi, la V5 essaie le même message avec le numéro +1 puis +2 (une fois par liaison) et retient le bon numéro s'il est accepté.
 - Le tableau de bord, lui, met en tête de ses accusés seuls le numéro du paquet en vol, ou le prochain s'il n'y en a pas (ex. 129 après sa réponse 128). Il peut mettre deux commandes dans un même paquet (réponse + notification `0xCA`).
+- Octet 8 de l'en-tête : les accusés seuls du tableau de bord portent une vraie somme d'en-tête (style iAP2 : `(256 − somme des 8 premiers octets) & FF`, ex. `DE`), ses paquets avec charge portent `00`. Nos paquets portent toujours `00` et sont acceptés (1er message de chaque liaison).
+- **Corrigé le 18/12 11:50 (V5) : la règle du numéro de l'accusé seul ci-dessus n'explique pas tout** : avec la V5 le 2e message seul reste sans réponse, même aux numéros +1 et +2. Piste en cours : le tableau de bord n'écoute après le 1er message que si ce 1er message était « Compatible » (voir JOURNAL.md).
 - La liaison se ferme d'elle-même environ une minute sans échange réussi (constaté trois fois) : il faudra sans doute un message régulier pour la garder ouverte (pas encore fait).
 
 ## Couche « commande » (dans la charge)
