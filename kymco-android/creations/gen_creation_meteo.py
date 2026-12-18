@@ -446,7 +446,7 @@ if __name__ == "__main__":
     erreurs, total, noms = verifier(cfg, n_cfg, os.path.join(OUT, "paquet"))
     print("fichiers :", len(noms), "· taille totale :", total, "octets", "· erreurs :", erreurs or "aucune")
     pied = "Les 3 petites prévisions du bas sont dessinées par le scooter lui-même : ici une approximation."
-    # (situation actuelle, température, [(ciel, température) à +1 h, +2 h, +3 h])
+    # (situation actuelle, température, [(ciel, température) à +2 h, +4 h, +6 h])
     quatre = [
         (0, 21, [(0, 22), (1, 22), (2, 20)], "Ciel dégagé · 21°"),
         (4, 12, [(4, 11), (3, 11), (2, 10)], "Pluie · 12°"),

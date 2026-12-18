@@ -192,13 +192,26 @@ class MeteoTest {
         val d = Meteo.Donnees("Aix-en-Provence", 50, Meteo.Prevision(13.0, Meteo.CIEL_PLUIE_LEGERE), suivantes.take(3), suivantes)
         val m = Meteo.messageTableau(d)
         assertEquals(
-            "Aix-en-Provence : 13° pluie légère. À 17 h : 11° pluie. À 20 h : 9° nuageux. À 23 h : 8° nuageux.",
+            "Aix-en-Provence : 13° pluie légère. À 16 h : 11° pluie. À 18 h : 10° nuageux. À 20 h : 9° nuageux.",
             m,
         )
         assertEquals(true, m.length <= Messages.MAX_TEXTE)
         // sans lieu ni prévisions : juste le temps actuel
         val seul = Meteo.messageTableau(Meteo.Donnees("", 255, Meteo.Prevision(6.4, Meteo.CIEL_CLAIR), emptyList()))
         assertEquals("6° dégagé.", seul)
+    }
+
+    @Test
+    fun previsionsDuScooterDans2h4h6h() {
+        val suivantes = (1..12).map { n -> Meteo.Prevision(12.0 - n / 2.0, Meteo.CIEL_NUAGEUX, "2026-12-18T%02d:00".format(14 + n % 10)) }
+        val p = Meteo.previsionsScooter(suivantes)
+        assertEquals(3, p.size)
+        assertEquals(11.0, p[0].tempC, 0.0)
+        assertEquals(10.0, p[1].tempC, 0.0)
+        assertEquals(9.0, p[2].tempC, 0.0)
+        // liste trop courte : seules les heures disponibles sont envoyées, les autres restent « inconnu »
+        assertEquals(1, Meteo.previsionsScooter(suivantes.take(3)).size)
+        assertEquals(0, Meteo.previsionsScooter(emptyList()).size)
     }
 
     @Test

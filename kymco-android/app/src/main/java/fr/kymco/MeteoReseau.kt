@@ -94,7 +94,7 @@ object MeteoReseau {
         val prochaines = Meteo.prochainesHeures(heures, cur.getString("time"), Meteo.HEURES_AFFICHEES)
         return Meteo.Donnees(
             nomDuLieu(ctx, lat, lon), qualiteAir(lat, lon), maintenant,
-            prochaines.take(Meteo.PREVISIONS), prochaines,
+            Meteo.previsionsScooter(prochaines), prochaines,
         )
     }
 

@@ -134,7 +134,7 @@ class MeteoActivity : Activity() {
             this,
             "La météo vient d'Open-Meteo, un service gratuit et sans compte. Seule votre position, arrondie à environ 1 km, " +
                 "est envoyée sur Internet pour la demander. Le tableau de bord dessine lui-même ses icônes : il reçoit le type de temps, " +
-                "la température et les 3 prochaines heures. Il n'a pas de place pour écrire le lieu : le message écrit sert à ça " +
+                "la température et 3 prévisions (dans 2 h, 4 h et 6 h). Il n'a pas de place pour écrire le lieu : le message écrit sert à ça " +
                 "(il s'affiche comme une notification). La météo suit votre position : à chaque mise à jour, le téléphone la redemande " +
                 "(écran éteint aussi, tant que la liaison avec le scooter est active et la position autorisée).",
             12f, Palette.discret, false,
@@ -275,24 +275,24 @@ class MeteoActivity : Activity() {
             val ligne = LinearLayout(this)
             ligne.orientation = LinearLayout.HORIZONTAL
             for (j in 0 until 6) {
-                ligne.addView(colonneHeure(d.heures.getOrNull(i + j)), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+                ligne.addView(colonneHeure(d.heures.getOrNull(i + j), Meteo.HEURES_PREVISIONS.contains(i + j + 1)), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
             }
             val lp = LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP)
             if (i > 0) lp.topMargin = Ui.dpi(10f)
             grilleHeures.addView(ligne, lp)
             i += 6
         }
-        val note = Ui.texte(this, "Sous chaque heure : température, puis risque de pluie.", 11f, Palette.discret, false)
+        val note = Ui.texte(this, "Sous chaque heure : température, puis risque de pluie. Les heures en gras sont celles envoyées au scooter (dans 2 h, 4 h et 6 h).", 11f, Palette.discret, false)
         note.setPadding(0, Ui.dpi(8f), 0, 0)
         grilleHeures.addView(note)
     }
 
-    private fun colonneHeure(p: Meteo.Prevision?): LinearLayout {
+    private fun colonneHeure(p: Meteo.Prevision?, envoyee: Boolean): LinearLayout {
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
         c.gravity = Gravity.CENTER_HORIZONTAL
         if (p == null) return c
-        val h = Ui.texte(this, Meteo.heureCourte(p.heure), 12f, Palette.discret, false)
+        val h = Ui.texte(this, Meteo.heureCourte(p.heure), 12f, if (envoyee) Palette.texte else Palette.discret, envoyee)
         h.gravity = Gravity.CENTER
         c.addView(h)
         val ic = IconeCiel(this)

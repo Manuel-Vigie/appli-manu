@@ -13,6 +13,9 @@ import kotlin.math.roundToInt
  */
 object Meteo {
     const val PREVISIONS = 3
+
+    /** Dans combien d'heures sont les 3 prévisions du tableau de bord (choix de Manuel, V16) : 2 h, 4 h et 6 h. */
+    val HEURES_PREVISIONS = intArrayOf(2, 4, 6)
     const val HEURES_AFFICHEES = 12
     const val LIEU_MAX = 32
     const val INCONNU = 255
@@ -44,7 +47,7 @@ object Meteo {
 
     /**
      * Ce qu'on lit : lieu, indice de qualité de l'air (déjà arrondi, voir [categorieAir]), maintenant,
-     * les 3 heures suivantes (pour le scooter) et les 12 prochaines heures (pour l'écran du téléphone).
+     * 3 prévisions, dans 2 h, 4 h et 6 h (pour le scooter) et les 12 prochaines heures (pour l'écran du téléphone).
      */
     class Donnees(
         val lieu: String,
@@ -155,6 +158,10 @@ object Meteo {
         return out.toByteArray()
     }
 
+    /** Les 3 prévisions envoyées au scooter : celles dans 2 h, 4 h et 6 h (« n h » = n-ième heure suivante). */
+    fun previsionsScooter(heures: List<Prevision>): List<Prevision> =
+        HEURES_PREVISIONS.mapNotNull { heures.getOrNull(it - 1) }
+
     /**
      * Les `n` prochaines heures pleines après « maintenant » (heure locale « 2026-12-18T13:15 »).
      * Les deux textes sont au même format : l'ordre alphabétique est l'ordre du temps.
@@ -219,14 +226,14 @@ object Meteo {
     fun resumeCourt(p: Prevision): String = p.tempC.roundToInt().toString() + "° " + nomCiel(p.ciel).lowercase()
 
     /**
-     * Le petit message pour l'écran du scooter : lieu, temps actuel, puis à peu près dans 3, 6 et 9 heures.
-     * Exemple : « Aix-en-Provence : 13° pluie légère. À 17 h : 12° pluie. À 20 h : 10° nuageux. »
+     * Le petit message pour l'écran du scooter : lieu, temps actuel, puis les heures des 3 prévisions du scooter (2 h, 4 h, 6 h).
+     * Exemple : « Aix-en-Provence : 13° pluie légère. À 16 h : 12° pluie. À 18 h : 10° nuageux. À 20 h : 9° nuageux. »
      */
     fun messageTableau(d: Donnees): String {
         val sb = StringBuilder()
         if (d.lieu.isNotBlank()) sb.append(d.lieu.trim()).append(" : ")
         sb.append(resumeCourt(d.maintenant))
-        for (n in intArrayOf(3, 6, 9)) {
+        for (n in HEURES_PREVISIONS) {
             val p = d.heures.getOrNull(n - 1) ?: continue
             val h = heureCourte(p.heure)
             sb.append(". ").append(if (h.isEmpty()) "Dans $n h" else "À $h").append(" : ").append(resumeCourt(p))
