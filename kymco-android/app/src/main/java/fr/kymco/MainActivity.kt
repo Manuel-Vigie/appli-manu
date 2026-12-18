@@ -33,6 +33,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import java.util.GregorianCalendar
 import java.util.Locale
 
@@ -41,7 +42,7 @@ import java.util.Locale
  * La liaison Bluetooth elle-même vit dans [Liaison] (elle continue quand l'écran se ferme) ; cet écran ne fait que l'afficher.
  * Il n'envoie que des commandes sûres (lecture des infos, heure, notifications) : rien qui change les réglages.
  */
-class MainActivity : Activity(), Liaison.Ecoute {
+class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
 
     private val ui = Handler(Looper.getMainLooper())
 
@@ -53,6 +54,9 @@ class MainActivity : Activity(), Liaison.Ecoute {
     private lateinit var toucheConnecter: Button3D
     private lateinit var toucheDeconnecter: Button3D
     private val touchesCommande = ArrayList<Button3D>()
+    private lateinit var statutMaj: TextView
+    private lateinit var toucheChercher: Button3D
+    private lateinit var toucheInstaller: Button3D
 
     private var devices: List<BluetoothDevice> = emptyList()
 
@@ -83,6 +87,55 @@ class MainActivity : Activity(), Liaison.Ecoute {
 
     override fun journalChange() {
         refresher.run()
+    }
+
+    // ------------------------------------------------------------------------------ Mise à jour de l'appli
+
+    override fun miseAJourChangee() = majAffichageMiseAJour()
+
+    private fun majAffichageMiseAJour() {
+        val v = MiseAJour.versionInstallee(this)
+        val m = MiseAJour.message
+        val e = MiseAJour.etat
+        val texte = when (e) {
+            MiseAJour.Etat.INCONNU -> "Version installée : $v. Touchez « Chercher »."
+            MiseAJour.Etat.VERIFICATION -> "Recherche d'une nouvelle version…"
+            MiseAJour.Etat.A_JOUR -> "Vous avez la dernière version ($v)." + (if (m.isEmpty()) "" else " $m")
+            MiseAJour.Etat.TELECHARGEMENT -> "Téléchargement de la version " + MiseAJour.versionDispo + "… " + MiseAJour.pourcent + " %"
+            MiseAJour.Etat.PRET -> "La version " + MiseAJour.versionDispo + " est prête (vous avez la $v). Touchez « Installer »." +
+                (if (m.isEmpty()) "" else " $m")
+            MiseAJour.Etat.INSTALLATION -> "Installation en cours. Si Android demande de confirmer, touchez « Installer » dans sa fenêtre."
+            MiseAJour.Etat.ERREUR -> m
+        }
+        statutMaj.text = texte
+        statutMaj.setTextColor(
+            when (e) {
+                MiseAJour.Etat.PRET -> Palette.vert
+                MiseAJour.Etat.ERREUR -> Palette.ambre
+                else -> Palette.discret
+            },
+        )
+        toucheChercher.estompe = e == MiseAJour.Etat.VERIFICATION || e == MiseAJour.Etat.TELECHARGEMENT ||
+            e == MiseAJour.Etat.PRET || e == MiseAJour.Etat.INSTALLATION
+        toucheInstaller.estompe = e != MiseAJour.Etat.PRET
+    }
+
+    private fun installerMiseAJour() {
+        if (MiseAJour.etat != MiseAJour.Etat.PRET) return
+        if (Liaison.enCours()) {
+            Toast.makeText(this, "Déconnectez d'abord le scooter : l'appli se ferme pendant la mise à jour.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!MiseAJour.autorisationInstaller(this)) {
+            Toast.makeText(
+                this,
+                "Android demande d'abord l'autorisation « Installer des applis inconnues » pour Kymco CV3. Cochez-la, revenez ici et touchez de nouveau « Installer ».",
+                Toast.LENGTH_LONG,
+            ).show()
+            MiseAJour.ouvrirReglageInstaller(this)
+            return
+        }
+        MiseAJour.installer(this)
     }
 
     // ------------------------------------------------------------------------------ Écran
@@ -142,6 +195,17 @@ class MainActivity : Activity(), Liaison.Ecoute {
             }),
         )
 
+        // --- mise à jour de l'appli
+        contenu.addView(legende("Mise à jour de l'appli"))
+        statutMaj = TextView(this)
+        statutMaj.textSize = 13f
+        statutMaj.setTextColor(Palette.discret)
+        statutMaj.setPadding(dpi(4f), 0, dpi(4f), dpi(8f))
+        contenu.addView(statutMaj, LinearLayout.LayoutParams(MATCH, WRAP))
+        toucheChercher = touche("Chercher", Icons.REFRESH, Palette.bleu, true) { MiseAJour.verifier(this, true) }
+        toucheInstaller = touche("Installer", Icons.CHECK, Palette.vert, true) { installerMiseAJour() }
+        contenu.addView(rangee(70f, toucheChercher, toucheInstaller))
+
         // --- choix de l'appareil
         contenu.addView(legende("Tableau de bord"))
         contenu.addView(creerChoixAppareil(), LinearLayout.LayoutParams(MATCH, dpi(54f)))
@@ -177,7 +241,7 @@ class MainActivity : Activity(), Liaison.Ecoute {
         contenu.addView(creerJournal(), LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dpi(18f) })
 
         val note = TextView(this)
-        note.text = "Bluetooth seulement : rien ne quitte le téléphone. Aucune commande de réglage du scooter."
+        note.text = "Ce qui touche le scooter et vos messages reste en Bluetooth sur le téléphone. Internet sert seulement à chercher les mises à jour de l'appli."
         note.textSize = 11f
         note.setTextColor(Palette.discret)
         note.gravity = Gravity.CENTER
@@ -228,6 +292,9 @@ class MainActivity : Activity(), Liaison.Ecoute {
         super.onStart()
         // La liaison a pu continuer sans l'écran : on se remet à jour.
         Liaison.ecoute = this
+        MiseAJour.ecoute = this
+        majAffichageMiseAJour()
+        MiseAJour.verifierSiBesoin(this)
         appliquerEtat(Liaison.etat)
         cockpit.setCompteurs(Liaison.tx, Liaison.rx)
         refresher.run()
@@ -235,6 +302,7 @@ class MainActivity : Activity(), Liaison.Ecoute {
 
     override fun onStop() {
         if (Liaison.ecoute === this) Liaison.ecoute = null
+        if (MiseAJour.ecoute === this) MiseAJour.ecoute = null
         super.onStop()
     }
 
