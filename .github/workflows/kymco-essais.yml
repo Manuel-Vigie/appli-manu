@@ -33,7 +33,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Préparer l'essai ${{ matrix.num }} (on garde : ${{ matrix.garder }})
+      - name: "Préparer l'essai ${{ matrix.num }} - on garde ${{ matrix.garder }}"
         shell: bash
         env:
           GARDER: ${{ matrix.garder }}
