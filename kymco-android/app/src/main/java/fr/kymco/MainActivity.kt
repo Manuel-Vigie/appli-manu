@@ -73,6 +73,8 @@ class MainActivity : Activity() {
     @Volatile private var accueil: Accueil? = null
     @Volatile private var busy = false
     @Volatile private var voulu = false
+    /** Vrai une fois « Compatible » envoyé sur cette liaison : le tableau de bord n'écoute la suite que s'il le reçoit en premier. */
+    @Volatile private var compatible = false
 
     @Volatile private var tx = 0
     @Volatile private var rx = 0
@@ -353,7 +355,7 @@ class MainActivity : Activity() {
             l.contains("Pas de réponse") || l.contains("fausse") || l.contains("illisible") || l.contains("invalide") -> Palette.rouge
         l.contains("→") -> Palette.cyan
         l.contains("←") -> Palette.vert
-        l.contains("Connecté") || l.contains("Accusé de réception reçu") || l.contains("Accueil réussi") || l.contains("a répondu") -> Palette.ambre
+        l.contains("Connecté") || l.contains("Accusé de réception reçu") || l.contains("Accueil réussi") || l.contains("a répondu") || l.contains("a accepté") -> Palette.ambre
         else -> Palette.discret
     }
 
@@ -485,6 +487,7 @@ class MainActivity : Activity() {
         getSharedPreferences("kymco", MODE_PRIVATE).edit().putString("appareil", dev.address).apply()
         busy = true
         voulu = false
+        compatible = false
         tx = 0
         rx = 0
         majCompteurs()
@@ -496,6 +499,7 @@ class MainActivity : Activity() {
     private fun lancerConnexion(dev: BluetoothDevice) {
         var s: BluetoothSocket? = null
         var connecte = false
+        var debutLiaison = 0L
         try {
             journal("Connexion à « " + dev.name + " »… (jusqu'à 15 secondes)")
             val sock = dev.createRfcommSocketToServiceRecord(spp)
@@ -503,6 +507,7 @@ class MainActivity : Activity() {
             socket = sock
             sock.connect()
             connecte = true
+            debutLiaison = SystemClock.elapsedRealtime()
 
             val out = sock.outputStream
             val commandes = Protocol.CommandStream()
@@ -530,6 +535,9 @@ class MainActivity : Activity() {
                 onPayload = { charge ->
                     for (c in commandes.feed(charge)) {
                         journal("← " + c.toString())
+                        if (c.id == Protocol.CMD_IS_VERSION_MATCHED) {
+                            journal("Le tableau de bord a accepté l'appli : les autres boutons peuvent servir.")
+                        }
                         rx++
                         majCompteurs()
                         ui.post { cockpit.pulse(true) }
@@ -565,7 +573,8 @@ class MainActivity : Activity() {
                     rx++
                     majCompteurs()
                     ui.post { cockpit.pulse(true) }
-                    journal("Le tableau de bord a répondu. Vous pouvez maintenant toucher « Lire infos » ou « Démarrage complet ».")
+                    journal("Le tableau de bord a répondu. Envoi de « Compatible » (il l'attend en premier, comme avec l'appli d'origine)…")
+                    ui.post { if (!compatible) direCompatible() }
                 }
                 if (reste.isNotEmpty()) l.feed(reste, maintenant)
             }
@@ -579,6 +588,10 @@ class MainActivity : Activity() {
                 s?.close()
             } catch (e: IOException) {
                 // déjà fermé : rien à faire
+            }
+            if (connecte) {
+                val duree = (SystemClock.elapsedRealtime() - debutLiaison) / 1000L
+                journal("Liaison restée ouverte " + duree + " s.")
             }
             socket = null
             link = null
@@ -619,6 +632,18 @@ class MainActivity : Activity() {
             journal("Patientez : le tableau de bord n'a pas encore répondu à la prise de contact.")
             return
         }
+        if (id == Protocol.CMD_IS_VERSION_MATCHED) {
+            compatible = true
+        } else if (!compatible) {
+            // Constaté sur un vrai CV3 : sans « Compatible » en premier, le tableau de bord n'écoute plus après le 1er message.
+            compatible = true
+            journal("« Compatible » n'était pas encore parti : on l'envoie d'abord.")
+            l.send(
+                Protocol.buildCommand(Protocol.CMD_IS_VERSION_MATCHED, Protocol.ATTR_WRITE, byteArrayOf(1)),
+                Protocol.SESSION_CONTROL, "Dire « compatible »", SystemClock.elapsedRealtime(),
+            )
+            tx++
+        }
         l.send(Protocol.buildCommand(id, attr, data), Protocol.SESSION_CONTROL, tag, SystemClock.elapsedRealtime())
         tx++
         majCompteurs()
@@ -655,7 +680,7 @@ class MainActivity : Activity() {
 
     /** Même ordre que l'appli d'origine au démarrage : « compatible », infos, heure. */
     private fun demarrageComplet() {
-        direCompatible()
+        if (!compatible) direCompatible()
         lireInfos()
         envoyerHeure()
     }

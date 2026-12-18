@@ -126,7 +126,7 @@ class SequenceLinkTest {
 
     @Test
     fun accuseSeulNePrendPasLeNumeroDuProchainPaquet() {
-        // Le tableau de bord compte le numéro d'un accusé seul : s'il portait le « 1 », notre vrai paquet n°1 serait ignoré.
+        // Précaution : un accusé seul ne prend pas le numéro du prochain paquet (le « 1 » ici), qui doit rester celui du vrai paquet suivant.
         val b = Banc()
         b.envoyer(unhex(INFOS), 0)
         b.recevoir(PAQUET_APPAREIL_128, 100)

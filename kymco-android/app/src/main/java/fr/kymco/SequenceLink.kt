@@ -9,10 +9,10 @@ package fr.kymco
  *  - ceux du tableau de bord vont de 128 à 255 ;
  *  - un paquet avec charge reçu au bon numéro est acquitté soit dans notre prochain paquet, soit par un paquet « accusé » seul.
  *
- * Écart volontaire (essai sur un vrai CV3, 18/12/2026) : le tableau de bord compte le numéro d'un paquet « accusé » seul.
- * Si cet accusé porte le numéro du PROCHAIN paquet (ce que fait l'appli d'origine quand rien n'est en cours), le vrai paquet
- * suivant, qui porte le même numéro, est ignoré. Notre accusé seul porte donc le numéro du dernier paquet déjà envoyé
- * (celui en cours s'il y en a un, comme l'appli d'origine), jamais le prochain.
+ * Écart volontaire (V5) : notre accusé de réception SEUL porte le numéro du dernier paquet déjà envoyé (celui en cours s'il y en
+ * a un, comme l'appli d'origine), jamais celui du prochain. C'est une précaution : on a soupçonné qu'un accusé seul portant le
+ * numéro du prochain paquet faisait ignorer ce paquet, mais l'essai du 18/12/2026 a montré que la vraie cause était autre
+ * (« Compatible » doit partir en premier, voir MainActivity). Cette règle a marché sur le vrai scooter.
  *
  * Aucune dépendance à Android : les écritures, les messages et l'horloge sont fournis de l'extérieur.
  */
