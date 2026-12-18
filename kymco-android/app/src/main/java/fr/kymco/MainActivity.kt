@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     @Volatile private var socket: BluetoothSocket? = null
     @Volatile private var link: SequenceLink? = null
     @Volatile private var busy = false
+    @Volatile private var voulu = false
 
     @Volatile private var tx = 0
     @Volatile private var rx = 0
@@ -131,6 +132,17 @@ class MainActivity : Activity() {
         val lpCockpit = LinearLayout.LayoutParams(MATCH, dpi(222f))
         lpCockpit.topMargin = dpi(6f)
         contenu.addView(cockpit, lpCockpit)
+
+        // --- fonctions du téléphone (GPS, carnet) : ne demandent pas d'être connecté au scooter
+        contenu.addView(legende("Mon scooter"))
+        contenu.addView(
+            rangee(
+                78f,
+                touche("Entretien", Icons.WRENCH, Palette.orange, true) { startActivity(Intent(this, EntretienActivity::class.java)) },
+                touche("Trajets GPS", Icons.ROUTE, Palette.vert, true) { startActivity(Intent(this, TrajetsActivity::class.java)) },
+                touche("Où est-il ?", Icons.PIN, Palette.rose, true) { startActivity(Intent(this, ScooterActivity::class.java)) },
+            ),
+        )
 
         // --- choix de l'appareil
         contenu.addView(legende("Tableau de bord"))
@@ -221,32 +233,12 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun legende(texte: String): TextView {
-        val t = TextView(this)
-        t.text = texte.uppercase(Locale.ROOT)
-        t.textSize = 11f
-        t.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        t.letterSpacing = 0.2f
-        t.setTextColor(Palette.discret)
-        t.setPadding(dpi(4f), dpi(16f), 0, dpi(6f))
-        return t
-    }
+    private fun legende(texte: String): TextView = Ui.legende(this, texte)
 
-    private fun touche(libelle: String, icone: Int, couleur: Int, compacte: Boolean, action: () -> Unit): Button3D {
-        val b = Button3D(this, libelle, icone, couleur, compacte)
-        b.setOnClickListener { action() }
-        return b
-    }
+    private fun touche(libelle: String, icone: Int, couleur: Int, compacte: Boolean, action: () -> Unit): Button3D =
+        Ui.touche(this, libelle, icone, couleur, compacte, action)
 
-    private fun rangee(hauteur: Float, vararg touches: Button3D): LinearLayout {
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.clipChildren = false
-        for (t in touches) {
-            row.addView(t, LinearLayout.LayoutParams(0, dpi(hauteur), 1f))
-        }
-        return row
-    }
+    private fun rangee(hauteur: Float, vararg touches: Button3D): LinearLayout = Ui.rangee(this, hauteur, *touches)
 
     /** Liste déroulante des appareils, dans une « pilule » sombre. */
     private fun creerChoixAppareil(): View {
@@ -483,6 +475,7 @@ class MainActivity : Activity() {
         val dev = devices[index]
         getSharedPreferences("kymco", MODE_PRIVATE).edit().putString("appareil", dev.address).apply()
         busy = true
+        voulu = false
         tx = 0
         rx = 0
         majCompteurs()
@@ -493,12 +486,14 @@ class MainActivity : Activity() {
     @SuppressLint("MissingPermission")
     private fun lancerConnexion(dev: BluetoothDevice) {
         var s: BluetoothSocket? = null
+        var connecte = false
         try {
             journal("Connexion à « " + dev.name + " »… (jusqu'à 15 secondes)")
             val sock = dev.createRfcommSocketToServiceRecord(spp)
             s = sock
             socket = sock
             sock.connect()
+            connecte = true
 
             val out = sock.outputStream
             val commandes = Protocol.CommandStream()
@@ -560,12 +555,19 @@ class MainActivity : Activity() {
             link = null
             busy = false
             appliquerEtat(EtatCockpit.HORS_LIGNE)
+            // Coupure qu'on n'a pas demandée (scooter éteint, éloignement) : on note où le scooter est garé.
+            if (connecte && !voulu) {
+                if (ParkingStore.garerIci(this, "Bluetooth coupé", 5L * 60L * 1000L)) {
+                    journal("Place du scooter notée (voir « Où est-il ? »).")
+                }
+            }
         }
     }
 
     private fun deconnecter() {
         val s = socket
         if (s != null) {
+            voulu = true
             journal("Déconnexion.")
             try {
                 s.close()

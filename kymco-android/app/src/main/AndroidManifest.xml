@@ -5,7 +5,17 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- Position : trajets GPS et « Où est mon scooter ? » (le téléphone seul, rien n'est envoyé). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Trajet enregistré écran éteint : service au premier plan avec sa notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
         android:allowBackup="false"
@@ -22,5 +32,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".EntretienActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".TrajetsActivity" android:exported="false" />
+        <activity android:name=".TrajetDetailActivity" android:exported="false" />
+        <activity android:name=".ScooterActivity" android:exported="false" />
+
+        <service
+            android:name=".TrajetService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <!-- Sert seulement à partager le fichier GPX d'un trajet quand on le demande. -->
+        <provider
+            android:name=".FichiersProvider"
+            android:authorities="fr.kymco.cv3.fichiers"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

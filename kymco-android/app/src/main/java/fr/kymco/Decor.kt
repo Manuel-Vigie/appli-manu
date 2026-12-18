@@ -42,6 +42,16 @@ fun eclaircir(c: Int, f: Float): Int {
     return Color.rgb(r + ((255 - r) * f).toInt(), g + ((255 - g) * f).toInt(), b + ((255 - b) * f).toInt())
 }
 
+/** Couleur entre a et b (t de 0 à 1). */
+fun melanger(a: Int, b: Int, t: Float): Int {
+    val k = t.coerceIn(0f, 1f)
+    return Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt(),
+    )
+}
+
 object Palette {
     val fondHaut: Int = Color.parseColor("#0E1830")
     val fondBas: Int = Color.parseColor("#04060C")
@@ -126,6 +136,15 @@ object Icons {
     const val COPY = 8
     const val SHARE = 9
     const val CHEVRON = 10
+    const val BACK = 11
+    const val PIN = 12
+    const val WRENCH = 13
+    const val ROUTE = 14
+    const val STOP = 15
+    const val REC = 16
+    const val PLUS = 17
+    const val MAP = 18
+    const val TRASH = 19
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -229,6 +248,74 @@ object Icons {
                 path.moveTo(-0.6f, -0.25f)
                 path.lineTo(0f, 0.35f)
                 path.lineTo(0.6f, -0.25f)
+                c.drawPath(path, p)
+            }
+            BACK -> {
+                path.moveTo(0.35f, -0.8f)
+                path.lineTo(-0.45f, 0f)
+                path.lineTo(0.35f, 0.8f)
+                c.drawPath(path, p)
+            }
+            PIN -> {
+                path.moveTo(0f, 0.95f)
+                path.cubicTo(-0.2f, 0.6f, -0.7f, 0.1f, -0.7f, -0.3f)
+                path.cubicTo(-0.7f, -0.7f, -0.38f, -0.95f, 0f, -0.95f)
+                path.cubicTo(0.38f, -0.95f, 0.7f, -0.7f, 0.7f, -0.3f)
+                path.cubicTo(0.7f, 0.1f, 0.2f, 0.6f, 0f, 0.95f)
+                path.close()
+                c.drawPath(path, p)
+                c.drawCircle(0f, -0.3f, 0.22f, p)
+            }
+            WRENCH -> {
+                // clé à molette : un manche en diagonale et une tête ouverte en haut à droite
+                c.drawLine(-0.75f, 0.75f, 0.12f, -0.12f, p)
+                c.drawArc(RectF(0.05f, -0.95f, 0.95f, -0.05f), 70f, 270f, false, p)
+            }
+            ROUTE -> {
+                path.moveTo(-0.55f, 0.6f)
+                path.cubicTo(0.2f, 0.6f, -0.6f, -0.1f, 0.1f, -0.1f)
+                path.cubicTo(0.8f, -0.1f, 0.2f, -0.6f, 0.55f, -0.6f)
+                c.drawPath(path, p)
+                p.style = Paint.Style.FILL
+                c.drawCircle(-0.6f, 0.6f, 0.2f, p)
+                c.drawCircle(0.6f, -0.6f, 0.2f, p)
+            }
+            STOP -> {
+                p.style = Paint.Style.FILL
+                c.drawRoundRect(RectF(-0.6f, -0.6f, 0.6f, 0.6f), 0.18f, 0.18f, p)
+            }
+            REC -> {
+                c.drawCircle(0f, 0f, 0.9f, p)
+                p.style = Paint.Style.FILL
+                c.drawCircle(0f, 0f, 0.42f, p)
+            }
+            PLUS -> {
+                c.drawLine(-0.7f, 0f, 0.7f, 0f, p)
+                c.drawLine(0f, -0.7f, 0f, 0.7f, p)
+            }
+            MAP -> {
+                path.moveTo(-0.85f, -0.6f)
+                path.lineTo(-0.3f, -0.8f)
+                path.lineTo(0.3f, -0.6f)
+                path.lineTo(0.85f, -0.8f)
+                path.lineTo(0.85f, 0.6f)
+                path.lineTo(0.3f, 0.8f)
+                path.lineTo(-0.3f, 0.6f)
+                path.lineTo(-0.85f, 0.8f)
+                path.close()
+                c.drawPath(path, p)
+                c.drawLine(-0.3f, -0.8f, -0.3f, 0.6f, p)
+                c.drawLine(0.3f, -0.6f, 0.3f, 0.8f, p)
+            }
+            TRASH -> {
+                c.drawLine(-0.8f, -0.55f, 0.8f, -0.55f, p)
+                c.drawLine(-0.25f, -0.55f, -0.25f, -0.8f, p)
+                c.drawLine(0.25f, -0.55f, 0.25f, -0.8f, p)
+                c.drawLine(-0.25f, -0.8f, 0.25f, -0.8f, p)
+                path.moveTo(-0.6f, -0.55f)
+                path.lineTo(-0.5f, 0.85f)
+                path.lineTo(0.5f, 0.85f)
+                path.lineTo(0.6f, -0.55f)
                 c.drawPath(path, p)
             }
         }
