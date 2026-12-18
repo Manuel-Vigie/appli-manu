@@ -57,6 +57,16 @@ object MiseAJour {
         ui.post { ecoute?.miseAJourChangee() }
     }
 
+    /** « V8 · 0.8.0 » : le numéro de version montré à l'écran (V + numéro de version de l'appli). */
+    @Suppress("DEPRECATION")
+    fun etiquetteInstallee(ctx: Context): String = try {
+        val i = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= 28) i.longVersionCode.toInt() else i.versionCode
+        "V" + code + " · " + (i.versionName ?: "?")
+    } catch (e: Exception) {
+        "version inconnue"
+    }
+
     fun versionInstallee(ctx: Context): String = try {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
     } catch (e: Exception) {

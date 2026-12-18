@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V8",
+  "version": "V9",
   "date": "18/12/2026",
   "nouveautes": [
+    "Le numéro de version s'affiche en haut à droite (pastille ↻ V9) et un seul bouton « Mettre à jour » cherche, télécharge puis installe.",
     "L'appli cherche et télécharge toute seule ses mises à jour (bloc « Mise à jour de l'appli ») : il ne reste qu'un appui sur « Installer ». Internet ne sert qu'à ça.",
     "Les appels, les SMS et les notifications du téléphone s'affichent sur le tableau de bord, même écran éteint (bouton « Notifications, SMS et appels »). La liaison reste ouverte en arrière-plan et se garde en vie toute seule.",
-    "« Compatible » part tout seul à la connexion (le tableau de bord n'écoutait pas la suite sans lui). Infos, heure et notification répondent maintenant l'une après l'autre. Le journal note aussi combien de temps la liaison reste ouverte.",
-    "Messages envoyés l'un après l'autre : le tableau de bord ne répondait qu'au premier. Le « accusé de réception » seul porte maintenant le bon numéro. Le journal note aussi plus de détails pour comprendre."
+    "« Compatible » part tout seul à la connexion (le tableau de bord n'écoutait pas la suite sans lui). Infos, heure et notification répondent maintenant l'une après l'autre. Le journal note aussi combien de temps la liaison reste ouverte."
   ],
   "pastille": false,
   "fichiers": []

@@ -55,8 +55,8 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
     private lateinit var toucheDeconnecter: Button3D
     private val touchesCommande = ArrayList<Button3D>()
     private lateinit var statutMaj: TextView
-    private lateinit var toucheChercher: Button3D
-    private lateinit var toucheInstaller: Button3D
+    private lateinit var toucheMaj: Button3D
+    private lateinit var pastilleVersion: TextView
 
     private var devices: List<BluetoothDevice> = emptyList()
 
@@ -94,18 +94,18 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
     override fun miseAJourChangee() = majAffichageMiseAJour()
 
     private fun majAffichageMiseAJour() {
-        val v = MiseAJour.versionInstallee(this)
+        val etiquette = MiseAJour.etiquetteInstallee(this)
         val m = MiseAJour.message
         val e = MiseAJour.etat
         val texte = when (e) {
-            MiseAJour.Etat.INCONNU -> "Version installée : $v. Touchez « Chercher »."
-            MiseAJour.Etat.VERIFICATION -> "Recherche d'une nouvelle version…"
-            MiseAJour.Etat.A_JOUR -> "Vous avez la dernière version ($v)." + (if (m.isEmpty()) "" else " $m")
-            MiseAJour.Etat.TELECHARGEMENT -> "Téléchargement de la version " + MiseAJour.versionDispo + "… " + MiseAJour.pourcent + " %"
-            MiseAJour.Etat.PRET -> "La version " + MiseAJour.versionDispo + " est prête (vous avez la $v). Touchez « Installer »." +
+            MiseAJour.Etat.INCONNU -> "Version installée : $etiquette. Touchez « Mettre à jour » pour chercher."
+            MiseAJour.Etat.VERIFICATION -> "Version installée : $etiquette. Recherche d'une nouvelle version…"
+            MiseAJour.Etat.A_JOUR -> "Version installée : $etiquette. C'est la dernière." + (if (m.isEmpty()) "" else " $m")
+            MiseAJour.Etat.TELECHARGEMENT -> "Version installée : $etiquette. Téléchargement de la " + MiseAJour.versionDispo + "… " + MiseAJour.pourcent + " %"
+            MiseAJour.Etat.PRET -> "Version installée : $etiquette. La " + MiseAJour.versionDispo + " est prête : touchez « Installer »." +
                 (if (m.isEmpty()) "" else " $m")
             MiseAJour.Etat.INSTALLATION -> "Installation en cours. Si Android demande de confirmer, touchez « Installer » dans sa fenêtre."
-            MiseAJour.Etat.ERREUR -> m
+            MiseAJour.Etat.ERREUR -> "Version installée : $etiquette. $m"
         }
         statutMaj.text = texte
         statutMaj.setTextColor(
@@ -115,9 +115,29 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
                 else -> Palette.discret
             },
         )
-        toucheChercher.estompe = e == MiseAJour.Etat.VERIFICATION || e == MiseAJour.Etat.TELECHARGEMENT ||
-            e == MiseAJour.Etat.PRET || e == MiseAJour.Etat.INSTALLATION
-        toucheInstaller.estompe = e != MiseAJour.Etat.PRET
+        // Le bouton : un seul, dont le texte suit l'étape.
+        toucheMaj.libelle = when (e) {
+            MiseAJour.Etat.VERIFICATION -> "Recherche…"
+            MiseAJour.Etat.TELECHARGEMENT -> "Téléchargement " + MiseAJour.pourcent + " %"
+            MiseAJour.Etat.PRET -> "Installer la " + MiseAJour.versionDispo
+            MiseAJour.Etat.INSTALLATION -> "Installation…"
+            else -> "Mettre à jour"
+        }
+        toucheMaj.estompe = e == MiseAJour.Etat.VERIFICATION || e == MiseAJour.Etat.TELECHARGEMENT || e == MiseAJour.Etat.INSTALLATION
+        // La pastille en haut à droite.
+        val pret = e == MiseAJour.Etat.PRET
+        pastilleVersion.text = if (pret) "↻ " + MiseAJour.versionDispo + " prête" else "↻ $etiquette"
+        pastilleVersion.setTextColor(if (pret) Palette.fondBas else Palette.cyan)
+        pastilleVersion.background = Ui.fond(if (pret) Palette.vert else Palette.panneau, 14f, if (pret) Palette.vert else Palette.trait)
+    }
+
+    /** Le bouton et la pastille font la même chose : chercher une mise à jour, ou installer celle qui est prête. */
+    private fun actionMiseAJour() {
+        when (MiseAJour.etat) {
+            MiseAJour.Etat.PRET -> installerMiseAJour()
+            MiseAJour.Etat.VERIFICATION, MiseAJour.Etat.TELECHARGEMENT, MiseAJour.Etat.INSTALLATION -> {}
+            else -> MiseAJour.verifier(this, true)
+        }
     }
 
     private fun installerMiseAJour() {
@@ -161,7 +181,18 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         titre.letterSpacing = 0.12f
         val largeurTitre = titre.paint.measureText(titre.text.toString())
         titre.paint.shader = LinearGradient(0f, 0f, largeurTitre, 0f, Palette.cyan, Palette.violet, Shader.TileMode.CLAMP)
-        contenu.addView(titre, LinearLayout.LayoutParams(MATCH, WRAP))
+        val enteteTitre = LinearLayout(this)
+        enteteTitre.orientation = LinearLayout.HORIZONTAL
+        enteteTitre.gravity = Gravity.CENTER_VERTICAL
+        enteteTitre.addView(titre, LinearLayout.LayoutParams(0, WRAP, 1f))
+        // Pastille de version, en haut à droite : le numéro installé ; verte quand une nouvelle version est prête. Un appui = mise à jour.
+        pastilleVersion = TextView(this)
+        pastilleVersion.textSize = 11f
+        pastilleVersion.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        pastilleVersion.setPadding(dpi(10f), dpi(6f), dpi(10f), dpi(6f))
+        pastilleVersion.setOnClickListener { actionMiseAJour() }
+        enteteTitre.addView(pastilleVersion, LinearLayout.LayoutParams(WRAP, WRAP))
+        contenu.addView(enteteTitre, LinearLayout.LayoutParams(MATCH, WRAP))
 
         val sousTitre = TextView(this)
         sousTitre.text = "Tableau de bord  ·  outil d'essai non officiel"
@@ -202,9 +233,8 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         statutMaj.setTextColor(Palette.discret)
         statutMaj.setPadding(dpi(4f), 0, dpi(4f), dpi(8f))
         contenu.addView(statutMaj, LinearLayout.LayoutParams(MATCH, WRAP))
-        toucheChercher = touche("Chercher", Icons.REFRESH, Palette.bleu, true) { MiseAJour.verifier(this, true) }
-        toucheInstaller = touche("Installer", Icons.CHECK, Palette.vert, true) { installerMiseAJour() }
-        contenu.addView(rangee(70f, toucheChercher, toucheInstaller))
+        toucheMaj = touche("Mettre à jour", Icons.REFRESH, Palette.bleu, false) { actionMiseAJour() }
+        contenu.addView(rangee(64f, toucheMaj))
 
         // --- choix de l'appareil
         contenu.addView(legende("Tableau de bord"))

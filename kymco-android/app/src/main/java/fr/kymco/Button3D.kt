@@ -24,11 +24,20 @@ import android.view.animation.OvershootInterpolator
  */
 class Button3D(
     context: Context,
-    private val libelle: String,
+    libelleInitial: String,
     private val icone: Int,
     private val accent: Int,
     private val compact: Boolean,
 ) : View(context) {
+
+    /** Le texte de la touche ; on peut le changer (« Mettre à jour » → « Installer la version 0.9.0 »). */
+    var libelle: String = libelleInitial
+        set(v) {
+            field = v
+            contentDescription = v
+            if (width > 0) ajusterTexte(width, height)
+            invalidate()
+        }
 
     private val epaisseur = dpf(5f)
     private val marge = dpf(2f)
@@ -64,6 +73,11 @@ class Button3D(
     private fun tailleIcone(h: Float): Float = hauteurFace(h) * (if (compact) 0.34f else 0.42f)
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        ajusterTexte(w, h)
+    }
+
+    /** Réduit un peu le texte s'il est trop long pour la touche. */
+    private fun ajusterTexte(w: Int, h: Int) {
         var s = spf(if (compact) 11.5f else 15f)
         texte.textSize = s
         val ic = tailleIcone(h.toFloat())
