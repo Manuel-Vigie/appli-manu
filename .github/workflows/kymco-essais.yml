@@ -1,12 +1,12 @@
 name: Kymco CV3 (essais d'installation)
 
 # À lancer à la main seulement (onglet Actions). Fabrique des APK d'essai « allégés » pour trouver pourquoi un téléphone
-# refuse d'installer la version normale ; ils ne sont PAS publiés dans Releases (la mise à jour de l'appli ne les verra pas).
+# refuse d'installer la version normale. Ils sont déposés dans une « pré-version » à part (étiquette kymco-essais) que la mise à jour de l'appli ne regarde pas.
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   essai:
@@ -77,3 +77,31 @@ jobs:
         with:
           name: essai-${{ matrix.variante }}
           path: essai-${{ matrix.variante }}.apk
+
+  publier:
+    needs: essai
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: essai-*
+          merge-multiple: true
+          path: apk
+
+      - name: Donner des noms simples
+        run: |
+          cd apk
+          mv essai-a-*.apk Essai-1.apk
+          mv essai-d-*.apk Essai-2.apk
+          mv essai-b-*.apk Essai-3.apk
+          mv essai-c-*.apk Essai-4.apk
+          ls -l
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kymco-essais
+          name: Kymco CV3 - essais d'installation (provisoire)
+          prerelease: true
+          body: |
+            Fichiers d'essai provisoires pour trouver pourquoi un téléphone refuse la mise à jour. Ne pas utiliser au quotidien.
+          files: apk/*.apk
