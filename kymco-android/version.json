@@ -1,0 +1,10 @@
+{
+  "nom": "Kymco CV3 (Android)",
+  "version": "V1",
+  "date": "18/12/2026",
+  "nouveautes": [
+    "Première version d'essai : se connecte au tableau de bord du Kymco CV3 en Bluetooth, lit ses infos, lui envoie l'heure et une notification de test, et garde un journal à partager."
+  ],
+  "pastille": false,
+  "fichiers": []
+}
