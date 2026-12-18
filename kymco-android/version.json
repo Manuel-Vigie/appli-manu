@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V10",
+  "version": "V12",
   "date": "18/12/2026",
   "nouveautes": [
+    "Numéro de version relevé à 12 (un essai V11 est installé sur le téléphone) ; le contenu est celui de la V10. Sert à voir la vraie raison du refus d'installation par Android.",
     "La mise à jour s'installe toute seule après le téléchargement : à l'ouverture de l'appli, il ne reste que la fenêtre de confirmation d'Android.",
     "Le numéro de version s'affiche en haut à droite (pastille ↻ V9) et un seul bouton « Mettre à jour » cherche, télécharge puis installe.",
-    "L'appli cherche et télécharge toute seule ses mises à jour (bloc « Mise à jour de l'appli ») : il ne reste qu'un appui sur « Installer ». Internet ne sert qu'à ça.",
-    "Les appels, les SMS et les notifications du téléphone s'affichent sur le tableau de bord, même écran éteint (bouton « Notifications, SMS et appels »). La liaison reste ouverte en arrière-plan et se garde en vie toute seule."
+    "L'appli cherche et télécharge toute seule ses mises à jour (bloc « Mise à jour de l'appli ») : il ne reste qu'un appui sur « Installer ». Internet ne sert qu'à ça."
   ],
   "pastille": false,
   "fichiers": []
