@@ -1,0 +1,78 @@
+name: Kymco CV3 (essais d'installation)
+
+# À lancer à la main seulement (onglet Actions). Fabrique des APK d'essai « allégés » pour trouver pourquoi un téléphone
+# refuse d'installer la version normale ; ils ne sont PAS publiés dans Releases (la mise à jour de l'appli ne les verra pas).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variante: [a-sans-composants-v7, b-sans-nouvelles-autorisations, c-sans-ecoute-notifications, d-contenu-v6]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Préparer la variante ${{ matrix.variante }}
+        shell: bash
+        env:
+          VARIANTE: ${{ matrix.variante }}
+        run: |
+          if [ "$VARIANTE" = "d-contenu-v6" ]; then
+            git checkout 849d808 -- kymco-android
+          fi
+          python3 - <<'PY'
+          import os, re
+          v = os.environ["VARIANTE"]
+          man = "kymco-android/app/src/main/AndroidManifest.xml"
+          s = open(man, encoding="utf-8").read()
+          nouvelles = ["FOREGROUND_SERVICE_CONNECTED_DEVICE", "READ_PHONE_STATE", "READ_CALL_LOG", "READ_CONTACTS", "INTERNET", "REQUEST_INSTALL_PACKAGES"]
+          def sans_permissions(t):
+              for p in nouvelles:
+                  t = re.sub(r'[ \t]*<uses-permission android:name="android\.permission\.%s"\s*/>\n?' % p, "", t)
+              return t
+          if v == "a-sans-composants-v7":
+              s = sans_permissions(s)
+              s = re.sub(r'<queries>.*?</queries>', "", s, flags=re.S)
+              s = re.sub(r'<service\s+android:name="\.NotifService".*?</service>', "", s, flags=re.S)
+              s = re.sub(r'<service\s+android:name="\.LiaisonService".*?/>', "", s, flags=re.S)
+              s = re.sub(r'<receiver\s+android:name="\.ResultatInstallation"[^>]*/>', "", s, flags=re.S)
+              s = re.sub(r'<activity\s+android:name="\.NotificationsActivity"[^>]*/>', "", s, flags=re.S)
+          elif v == "b-sans-nouvelles-autorisations":
+              s = sans_permissions(s)
+          elif v == "c-sans-ecoute-notifications":
+              s = re.sub(r'<service\s+android:name="\.NotifService".*?</service>', "", s, flags=re.S)
+          open(man, "w", encoding="utf-8").write(s)
+          g = "kymco-android/app/build.gradle.kts"
+          t = open(g, encoding="utf-8").read()
+          t = re.sub(r'versionCode = \d+', 'versionCode = 11', t)
+          t = re.sub(r'versionName = "[^"]+"', 'versionName = "0.9.9"', t)
+          open(g, "w", encoding="utf-8").write(t)
+          PY
+          grep -n "uses-permission\|<service\|<receiver\|queries" kymco-android/app/src/main/AndroidManifest.xml || true
+
+      - name: Compiler l'APK d'essai
+        working-directory: kymco-android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --console=plain -x test
+          cp app/build/outputs/apk/release/app-release.apk "../essai-${{ matrix.variante }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: essai-${{ matrix.variante }}
+          path: essai-${{ matrix.variante }}.apk
