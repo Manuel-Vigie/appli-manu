@@ -1201,7 +1201,7 @@ function aWebGL() {
   return webgl;
 }
 /* empreinte de piece-3d.js : à changer à chaque nouvelle 3D (sha1sum piece-3d.js | cut -c1-8), sinon le téléphone peut garder l'ancienne */
-var VERSION_3D = "6581a034";
+var VERSION_3D = "c3e4f8a9";
 function charger3D(fini) {
   if (window.Piece3D) { fini(true); return; }
   if (etat3d.echec || !aWebGL()) { fini(false); return; }
@@ -2406,12 +2406,42 @@ function devisMursPrix() {
    Vue axonométrique (de devant, côté gauche, d'en haut) des seules pièces de structure, faces triées de la plus loin
    à la plus proche, repères de chaque pièce, cotes principales ; la liste au millimètre est sur les pages suivantes. */
 var ARMATURE_FAM = { basse: 1, montant: 1, jambage: 1, haute: 1, linteau: 1, poutre: 1, poteau: 1, chevron: 1 };
+/* V52 : le dessin en relief (image de la 3D) : cadrage du dernier dessin, image gardée tant que l'armature ne change pas */
+var armCadre = null, reliefArm = { cle: null, url: null, en: false, attente: [] };
+function reliefArmature(fini) {
+  var c = armCadre;
+  function fin() { var a = reliefArm.attente; reliefArm.attente = []; a.forEach(function (f) { f(); }); }
+  if (fini) reliefArm.attente.push(fini);
+  if (!c || (reliefArm.cle === c.cle && reliefArm.url)) { fin(); return; }
+  if (reliefArm.en) return;
+  reliefArm.en = true;
+  charger3D(function (ok) {
+    var url = null;
+    if (ok && window.Piece3D && Piece3D.armature) try { url = Piece3D.armature(c.d, c.cam); } catch (e) { url = null; }
+    reliefArm.en = false;
+    if (url) {
+      reliefArm.cle = c.cle; reliefArm.url = url;
+      var e = document.querySelector(".devis-ecran");
+      if (e && nomEcran() === "devis" && devisMode === "armature") e.innerHTML = devisDoc();
+    }
+    fin();
+  });
+}
+/* imprimer quand le dessin en relief est prêt (5 s au plus) */
+function apresRelief(f) {
+  if (devisMode !== "armature" || !reliefArm.en) { f(); return; }
+  var fait = false; function une() { if (!fait) { fait = true; f(); } }
+  reliefArm.attente.push(une); setTimeout(une, 5000);
+}
 function armature3D(P) {
   var A = D.A, B = D.B, Cd = cadreAcier(), acier = enAcier(), pieces = P.filter(function (q) { return ARMATURE_FAM[famille(q)]; });
-  var ca = Math.cos(20 * Math.PI / 180), sa = Math.sin(20 * Math.PI / 180), cc = Math.cos(32 * Math.PI / 180), sc = Math.sin(32 * Math.PI / 180);
-  function pr(v) { return [v[0] * ca - (B - v[1]) * cc, -(v[0] * sa + (B - v[1]) * sc + v[2])]; }
-  var dir = [1, -ca / cc, -(sa + ca * sc / cc)];
-  function prof(v) { return v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]; }
+  /* V52 : vraie vue orthographique (de devant, côté gauche, d'en haut), la même que le dessin en relief de la 3D :
+     repère three (X = x, Y = z, Z = y), E vers l'œil, R à droite, U en haut de l'écran */
+  var AZ = 35 * Math.PI / 180, EL = 33 * Math.PI / 180, E3 = [-Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL)];
+  var nr = Math.hypot(E3[2], E3[0]), R3 = [E3[2] / nr, 0, -E3[0] / nr], U3 = [E3[1] * R3[2] - E3[2] * R3[1], E3[2] * R3[0] - E3[0] * R3[2], E3[0] * R3[1] - E3[1] * R3[0]];
+  function pt(v, w) { return v[0] * w[0] + v[2] * w[1] + v[1] * w[2]; }
+  function pr(v) { return [pt(v, R3), -pt(v, U3)]; }
+  function prof(v) { return -pt(v, E3); }
   var gx = Cd.gx, ax = A - Cd.dx, bw = Cd.Bw, O = 0.30;   /* les cotes sont écartées de 30 cm de l'acier */
   var cotes = [[[gx, bw + O, 0], [ax, bw + O, 0], mm1(ax - gx) + " cm"], [[gx - O, 0, 0], [gx - O, bw, 0], mm1(bw) + " cm"],
     [[ax + O, bw, 0], [ax + O, bw, D.Hf], mm1(D.Hf) + " cm, dessus de la poutre"], [[gx - O, 0, 0], [gx - O, 0, D.H], mm1(D.H) + " cm, dessus de l'appui"]];
@@ -2428,7 +2458,7 @@ function armature3D(P) {
     return "rgb(" + [r, g, b].map(function (c) { return Math.max(0, Math.min(255, Math.round(c * k))); }).join(",") + ")"; }
   var FACES = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], faces = [];
   pieces.forEach(function (q) {
-    var col = couleurFamille(q);
+    var col = acier ? (q.t === "poteau" || q.t === "poutre" || q.t === "platine" ? "#4A5056" : "#C9CFD4") : couleurFamille(q);
     FACES.forEach(function (f) {
       var a = q.v[f[0]], b = q.v[f[1]], d = q.v[f[3]];
       var u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
@@ -2439,7 +2469,12 @@ function armature3D(P) {
     });
   });
   faces.sort(function (a, b) { return b.z - a.z; });
-  var o = faces.map(function (f) { return '<polygon points="' + f.p.map(function (p) { return r1(p[0]) + "," + r1(p[1]); }).join(" ") + '" fill="' + f.c + '" stroke="' + traitStructure() + '" stroke-width=".35" stroke-linejoin="round"/>'; }).join("");
+  /* V52 : le dessin en relief (rendu par la 3D, calé sur ce cadrage) remplace les faces quand il est prêt */
+  var cle = JSON.stringify([acier, W, H, pieces.map(function (q) { return [q.t, q.v]; })]);
+  armCadre = { cle: cle, d: { acier: acier, pieces: pieces.map(function (q) { return { t: q.t, v: q.v, couleur: couleurFamille(q) }; }) },
+    cam: { e: E3, gauche: bx[0] - mg / s, droite: bx[0] + (W - mg) / s, haut: mg / s - bx[2], bas: -(bx[2] + (H - mg) / s), W: W, H: H, k: 2.5 } };
+  var o = reliefArm.cle === cle && reliefArm.url ? '<image href="' + reliefArm.url + '" x="0" y="0" width="' + W + '" height="' + H + '" preserveAspectRatio="none"/>' :
+    faces.map(function (f) { return '<polygon points="' + f.p.map(function (p) { return r1(p[0]) + "," + r1(p[1]); }).join(" ") + '" fill="' + f.c + '" stroke="' + traitStructure() + '" stroke-width=".35" stroke-linejoin="round"/>'; }).join("");
   /* les cotes */
   cotes.forEach(function (c) {
     var a = xy(c[0]), b = xy(c[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
@@ -2474,13 +2509,39 @@ function armature3D(P) {
   pieces.filter(function (q) { return q.et && (q.t === "montant" || q.t === "jambage" || q.t === "potelet"); }).forEach(function (q) { lab += repere(q, q.et, true); });
   pieces.filter(function (q) { return q.et && (q.t === "basse" || q.t === "haute" || q.t === "linteau"); }).forEach(function (q) { lab += repere(q, q.et, false, "milieu"); });
   var fams = {}; pieces.forEach(function (q) { fams[famille(q)] = 1; });
-  var leg = familles().filter(function (f) { return fams[f[0]]; });
-  var lg = leg.map(function (f, i) { var x = 14 + (i % 3) * 228, y = H + 14 + Math.floor(i / 3) * 18;
+  var leg = acier ? [[0, "Profilés galvanisés : C (montants), U (rails, linteaux, appui)", "#C9CFD4"], [0, "Tubes et platines (poteaux, poutre) : à peindre", "#4A5056"]] : familles().filter(function (f) { return fams[f[0]]; });
+  var parL = acier ? 1 : 3;
+  var lg = leg.map(function (f, i) { var x = 14 + (i % parL) * 228, y = H + 14 + Math.floor(i / parL) * 18;
     return '<rect x="' + x + '" y="' + (y - 9) + '" width="16" height="11" rx="2" fill="' + f[2] + '" stroke="' + traitStructure() + '" stroke-width=".5"/><text x="' + (x + 22) + '" y="' + y + '" font-size="10.5" fill="#33475c">' + f[1] + '</text>'; }).join("");
-  var Ht = H + 14 + Math.ceil(leg.length / 3) * 18;
+  var Ht = H + 14 + Math.ceil(leg.length / parL) * 18;
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Ht + '" ' + POLICE + ' role="img" aria-label="L\'armature en 3D, avec les repères et les cotes">' +
     '<rect width="' + W + '" height="' + Ht + '" fill="#fff"/>' + o + lab + lg +
     '<text x="' + (W - 12) + '" y="18" text-anchor="end" font-size="10.5" fill="#6b665c">Vue de devant, côté gauche · la maison est derrière</text></svg>';
+}
+/* V52 : l'armature « comme en vrai » : la 3D qu'on tourne au doigt, profilés galvanisés, contre la maison (à l'écran seulement) */
+function sceneArmature() {
+  if (!aWebGL() || etat3d.echec) return "";
+  return '<div class="scene" id="sceneArm"><div class="vue-cadre"><div id="vue"><div class="charge3d">Préparation de la 3D…</div></div>' + BOUTON_PLEIN + '</div>' +
+    '<div class="commandes">' + [[-40, "Gauche"], [0, "Face"], [40, "Droite"]].map(function (a) { return '<button type="button" data-arm-angle="' + a[0] + '">' + a[1] + '</button>'; }).join("") + '</div>' +
+    '<p class="aide3d"><b>Comme en vrai</b> : un doigt pour tourner, deux pour zoomer. Touchez une pièce : son nom et sa longueur.</p></div>';
+}
+function montrerArmature(z) {
+  var el = $("#vue"); if (!el) return;
+  var avant = D.murs, d, cotes, cad; D.murs = matDevis();
+  try {
+    var P = ossature(); piecesACouper(P);
+    var arm = P.filter(function (q) { return ARMATURE_FAM[famille(q)]; }), sol = P.filter(function (q) { return q.t === "sol"; });
+    /* peu d'étiquettes (poteaux, poutre, appui) : les autres pièces se touchent pour leur nom */
+    cotes = reperes3D(arm.filter(function (q) { return q.t === "poteau"; }));
+    arm.forEach(function (q) {
+      if (q.t !== "poutre" && q.t !== "lambourde") return;
+      var c = [0, 0, 0]; q.v.forEach(function (v) { c[0] += v[0] / 8; c[1] += v[1] / 8; c[2] = Math.max(c[2], v[2]); });
+      cotes.push({ p: [c[0], c[1], c[2] + 0.12], t: q.t === "poutre" ? "Poutre" : "Appui", cls: "rep3d" });
+    });
+    d = donnees3D({ structure: piecesStructure(arm.concat(sol)), realiste: true }); cad = cadrePieces(arm);
+  } finally { D.murs = avant; }
+  monter3D(el, d, { mode: "structure", angle: -35, haut: 24, cadre: cad, cotes: cotes }, function () { var sc = $("#sceneArm"); if (sc) sc.remove(); });
+  z.querySelectorAll("[data-arm-angle]").forEach(function (b) { b.addEventListener("click", function () { if (vue3d && vue3d.regarder) vue3d.regarder(+b.dataset.armAngle, 22); }); });
 }
 function devisArmature() {
   var P = ossature(), acier = enAcier(), T = piecesACouper(P), date = new Date().toLocaleDateString("fr-FR"), Cd = cadreAcier();
@@ -2546,9 +2607,11 @@ function ecranDevis(z) {
     (mode === "complet" || mode === "principal" ? '<p style="margin:0 0 2px"><b>Vos coordonnées</b>, imprimées en haut de la demande (elles restent sur ce téléphone) :</p>' +
       CHAMPS_CONTACT.map(function (c) { return '<label class="champ-contact">' + c[1] + '<input type="' + (c[0] === "mail" ? "email" : c[0] === "tel" ? "tel" : "text") + '" data-contact="' + c[0] + '" maxlength="80" value="' + texteSur((D.contact || {})[c[0]] || "") + '"></label>'; }).join("") + '<p></p>' : "") +
     '<div class="deux"><button type="button" class="bouton" id="impDevis">Imprimer</button><button type="button" class="bouton clair" id="pdfDevis">Enregistrer en PDF</button></div><p class="note">Imprimer : choisissez votre imprimante. Enregistrer en PDF : dans la fenêtre qui s\'ouvre, choisissez « Enregistrer au format PDF » ; le fichier se range dans vos téléchargements, prêt à envoyer par mail.</p></div>' +
+    (mode === "armature" ? sceneArmature() : "") +
     '<div class="devis-ecran">' + devisDoc() + '</div>';
-  $("#pdfDevis").addEventListener("click", function () { preparerImpression(); window.print(); });
-  $("#impDevis").addEventListener("click", function () { preparerImpression(); window.print(); });
+  $("#pdfDevis").addEventListener("click", function () { apresRelief(function () { preparerImpression(); window.print(); }); });
+  $("#impDevis").addEventListener("click", function () { apresRelief(function () { preparerImpression(); window.print(); }); });
+  if (mode === "armature") { montrerArmature(z); reliefArmature(); }
   z.querySelectorAll("[data-devis-mat]").forEach(function (b) { b.addEventListener("click", function () { devisMat = b.dataset.devisMat; rendre(); }); });
   z.querySelectorAll("[data-devis]").forEach(function (b) { b.addEventListener("click", function () { devisMode = b.dataset.devis; rendre(); }); });
   z.querySelectorAll("input[data-contact]").forEach(function (inp) {
@@ -4697,7 +4760,7 @@ window.__piece = { fiches: FICHES, lignesDe: lignesDe, planFiches: planFiches, r
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V51", "date": "17/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["L'armature en 3D pour le ferronnier : la structure seule, chaque pièce repérée, et la liste des pièces au millimètre ; dans Les plans et Mes documents.", "Gros plan de devant : la baie vitrée est dessinée sous la poutre (rail, jeu de 8 mm, linteau, joint, encadrement).", "Gros plans du toit : le toit posé sur la poutre et sur l'appui, vus de côté et numérotés ; dans Les plans et à l'étape « La poutre et l'appui ».", "Structure légère : les panneaux de façade tiennent seuls, on ne garde que les poteaux, le montant contre la maison et le cadre des ouvertures ; plus de laine ni de plâtre dedans. Coupes, plans, liste et devis refaits."]};
+window.MAJ_APPLI={"nom": "Ma pièce en plus", "version": "V52", "date": "18/12/2026", "cache": "piece-en-plus-app-", "nouveautes": ["L'armature plus vraie : vrais profilés (C, U, tubes creux, platines percées). Dans le PDF du ferronnier, un dessin en relief ; à l'écran, une 3D qu'on tourne au doigt, contre la maison.", "L'armature en 3D pour le ferronnier : la structure seule, chaque pièce repérée, et la liste des pièces au millimètre ; dans Les plans et Mes documents.", "Gros plan de devant : la baie vitrée est dessinée sous la poutre (rail, jeu de 8 mm, linteau, joint, encadrement).", "Gros plans du toit : le toit posé sur la poutre et sur l'appui, vus de côté et numérotés ; dans Les plans et à l'étape « La poutre et l'appui »."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;

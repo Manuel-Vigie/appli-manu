@@ -5,8 +5,10 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, BoxGeometry, PlaneGeometry, CylinderGeometry, SphereGeometry, IcosahedronGeometry,
   BufferGeometry, Float32BufferAttribute, ExtrudeGeometry, Shape, Path, Matrix4, Vector3, Color, Fog,
   MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, HemisphereLight, DirectionalLight, AmbientLight, PointLight,
-  CanvasTexture, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, ACESFilmicToneMapping, PCFShadowMap, Raycaster, Vector2, PMREMGenerator, BackSide, DoubleSide
+  CanvasTexture, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, ACESFilmicToneMapping, PCFShadowMap, Raycaster, Vector2, PMREMGenerator, BackSide, DoubleSide,
+  OrthographicCamera, ShadowMaterial, ShapeUtils, EdgesGeometry, LineSegments, LineBasicMaterial, PCFSoftShadowMap
 } from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -224,6 +226,65 @@ function boite(lx, ly, lz, mat, x, y, z, ombre) {
   var g = uvMetres(new BoxGeometry(lx, ly, lz), 1), m = new Mesh(g, mat);
   m.position.set(x, y, z); m.castShadow = ombre !== false; m.receiveShadow = true; return m;
 }
+
+/* ---------- V52 : les vrais profilés de l'acier (C, U, tubes creux, platines percées) ----------
+   La pièce reste un « pavé » de 8 sommets (bas 0-3, haut 4-7, a de 0 vers 1, b de 0 vers 3) : le profil est posé dedans
+   par interpolation, donc il suit aussi les coupes en biais et les rails en pente. Repère three : X = x, Y = z, Z = y. */
+var PROFIL_ACIER = { basse: 1, montant: 1, jambage: 1, haute: 1, linteau: 1, potelet: 1, lambourde: 1, poteau: 1, poutre: 1, platine: 1 };
+function dansPave(v, a, b, c) {
+  var r = [0, 0, 0];
+  for (var k = 0; k < 3; k++) {
+    var bas = (1 - a) * (1 - b) * v[0][k] + a * (1 - b) * v[1][k] + a * b * v[2][k] + (1 - a) * b * v[3][k];
+    var hau = (1 - a) * (1 - b) * v[4][k] + a * (1 - b) * v[5][k] + a * b * v[6][k] + (1 - a) * b * v[7][k];
+    r[k] = (1 - c) * bas + c * hau;
+  }
+  return [r[0], r[2], r[1]];
+}
+function ecartP(p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
+/* profils dans (w le long de l'âme, f le long des ailes), ouverts vers +f */
+function profilC(W, F, t, l) { return [[0, 0], [W, 0], [W, F], [W - l, F], [W - l, F - t], [W - t, F - t], [W - t, t], [t, t], [t, F - t], [l, F - t], [l, F], [0, F]]; }
+function profilU(W, F, t) { return [[0, 0], [W, 0], [W, F], [W - t, F], [W - t, t], [t, t], [t, F], [0, F]]; }
+function cercleP(cx, cy, r, n) { var p = []; for (var i = 0; i < n; i++) { var a = -i / n * Math.PI * 2; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return p; }
+function profilPiece(q) {
+  var v = q.v, la = (ecartP(v[0], v[1]) + ecartP(v[3], v[2])) / 2, lb = (ecartP(v[0], v[3]) + ecartP(v[1], v[2])) / 2, lc = (ecartP(v[0], v[4]) + ecartP(v[2], v[6])) / 2;
+  var L = [la, lb, lc], lg = q.t === "platine" ? 2 : L.indexOf(Math.max(la, lb, lc));
+  var ax = [0, 1, 2].filter(function (k) { return k !== lg; });
+  if (L[ax[0]] < L[ax[1]]) ax.reverse();
+  var W = L[ax[0]], F = L[ax[1]], t = q.t, cont, trous = [], inv = false;
+  if (W < 0.004 || F < 0.004) cont = [[0, 0], [W, 0], [W, F], [0, F]];
+  else if (t === "montant" || t === "jambage" || t === "potelet") cont = profilC(W, F, 0.002, Math.min(0.015, F * 0.3));
+  else if (t === "basse" || t === "linteau") cont = profilU(W, F, 0.002);
+  else if (t === "haute") { cont = profilU(W, F, 0.002); inv = true; }
+  else if (t === "lambourde") cont = profilU(W, F, 0.003);
+  else if (t === "poteau" || t === "poutre") { var e = t === "poteau" ? 0.004 : 0.005; cont = [[0, 0], [W, 0], [W, F], [0, F]]; trous = [[[e, e], [e, F - e], [W - e, F - e], [W - e, e]]]; }
+  else { cont = [[0, 0], [W, 0], [W, F], [0, F]]; if (t === "platine" && W > 0.15 && F > 0.15) trous = [cercleP(0.03, 0.03, 0.007, 16), cercleP(W - 0.03, 0.03, 0.007, 16), cercleP(W - 0.03, F - 0.03, 0.007, 16), cercleP(0.03, F - 0.03, 0.007, 16)]; }
+  function P(p, u) { var s = [0, 0, 0]; s[ax[0]] = p[0] / W; s[ax[1]] = inv ? 1 - p[1] / F : p[1] / F; s[lg] = u; return dansPave(v, s[0], s[1], s[2]); }
+  var pos = [];
+  function face(a, b, c) { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
+  [cont].concat(trous).forEach(function (bo) {
+    for (var i = 0; i < bo.length; i++) { var p = bo[i], n = bo[(i + 1) % bo.length], a0 = P(p, 0), b0 = P(n, 0), a1 = P(p, 1), b1 = P(n, 1); face(a0, b0, b1); face(a0, b1, a1); }
+  });
+  var tous = cont.concat.apply(cont.slice(), trous);
+  var tris = ShapeUtils.triangulateShape(cont.map(function (p) { return new Vector2(p[0], p[1]); }), trous.map(function (h) { return h.map(function (p) { return new Vector2(p[0], p[1]); }); }));
+  [0, 1].forEach(function (u) { tris.forEach(function (f) { face(P(tous[f[0]], u), P(tous[f[1]], u), P(tous[f[2]], u)); }); });
+  var g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  return g;
+}
+/* l'acier galvanisé (un léger moucheté) et l'acier peint des tubes */
+function bruitAcier() {
+  var r = hasard(11);
+  var c = toile(256, 256, function (x, w, h) {
+    x.fillStyle = "#c9cfd4"; x.fillRect(0, 0, w, h);
+    for (var i = 0; i < w * h / 6; i++) { var k = r(); x.fillStyle = "rgba(" + (k > 0.5 ? "255,255,255," : "0,0,0,") + (r() * 0.09) + ")"; var s = 1 + r() * 3; x.fillRect(r() * w, r() * h, s, s); }
+  });
+  var t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; return t;
+}
+/* dehors (ciel moins lumineux que le studio du dessin) : un peu moins de métal, sinon l'acier paraît noir */
+function matieresAcier(dehors) {
+  return { galva: new MeshStandardMaterial({ color: dehors ? 0xDDE2E6 : 0xC9CFD4, map: bruitAcier(), metalness: dehors ? 0.5 : 0.85, roughness: dehors ? 0.42 : 0.36, side: DoubleSide }),
+    peint: new MeshStandardMaterial({ color: dehors ? 0x585E64 : 0x4A5056, metalness: dehors ? 0.3 : 0.45, roughness: 0.52, side: DoubleSide }) };
+}
+function estTube(t) { return t === "poteau" || t === "poutre" || t === "platine"; }
 
 /* ---------- relief : petit bruit doux, toujours le même ---------- */
 function bruit2(x, z) {
@@ -729,9 +790,19 @@ function construire(d, mat) {
       }
       return parCouleur[cle];
     }
+    var MA = d.realiste ? matieresAcier(true) : null;
     d.structure.forEach(function (q) {
       if ((q.t === "osb" || q.t === "couverture") && !d.voirOsb) return;
       var v = q.v.map(function (p) { return [p[0], p[2], p[1]]; }), F = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], pts = [];
+      /* V52 : en acier, les vrais profilés ; vue « comme en vrai » : galvanisé et tubes peints */
+      if (d.acier && PROFIL_ACIER[q.t]) {
+        var gp = uvMetres(profilPiece(q), 0.6), mp = MA && !q.neuve && !q.faite ? (estTube(q.t) ? MA.peint : MA.galva) : matPiece(q);
+        if (!MA) mp = parCouleur["ds" + mp.uuid] || (parCouleur["ds" + mp.uuid] = Object.assign(mp.clone(), { side: DoubleSide }));
+        var mq = new Mesh(gp, mp); mq.castShadow = mq.receiveShadow = true;
+        var lgp = Math.max(ecartP(v[0], v[1]), ecartP(v[0], v[3]), ecartP(v[0], v[4]), ecartP(v[3], v[7]));
+        mq.userData = { nom: q.nom || "", long: lgp, txt: q.txt || "" };
+        structure.add(mq); return;
+      }
       F.forEach(function (f) { [[0, 1, 2], [0, 2, 3]].forEach(function (t) { t.forEach(function (k) { pts.push.apply(pts, v[f[k]]); }); }); });
       /* chaque triangle tourné vers l'extérieur de la pièce */
       var cx = 0, cy = 0, cz = 0; v.forEach(function (p) { cx += p[0] / 8; cy += p[1] / 8; cz += p[2] / 8; });
@@ -744,7 +815,7 @@ function construire(d, mat) {
       var g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(pts, 3)); g.computeVertexNormals();
       var dx = Math.abs(v[1][0] - v[0][0]), dy = Math.max(Math.abs(v[4][1] - v[0][1]), Math.abs(v[7][1] - v[3][1])), dz = Math.abs(v[3][2] - v[0][2]);
       uvMetres(g, q.t === "osb" ? 1.2 : 0.6, dy >= dx && dy >= dz ? false : true);
-      var me = new Mesh(g, matPiece(q)); me.castShadow = q.t !== "verre" && q.t !== "couverture"; me.receiveShadow = true;
+      var me = new Mesh(g, MA && q.t === "sol" ? mat.osb : matPiece(q)); me.castShadow = q.t !== "verre" && q.t !== "couverture"; me.receiveShadow = true;
       if (q.t === "verre") me.renderOrder = 2;
       function ecart(i, j) { return Math.hypot(v[j][0] - v[i][0], v[j][1] - v[i][1], v[j][2] - v[i][2]); }
       var lg = Math.max(ecart(0, 1), ecart(0, 3), ecart(0, 4), ecart(3, 7));
@@ -1183,4 +1254,46 @@ function maisonOuverte(el, d, options) {
     }
   };
 }
-window.Piece3D = { monter: monter, maison: maisonOuverte };
+/* ---------- V52 : l'armature « dessin en relief » pour le PDF du ferronnier ----------
+   c = { e: [direction vers l'œil, repère three], gauche, droite, haut, bas (cadrage du dessin, en mètres sur l'écran), W, H, k }
+   Rend une image PNG exactement calée sur le dessin SVG (mêmes axes : les repères et les cotes se posent dessus). */
+function armatureImage(d, c) {
+  var k = c.k || 2.5, W = Math.round(c.W * k), H = Math.round(c.H * k);
+  var rendu = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  rendu.setPixelRatio(1); rendu.setSize(W, H, false);
+  rendu.toneMapping = ACESFilmicToneMapping; rendu.toneMappingExposure = 1.15; rendu.outputColorSpace = SRGBColorSpace;
+  rendu.shadowMap.enabled = true; rendu.shadowMap.type = PCFSoftShadowMap;
+  var scene = new Scene(); scene.background = new Color(0xffffff);
+  var pm = new PMREMGenerator(rendu); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.9;
+  var MA = matieresAcier(), mats = {}, aretes = new LineBasicMaterial({ color: d.acier ? 0x1d2a38 : 0x4a3820 }), bois = null;
+  var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  d.pieces.forEach(function (q) {
+    q.v.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+    var g, m;
+    if (d.acier && PROFIL_ACIER[q.t]) { g = profilPiece(q); m = estTube(q.t) ? MA.peint : MA.galva; }
+    else {
+      g = profilPiece({ t: "bois", v: q.v });
+      if (!bois) bois = toile(256, 256, function (x, w, h) { x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); var r = hasard(3); for (var i = 0; i < 160; i++) { x.strokeStyle = "rgba(120,80,40," + (0.05 + r() * 0.12) + ")"; x.lineWidth = 0.6 + r() * 1.8; var yy = r() * h; x.beginPath(); x.moveTo(0, yy); x.lineTo(w, yy + (r() - 0.5) * 6); x.stroke(); } });
+      var cle = q.couleur || "#D9B47A";
+      if (!mats[cle]) { var tx = new CanvasTexture(bois); tx.wrapS = tx.wrapT = RepeatWrapping; tx.colorSpace = SRGBColorSpace; mats[cle] = new MeshStandardMaterial({ map: tx, color: new Color(cle).lerp(new Color(0xffffff), 0.25), roughness: 0.85, side: DoubleSide }); }
+      uvMetres(g, 0.6); m = mats[cle];
+    }
+    var me = new Mesh(g, m); me.castShadow = me.receiveShadow = true; scene.add(me);
+    scene.add(new LineSegments(new EdgesGeometry(g, 28), aretes));
+  });
+  scene.add(new HemisphereLight(0xEAF2FA, 0xB8AE98, 1.2));
+  var cx = (x0 + x1) / 2, cz = (y0 + y1) / 2, lum = new DirectionalLight(0xFFF3E0, 1.6);
+  lum.position.set(cx - 4, 9, cz + 9); lum.target.position.set(cx, 0, cz); scene.add(lum, lum.target);
+  lum.castShadow = true; lum.shadow.mapSize.set(2048, 2048); var sc = lum.shadow.camera; sc.left = -7; sc.right = 7; sc.top = 7; sc.bottom = -7; sc.near = 1; sc.far = 30;
+  lum.shadow.bias = -0.0003; lum.shadow.normalBias = 0.01; lum.shadow.radius = 3;
+  var ombre = new Mesh(new PlaneGeometry(30, 30), new ShadowMaterial({ opacity: 0.13 })); ombre.rotation.x = -Math.PI / 2; ombre.position.set(cx, 0, cz); ombre.receiveShadow = true; scene.add(ombre);
+  var cam = new OrthographicCamera(c.gauche, c.droite, c.haut, c.bas, 1, 120);
+  cam.position.set(c.e[0] * 60, c.e[1] * 60, c.e[2] * 60); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+  rendu.render(scene, cam);
+  var url = rendu.domElement.toDataURL("image/png");
+  scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+  [MA.galva, MA.peint].concat(Object.keys(mats).map(function (k2) { return mats[k2]; })).forEach(function (m2) { if (m2.map) m2.map.dispose(); m2.dispose(); });
+  pm.dispose(); rendu.dispose(); if (rendu.forceContextLoss) rendu.forceContextLoss();
+  return url;
+}
+window.Piece3D = { monter: monter, maison: maisonOuverte, armature: armatureImage };

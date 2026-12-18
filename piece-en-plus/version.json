@@ -1,17 +1,17 @@
 {
  "nom": "Ma pièce en plus",
- "version": "V51",
- "date": "17/12/2026",
+ "version": "V52",
+ "date": "18/12/2026",
  "nouveautes": [
+  "L'armature plus vraie : vrais profilés (C, U, tubes creux, platines percées). Dans le PDF du ferronnier, un dessin en relief ; à l'écran, une 3D qu'on tourne au doigt, contre la maison.",
   "L'armature en 3D pour le ferronnier : la structure seule, chaque pièce repérée, et la liste des pièces au millimètre ; dans Les plans et Mes documents.",
   "Gros plan de devant : la baie vitrée est dessinée sous la poutre (rail, jeu de 8 mm, linteau, joint, encadrement).",
-  "Gros plans du toit : le toit posé sur la poutre et sur l'appui, vus de côté et numérotés ; dans Les plans et à l'étape « La poutre et l'appui ».",
-  "Structure légère : les panneaux de façade tiennent seuls, on ne garde que les poteaux, le montant contre la maison et le cadre des ouvertures ; plus de laine ni de plâtre dedans. Coupes, plans, liste et devis refaits."
+  "Gros plans du toit : le toit posé sur la poutre et sur l'appui, vus de côté et numérotés ; dans Les plans et à l'étape « La poutre et l'appui »."
  ],
  "cache": "piece-en-plus-app-",
  "sw": {
   "fichier": "piece-en-plus-sw.js",
-  "cache": "piece-en-plus-app-v51"
+  "cache": "piece-en-plus-app-v52"
  },
  "fichiers": [
   "piece-en-plus.html"
