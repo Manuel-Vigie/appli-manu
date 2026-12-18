@@ -160,7 +160,7 @@ object Meteo {
 
     /** Les 3 prévisions envoyées au scooter : celles dans 2 h, 4 h et 6 h (« n h » = n-ième heure suivante). */
     fun previsionsScooter(heures: List<Prevision>): List<Prevision> =
-        HEURES_PREVISIONS.mapNotNull { heures.getOrNull(it - 1) }
+        HEURES_PREVISIONS.toList().mapNotNull { heures.getOrNull(it - 1) }
 
     /**
      * Les `n` prochaines heures pleines après « maintenant » (heure locale « 2026-12-18T13:15 »).
