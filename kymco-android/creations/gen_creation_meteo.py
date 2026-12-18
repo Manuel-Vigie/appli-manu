@@ -140,12 +140,14 @@ MOTS = ["CIEL DÉGAGÉ", "PEU NUAGEUX", "NUAGEUX", "PLUIE FAIBLE", "PLUIE", "TR�
 # 4 pluie, 5 très nuageux, 6 orage, 7 brouillard, 8 neige
 HALOS = ["#FFB02E", "#FFB02E", "#9FB4D0", "#4C8DFF", "#4C8DFF", "#9FB4D0", "#5B7CFF", "#9FB4D0", "#BFE6FF"]
 
-CY_ICONE, CY_TEMP, CY_MOT = 140, 292, 396
+CY_ICONE = 140                       # centre du dessin tel qu'il est tracé (il est ensuite réduit et remonté)
+ICONE_ECHELLE, ICONE_CY = 0.80, 104
+CY_TEMP, CY_MOT, CY_PREV = 232, 318, 402   # chiffres, mot du ciel, bande des 3 prévisions (dessinée par le scooter)
 
 
-def mot_image(texte, largeur_max=330, hauteur=40):
+def mot_image(texte, largeur_max=310, hauteur=40):
     k = 3
-    taille = 38
+    taille = 34
     while True:
         f = police("FiraSans-SemiBold.ttf", taille * k)
         esp = 4 * k
@@ -164,9 +166,9 @@ def mot_image(texte, largeur_max=330, hauteur=40):
     return im.resize((im.width // k, im.height // k), Image.LANCZOS)
 
 
-def dessiner_scene(n):
+def dessiner_icone(n):
+    """Le dessin seul (sans halo ni mot), tracé autour de (240, 140)."""
     sc = Scene()
-    sc.img.alpha_composite(glow(HALOS[n], 240, CY_ICONE + 6, 200, 0.30))
     cx, cy = 240, CY_ICONE
 
     def nu(cx_, cy_, w, coul, ombre=0.35):
@@ -205,6 +207,18 @@ def dessiner_scene(n):
         nu(240, 104, 172, NUAGE_GRIS)
         for x, y in ((198, 166), (240, 176), (282, 166), (219, 204), (261, 204)):
             sc.forme(flocon(x, y, 13), *NEIGE, 0, S)
+    return sc.img
+
+
+def dessiner_scene(n, icone):
+    """Une image 480 x 480 par situation : halo + dessin réduit + mot en français."""
+    sc = Scene()
+    sc.img.alpha_composite(glow(HALOS[n], 240, ICONE_CY + 4, 175, 0.30))
+    t = round(S * ICONE_ECHELLE)
+    petit = icone.resize((t, t), Image.LANCZOS)
+    cal = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    cal.paste(petit, (round(240 - 240 * ICONE_ECHELLE), round(ICONE_CY - CY_ICONE * ICONE_ECHELLE)))
+    sc.img.alpha_composite(cal)
     mi = mot_image(MOTS[n])
     ombre = Image.new("RGBA", (S, S), (6, 10, 24, 0))
     pos = (240 - mi.width // 2, CY_MOT - mi.height // 2)
@@ -247,7 +261,7 @@ def dessiner_fond():
     return noir
 
 
-def dessiner_chiffres(hauteur=112):
+def dessiner_chiffres(hauteur=96):
     """11 images de même hauteur : 0 à 9, puis « ° » (comme dans l'exemple d'origine)."""
     k = 3
     taille = 100
@@ -302,6 +316,10 @@ def assembler(fond, scenes, chiffres, dossier):
             {"name": "BackgroundWidget", "images": [n_fond], "imageType": "single"},
             {"name": "ConditionTextWidget", "images": n_scenes, "centerX": 240, "centerY": 240},
             {"name": "TemperatureWidget", "images": n_chiffres, "centerX": 240, "centerY": CY_TEMP},
+            # 3 prévisions dessinées par le scooter (icônes intégrées, type 6, teinte blanche).
+            # « type » = bottom si centerY > 240, sinon top (règle de l'appli d'origine).
+            {"name": "ForecastWidget", "type": "bottom" if CY_PREV > 240 else "top", "weatherIconType": 6,
+             "weatherIconColor": "#ffffff", "centerX": 240, "centerY": CY_PREV},
         ]},
     }
     n_cfg = ecrire(dossier, "creation", json.dumps(cfg, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), "cfg")
@@ -319,11 +337,14 @@ def verifier(cfg, n_cfg, dossier):
     if sorted(noms) != sorted(cfg["files"] + [n_cfg]):
         erreurs.append("liste « files » ≠ fichiers du dossier")
     attendu = {"BackgroundWidget": {"name", "images", "imageType"}, "ConditionTextWidget": {"name", "images", "centerX", "centerY"},
-               "TemperatureWidget": {"name", "images", "centerX", "centerY"}}
+               "TemperatureWidget": {"name", "images", "centerX", "centerY"},
+               "ForecastWidget": {"name", "type", "weatherIconType", "weatherIconColor", "centerX", "centerY"}}
     for w in cfg["configuration"]["widgets"]:
         if set(w) != attendu[w["name"]]:
             erreurs.append("clés inattendues : " + w["name"])
-        for im in w["images"]:
+        if w["name"] == "ForecastWidget" and w["type"] != ("bottom" if w["centerY"] > 240 else "top"):
+            erreurs.append("ForecastWidget : type ≠ position")
+        for im in w.get("images", []):
             if im not in cfg["files"]:
                 erreurs.append("image absente de files : " + im)
     w = {x["name"]: x for x in cfg["configuration"]["widgets"]}
@@ -341,17 +362,50 @@ def verifier(cfg, n_cfg, dossier):
 
 
 # ---------- maquette : ce que montrerait l'écran rond du scooter ----------
-def rendu(fond, scenes, chiffres, ciel, temp):
+def silhouette(icone, hauteur=46):
+    """Icône blanche réduite (approximation de ce que le scooter dessine pour ses prévisions)."""
+    bb = icone.getbbox()
+    im = icone.crop(bb)
+    k = hauteur / max(im.height, im.width * 0.9)
+    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    blanc = Image.new("RGBA", im.size, (255, 255, 255, 0))
+    blanc.putalpha(im.getchannel("A").point(lambda v: min(255, int(v * 1.0))))
+    return blanc
+
+
+def bande(icones, previsions):
+    """Les 3 prévisions du scooter : APPROXIMATION (le vrai dessin est celui du scooter)."""
+    cal = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(cal)
+    f1 = police("FiraSans-Medium.ttf", 13)
+    f2 = police("FiraSans-Medium.ttf", 23)
+    et = "3H FORECAST"
+    larg = sum(d.textlength(c, font=f1) + 1.5 for c in et) - 1.5
+    x = 240 - larg / 2
+    for c in et:
+        d.text((x, CY_PREV - 49), c, font=f1, fill=(255, 255, 255, 215))
+        x += d.textlength(c, font=f1) + 1.5
+    for i, (ciel, temp) in enumerate(previsions):
+        cx = 240 + (i - 1) * 74
+        cy = CY_PREV - (6 if i == 1 else 14)
+        ic = silhouette(icones[ciel])
+        cal.alpha_composite(ic, (round(cx - ic.width / 2), round(cy - ic.height / 2)))
+        t = f"{temp}°"
+        d.text((cx - d.textlength(t, font=f2) / 2, cy + 26), t, font=f2, fill=(255, 255, 255, 255))
+    return cal
+
+
+def rendu(fond, scenes, chiffres, icones, ciel, temp, previsions):
     im = fond.convert("RGBA")
     im.alpha_composite(scenes[ciel])
-    txt = str(temp)
-    suite = [chiffres[int(c)] for c in txt] + [chiffres[10]]
+    suite = [chiffres[int(c)] for c in str(temp)] + [chiffres[10]]
     larg = sum(i.width for i in suite)
     x = 240 - larg // 2
     y = CY_TEMP - suite[0].height // 2
     for i in suite:
         im.alpha_composite(i, (x, y))
         x += i.width
+    im.alpha_composite(bande(icones, previsions))
     masque = Image.new("L", (S * SS, S * SS), 0)
     ImageDraw.Draw(masque).ellipse([0, 0, S * SS - 1, S * SS - 1], fill=255)
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
@@ -359,11 +413,11 @@ def rendu(fond, scenes, chiffres, ciel, temp):
     return out
 
 
-def planche(cases, colonnes, taille, etiquettes=True):
+def planche(cases, colonnes, taille, etiquettes=True, pied=""):
     marge, haut_et = 24, (34 if etiquettes else 0)
     lignes = (len(cases) + colonnes - 1) // colonnes
     W = colonnes * taille + (colonnes + 1) * marge
-    H = lignes * (taille + haut_et) + (lignes + 1) * marge
+    H = lignes * (taille + haut_et) + (lignes + 1) * marge + (40 if pied else 0)
     feuille = Image.new("RGB", (W, H), (22, 24, 30))
     d = ImageDraw.Draw(feuille)
     f = police("FiraSans-Medium.ttf", 22)
@@ -376,21 +430,31 @@ def planche(cases, colonnes, taille, etiquettes=True):
         if etiquettes:
             w = d.textlength(et, font=f)
             d.text((x + (taille - w) / 2, y + taille + 6), et, font=f, fill=(200, 208, 222))
+    if pied:
+        f3 = police("FiraSans-Regular.ttf", 17)
+        d.text(((W - d.textlength(pied, font=f3)) / 2, H - 38), pied, font=f3, fill=(140, 150, 168))
     return feuille
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     fond = dessiner_fond()
-    scenes = [dessiner_scene(n) for n in range(9)]
+    icones = [dessiner_icone(n) for n in range(9)]
+    scenes = [dessiner_scene(n, icones[n]) for n in range(9)]
     chiffres = dessiner_chiffres()
     cfg, n_cfg = assembler(fond, scenes, chiffres, os.path.join(OUT, "paquet"))
     erreurs, total, noms = verifier(cfg, n_cfg, os.path.join(OUT, "paquet"))
     print("fichiers :", len(noms), "· taille totale :", total, "octets", "· erreurs :", erreurs or "aucune")
-    for n in sorted(noms, key=lambda n: -os.path.getsize(os.path.join(OUT, "paquet", n)))[:4]:
-        print("  ", n, os.path.getsize(os.path.join(OUT, "paquet", n)))
-    quatre = [(0, 21, "Ciel dégagé · 21°"), (4, 12, "Pluie · 12°"), (5, 8, "Très nuageux · 8°"), (6, 17, "Orage · 17°")]
-    planche([(rendu(fond, scenes, chiffres, c, t), e) for c, t, e in quatre], 2, 480).save(os.path.join(OUT, "maquette_4.png"))
+    pied = "Les 3 petites prévisions du bas sont dessinées par le scooter lui-même : ici une approximation."
+    # (situation actuelle, température, [(ciel, température) à +1 h, +2 h, +3 h])
+    quatre = [
+        (0, 21, [(0, 22), (1, 22), (2, 20)], "Ciel dégagé · 21°"),
+        (4, 12, [(4, 11), (3, 11), (2, 10)], "Pluie · 12°"),
+        (5, 8, [(5, 8), (3, 8), (4, 7)], "Très nuageux, pluie qui arrive · 8°"),
+        (6, 17, [(6, 16), (4, 15), (3, 14)], "Orage · 17°"),
+    ]
+    planche([(rendu(fond, scenes, chiffres, icones, c, t, pv), e) for c, t, pv, e in quatre], 2, 480, pied=pied).save(os.path.join(OUT, "maquette_4.png"))
     temps = [21, 17, 14, 12, 11, 9, 17, 6, 0]
-    planche([(rendu(fond, scenes, chiffres, c, temps[c]), "") for c in range(9)], 3, 300, etiquettes=False).save(os.path.join(OUT, "maquette_9.png"))
+    planche([(rendu(fond, scenes, chiffres, icones, c, temps[c], [(c, temps[c]), (c, temps[c]), (c, max(0, temps[c] - 1))]), "") for c in range(9)],
+            3, 300, etiquettes=False, pied=pied).save(os.path.join(OUT, "maquette_9.png"))
     print("maquettes écrites dans", OUT)
