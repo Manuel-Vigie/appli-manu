@@ -33,6 +33,7 @@ jobs:
           VARIANTE: ${{ matrix.variante }}
         run: |
           if [ "$VARIANTE" = "d-contenu-v6" ]; then
+            rm -rf kymco-android
             git checkout 849d808 -- kymco-android
           fi
           python3 - <<'PY'
@@ -69,7 +70,7 @@ jobs:
         working-directory: kymco-android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --console=plain -x test
+          ./gradlew assembleRelease --console=plain
           cp app/build/outputs/apk/release/app-release.apk "../essai-${{ matrix.variante }}.apk"
 
       - uses: actions/upload-artifact@v4
