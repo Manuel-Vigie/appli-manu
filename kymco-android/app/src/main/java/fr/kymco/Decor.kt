@@ -145,6 +145,7 @@ object Icons {
     const val PLUS = 17
     const val MAP = 18
     const val TRASH = 19
+    const val SUN = 20
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -317,6 +318,15 @@ object Icons {
                 path.lineTo(0.5f, 0.85f)
                 path.lineTo(0.6f, -0.55f)
                 c.drawPath(path, p)
+            }
+            SUN -> {
+                c.drawCircle(0f, 0f, 0.42f, p)
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    val x = Math.cos(a).toFloat()
+                    val y = Math.sin(a).toFloat()
+                    c.drawLine(x * 0.68f, y * 0.68f, x * 0.95f, y * 0.95f, p)
+                }
             }
         }
         c.restore()

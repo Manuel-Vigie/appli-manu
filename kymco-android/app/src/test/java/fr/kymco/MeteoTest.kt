@@ -1,0 +1,133 @@
+package fr.kymco
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MeteoTest {
+    @Test
+    fun codesMeteoVersTypesDeCiel() {
+        assertEquals(Meteo.CIEL_CLAIR, Meteo.cielDepuisWmo(0))
+        assertEquals(Meteo.CIEL_PEU_NUAGEUX, Meteo.cielDepuisWmo(1))
+        assertEquals(Meteo.CIEL_NUAGEUX, Meteo.cielDepuisWmo(2))
+        assertEquals(Meteo.CIEL_TRES_NUAGEUX, Meteo.cielDepuisWmo(3))
+        assertEquals(Meteo.CIEL_BROUILLARD, Meteo.cielDepuisWmo(45))
+        assertEquals(Meteo.CIEL_PLUIE_LEGERE, Meteo.cielDepuisWmo(51))
+        assertEquals(Meteo.CIEL_PLUIE, Meteo.cielDepuisWmo(63))
+        assertEquals(Meteo.CIEL_NEIGE, Meteo.cielDepuisWmo(73))
+        assertEquals(Meteo.CIEL_ORAGE, Meteo.cielDepuisWmo(95))
+        assertEquals(Meteo.CIEL_INCONNU, Meteo.cielDepuisWmo(1234))
+    }
+
+    @Test
+    fun fahrenheit() {
+        assertEquals(32, Meteo.fahrenheit(0.0))
+        assertEquals(212, Meteo.fahrenheit(100.0))
+        assertEquals(-4, Meteo.fahrenheit(-20.0))
+        assertEquals(68, Meteo.fahrenheit(20.0))
+        assertEquals(43, Meteo.fahrenheit(6.0))
+    }
+
+    @Test
+    fun qualiteDeLAirRangeeCommeLAppliDOrigine() {
+        assertEquals(Meteo.INCONNU, Meteo.categorieAir(null))
+        assertEquals(Meteo.INCONNU, Meteo.categorieAir(-1))
+        assertEquals(50, Meteo.categorieAir(0))
+        assertEquals(50, Meteo.categorieAir(99))
+        assertEquals(100, Meteo.categorieAir(100))
+        assertEquals(100, Meteo.categorieAir(149))
+        assertEquals(150, Meteo.categorieAir(150))
+        assertEquals(200, Meteo.categorieAir(250))
+        assertEquals(300, Meteo.categorieAir(300))
+        assertEquals(500, Meteo.categorieAir(750))
+    }
+
+    @Test
+    fun entiersCourtsPetitBoutistes() {
+        assertArrayEquals(byteArrayOf(0x2B, 0x00), Meteo.court(43))
+        assertArrayEquals(byteArrayOf(0xFF.toByte(), 0x00), Meteo.court(255))
+        assertArrayEquals(byteArrayOf(0xFC.toByte(), 0xFF.toByte()), Meteo.court(-4))
+        assertArrayEquals(byteArrayOf(0xF4.toByte(), 0x01), Meteo.court(500))
+    }
+
+    @Test
+    fun lieuSurTrenteTroisOctets() {
+        val v = Meteo.lieu("")
+        assertEquals(33, v.size)
+        assertEquals(0, v.count { it.toInt() != 0 })
+
+        val a = Meteo.lieu("Nîmes")
+        assertEquals(33, a.size)
+        assertEquals(6, a[0].toInt()) // î = 2 octets
+        assertEquals('N'.code.toByte(), a[1])
+        assertEquals(0, a[32].toInt())
+    }
+
+    @Test
+    fun lieuTropLongCoupeSansCasserUnCaractere() {
+        val nom = "é".repeat(20) // 40 octets
+        val v = Meteo.lieu(nom)
+        assertEquals(33, v.size)
+        assertEquals(32, v[0].toInt())
+        val texte = String(v, 1, 32, Charsets.UTF_8)
+        assertEquals("é".repeat(16), texte)
+        // 31 octets utiles possibles : un caractère de 3 octets ne doit pas être coupé
+        val w = Meteo.lieu("a".repeat(31) + "€")
+        assertEquals(31, w[0].toInt())
+        assertEquals(0, w[32].toInt())
+    }
+
+    @Test
+    fun messageCompletCinquanteEtUnOctets() {
+        val d = Meteo.Donnees(
+            "Lyon", 50,
+            Meteo.Prevision(6.0, Meteo.CIEL_NUAGEUX),
+            listOf(
+                Meteo.Prevision(7.0, Meteo.CIEL_PLUIE),
+                Meteo.Prevision(8.0, Meteo.CIEL_CLAIR),
+            ),
+        )
+        val m = Meteo.charge(d)
+        assertEquals(33 + 2 + 2 + 2 + 3 * 4, m.size)
+        assertEquals(4, m[0].toInt())
+        assertArrayEquals(Meteo.court(50), m.copyOfRange(33, 35)) // air
+        assertArrayEquals(Meteo.court(43), m.copyOfRange(35, 37)) // 6 °C
+        assertArrayEquals(Meteo.court(Meteo.CIEL_NUAGEUX), m.copyOfRange(37, 39))
+        assertArrayEquals(Meteo.court(45), m.copyOfRange(39, 41)) // 7 °C = 44,6 °F
+        assertArrayEquals(Meteo.court(Meteo.CIEL_PLUIE), m.copyOfRange(41, 43))
+        assertArrayEquals(Meteo.court(46), m.copyOfRange(43, 45)) // 8 °C = 46,4 °F
+        assertArrayEquals(Meteo.court(Meteo.CIEL_CLAIR), m.copyOfRange(45, 47))
+        // 3e prévision absente : « inconnu » partout
+        assertArrayEquals(Meteo.court(255), m.copyOfRange(47, 49))
+        assertArrayEquals(Meteo.court(255), m.copyOfRange(49, 51))
+    }
+
+    @Test
+    fun heuresSuivantes() {
+        val h = listOf(
+            Meteo.Horaire("2026-12-18T12:00", 5.0, 3),
+            Meteo.Horaire("2026-12-18T13:00", 6.0, 3),
+            Meteo.Horaire("2026-12-18T14:00", 7.0, 61),
+            Meteo.Horaire("2026-12-18T15:00", 8.0, 63),
+            Meteo.Horaire("2026-12-18T16:00", 9.0, 0),
+            Meteo.Horaire("2026-12-18T17:00", 9.0, 0),
+        )
+        val p = Meteo.prochainesHeures(h, "2026-12-18T13:15", 3)
+        assertEquals(3, p.size)
+        assertEquals(7.0, p[0].tempC, 0.0)
+        assertEquals(Meteo.CIEL_PLUIE_LEGERE, p[0].ciel)
+        assertEquals(Meteo.CIEL_PLUIE, p[1].ciel)
+        assertEquals(Meteo.CIEL_CLAIR, p[2].ciel)
+        // à pile 13:00, l'heure 13:00 elle-même n'est pas une prévision
+        assertEquals(7.0, Meteo.prochainesHeures(h, "2026-12-18T13:00", 3)[0].tempC, 0.0)
+        // fin du tableau : moins de 3 prévisions
+        assertEquals(1, Meteo.prochainesHeures(h, "2026-12-18T16:30", 3).size)
+    }
+
+    @Test
+    fun resumeLisible() {
+        assertEquals("6 °C, nuageux", Meteo.resume(Meteo.Prevision(6.2, Meteo.CIEL_NUAGEUX)))
+        assertEquals("bon", Meteo.nomAir(50))
+        assertEquals("inconnu", Meteo.nomAir(255))
+    }
+}

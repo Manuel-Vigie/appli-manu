@@ -242,6 +242,11 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
                 startActivity(Intent(this, NotificationsActivity::class.java))
             }),
         )
+        contenu.addView(
+            rangee(64f, touche("Météo", Icons.SUN, Palette.bleu, false) {
+                startActivity(Intent(this, MeteoActivity::class.java))
+            }),
+        )
 
         // --- mise à jour de l'appli
         contenu.addView(legende("Mise à jour de l'appli"))

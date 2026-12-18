@@ -29,6 +29,7 @@ object Protocol {
     // Seules commandes que cette appli envoie (volontairement peu : rien qui touche aux réglages d'usine ni au firmware).
     const val CMD_MOBILE_STATUS = 0x02
     const val CMD_DEVICE_INFO = 0x05
+    const val CMD_UPDATE_WEATHER = 0x09
     const val CMD_CALL_STATUS = 0x13
     const val CMD_SMS = 0x14
     const val CMD_APP_NOTIFICATION = 0x15

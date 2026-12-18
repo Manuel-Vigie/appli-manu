@@ -35,6 +35,9 @@ object Liaison {
 
     private const val INTERVALLE_GARDE_MS = 10_000L
     private const val GARDE_VISIBLES = 3
+    private const val INTERVALLE_METEO_MS = 30L * 60L * 1000L
+    private const val RETENTE_METEO_MS = 5L * 60L * 1000L
+    private const val DELAI_METEO_MS = 8_000L
 
     private val spp: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val ui = Handler(Looper.getMainLooper())
@@ -61,6 +64,8 @@ object Liaison {
     @Volatile private var gardeCompte = 0
     @Volatile private var prochaineGarde = 0L
     @Volatile private var dernierAvertissement = 0L
+    @Volatile private var prochaineMeteo = 0L
+    @Volatile private var meteoEnCours = false
 
     fun init(contexte: Context) {
         if (ctx == null) ctx = contexte.applicationContext
@@ -162,6 +167,7 @@ object Liaison {
             accueil?.tick(maintenant)
             link?.tick(maintenant)
             garder(maintenant)
+            meteoSiBesoin(maintenant)
             if (busy) ui.postDelayed(this, 500)
         }
     }
@@ -181,6 +187,32 @@ object Liaison {
         } else if (gardeCompte % 30 == 0) {
             journal("Garde-liaison : " + gardeCompte + " échanges envoyés.")
         }
+    }
+
+    /**
+     * Météo sur le tableau de bord : un peu après la prise de contact, puis toutes les 30 minutes
+     * (5 minutes plus tard si Internet manquait). Désactivable dans l'écran « Météo ».
+     */
+    private fun meteoSiBesoin(maintenant: Long) {
+        val c = ctx ?: return
+        if (!pret || meteoEnCours || maintenant < prochaineMeteo) return
+        if (!Reglages.meteoAuto(c)) {
+            prochaineMeteo = maintenant + 60_000L
+            return
+        }
+        meteoEnCours = true
+        Thread {
+            try {
+                val r = MeteoEnvoi.actualiser(c, true, false)
+                prochaineMeteo = SystemClock.elapsedRealtime() + (if (r.envoyee) INTERVALLE_METEO_MS else RETENTE_METEO_MS)
+                if (!r.envoyee) journal("Météo non envoyée : " + r.message)
+            } catch (e: Exception) {
+                prochaineMeteo = SystemClock.elapsedRealtime() + RETENTE_METEO_MS
+                journal("Météo non envoyée (" + e.javaClass.simpleName + ").")
+            } finally {
+                meteoEnCours = false
+            }
+        }.start()
     }
 
     @SuppressLint("MissingPermission")
@@ -229,6 +261,7 @@ object Liaison {
                             journal("Le tableau de bord a accepté l'appli : les autres boutons peuvent servir.")
                             pret = true
                             prochaineGarde = SystemClock.elapsedRealtime() + INTERVALLE_GARDE_MS
+                            prochaineMeteo = SystemClock.elapsedRealtime() + DELAI_METEO_MS
                         }
                         rx++
                         majCompteurs()

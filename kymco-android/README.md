@@ -2,7 +2,7 @@
 
 Outil d'essai, **non officiel**, pour parler au tableau de bord d'un Kymco CV3 en Bluetooth, sans passer par l'appli KYMCO Noodoe (qui s'arrête le 1er janvier 2027).
 
-**État : version 0.12.0. La partie Bluetooth marche sur un vrai CV3 (essais du 18/12/2026) : connexion, prise de contact, « Compatible », « Lire infos », « Heure » reçoivent leur réponse, et la notification d'essai s'affiche sur l'écran du scooter. Nouveau en V7, pas encore essayé sur le scooter : appels, SMS et notifications réels, liaison gardée en arrière-plan** (les trois fonctions du téléphone ci-dessous n'en ont pas besoin). Tout vient de la lecture de l'appli d'origine (voir `PROTOCOLE.md`). Le journal de l'écran sert justement à voir ce que le tableau de bord répond vraiment, pour corriger la suite.
+**État : version 0.13.0. La partie Bluetooth marche sur un vrai CV3 (essais du 18/12/2026) : connexion, prise de contact, « Compatible », « Lire infos », « Heure » reçoivent leur réponse, et la notification d'essai s'affiche sur l'écran du scooter. Nouveau en V7, pas encore essayé sur le scooter : appels, SMS et notifications réels, liaison gardée en arrière-plan** (les trois fonctions du téléphone ci-dessous n'en ont pas besoin). Tout vient de la lecture de l'appli d'origine (voir `PROTOCOLE.md`). Le journal de l'écran sert justement à voir ce que le tableau de bord répond vraiment, pour corriger la suite.
 
 ## Apparence
 Fond de tableau de bord sombre, grand compteur animé (l'aiguille balaie le cadran à l'ouverture et à la connexion, bondit à chaque message échangé avec le scooter), boutons en relief 3D qui s'enfoncent quand on les touche, journal en couleurs. Tout est dessiné dans l'appli, sans image ni bibliothèque.
@@ -23,6 +23,9 @@ Bouton « Notifications, SMS et appels » :
 - Option « Cacher le texte » : le tableau de bord ne montre que qui écrit (l'écran du scooter se voit de l'extérieur).
 - La liaison reste ouverte écran éteint ou appli fermée, grâce à une petite notification « Liaison active » (bouton Déconnecter) ; un message de lecture toutes les 10 s la garde en vie, comme l'appli d'origine.
 - Autorisations : « Accès aux notifications » (réglage Android à donner à la main ; avec une appli installée à la main, Android 13 demande d'abord « Autoriser les paramètres restreints » dans les infos de l'appli), téléphone + journal d'appels + contacts (pour l'appelant), notifications. Tout reste sur le téléphone : Bluetooth seulement, jamais d'Internet. Les textes des messages ne sont jamais écrits au journal.
+
+## Météo sur le tableau de bord (V13)
+Bouton « Météo » : température, ciel et 3 prévisions (les 3 prochaines heures), plus la qualité de l'air et le nom de la commune. Lue sur Open-Meteo (gratuit, sans compte) à partir de la position du téléphone, envoyée au tableau de bord 8 secondes après la connexion puis toutes les 30 minutes (interrupteur dans l'écran « Météo »). Seule la position arrondie (~1 km) part sur Internet. Format de la commande lu dans l'appli d'origine (voir `PROTOCOLE.md`), pas encore vérifié sur le scooter.
 
 ## Mise à jour dans l'appli (V8)
 Le numéro de version (« V9 · 0.9.0 ») est affiché en haut à droite de l'écran principal dans une pastille ↻ (verte « prête » quand une nouvelle version est téléchargée) ; un appui dessus fait la même chose que le bouton « Mettre à jour » du bloc « Mise à jour de l'appli ». À l'ouverture (puis toutes les 6 h), l'appli cherche la dernière publication `kymco-v…` du dépôt public sur GitHub. Si elle est plus récente, elle la télécharge tout de suite et contrôle que c'est bien Kymco CV3 et bien une version plus récente. Le bouton change de texte selon l'étape (Mettre à jour → Recherche… → Téléchargement N % → Installer la 0.9.0). Une fois la version téléchargée, l'installation démarre **toute seule** (une fois par version ; pas pendant une liaison avec le scooter ; seulement si Android a déjà l'autorisation « Installer des applis inconnues »). Android affiche alors sa fenêtre : **un appui sur « Installer »**, sinon le bouton « Installer la … » reste là (Android ne laisse pas une appli installée à la main se remplacer en cachette ; après la première mise à jour faite par l'appli, Android peut ne plus demander de confirmation, sans promesse).
@@ -46,7 +49,7 @@ Le numéro de version (« V9 · 0.9.0 ») est affiché en haut à droite de l'é
 - Pas encore : météo, navigation, photos du tableau de bord, reconnexion automatique quand le scooter s'allume.
 
 ## Installer
-1. Sur le téléphone, ouvrir https://github.com/Manuel-Vigie/appli-manu/releases et télécharger `KymcoCV3.apk` (version `kymco-v0.12.0`).
+1. Sur le téléphone, ouvrir https://github.com/Manuel-Vigie/appli-manu/releases et télécharger `KymcoCV3.apk` (version `kymco-v0.13.0`).
 2. L'ouvrir et autoriser l'installation depuis cette source. Une nouvelle version s'installe par-dessus l'ancienne.
 3. **Garder l'appli Noodoe** installée. Avant un essai : dans Noodoe, « Forcer l'arrêt » (Réglages Android > Applis > Noodoe), car le tableau de bord ne parle qu'à une appli à la fois.
 4. Le tableau de bord doit déjà être associé au téléphone (réglages Bluetooth). Ne pas le dissocier, ne pas le réinitialiser, ne pas l'associer à un autre téléphone : il ne retient que le dernier.

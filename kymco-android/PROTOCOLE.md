@@ -66,6 +66,7 @@ Texte : longueur sur 2 octets (petit-boutiste) puis les octets (UTF-8 pour ce qu
 | `13` | CALL_STATUS | écriture | 1 octet d'état (`01` appel entrant, `02` fin de sonnerie, `03` appel manqué) + texte(appelant, UTF-8) (V7, format lu dans l'appli d'origine, pas encore vérifié sur le scooter) |
 | `14` | SMS | écriture | texte(expéditeur) + texte(message), UTF-8 (V7, idem) |
 | `22` | GET_LATEST_STATUS | lecture | aucune ; la réponse (pression des pneus, températures…) reste à décoder. L'appli d'origine l'envoie toutes les 10 s : V7 s'en sert pour garder la liaison ouverte |
+| `09` | UPDATE_WEATHER | écriture | lieu (1 octet de longueur + 32 octets UTF-8, complété de zéros) + qualité de l'air (court : 50, 100, 150, 200, 300 ou 500 ; 255 = inconnu) + maintenant (température en °F, type de ciel) + 3 prévisions (température °F, type de ciel). Courts = 2 octets petit-boutistes. Types de ciel : 0 dégagé, 1 peu nuageux, 2 nuageux, 3 pluie légère, 4 pluie, 5 très nuageux, 6 orage, 7 brouillard, 8 neige, 9 inconnu. Lu dans l'appli d'origine (V13, pas encore vérifié sur le scooter). |
 
 Heure : année − 2000, mois (1–12), jour, heure, minute, seconde, jour de la semaine (lundi = 1 … dimanche = 7).
 Au démarrage, l'appli d'origine envoie : IS_VERSION_MATCHED (2.0 seulement), DEVICE_INFO, MOBILE_STATUS, PREFERENCE_SETTING, BREATHING_LIGHT, puis demande l'état de conduite.

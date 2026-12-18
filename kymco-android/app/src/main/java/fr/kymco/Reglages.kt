@@ -16,6 +16,9 @@ object Reglages {
     /** Vrai : le tableau de bord ne montre que « qui écrit », pas le texte (l'écran se voit de l'extérieur). */
     fun masquerTexte(ctx: Context): Boolean = p(ctx).getBoolean("masquer", false)
 
+    /** Vrai : la météo part toute seule vers le tableau de bord à la connexion, puis toutes les 30 minutes. */
+    fun meteoAuto(ctx: Context): Boolean = p(ctx).getBoolean("meteo_auto", true)
+
     fun regler(ctx: Context, cle: String, valeur: Boolean) {
         p(ctx).edit().putBoolean(cle, valeur).apply()
     }
