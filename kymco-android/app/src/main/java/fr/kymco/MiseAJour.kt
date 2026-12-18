@@ -48,6 +48,8 @@ object MiseAJour {
         private set
     @Volatile var pourcent: Int = 0
         private set
+    /** Version pour laquelle l'installation automatique a déjà été lancée : on ne la relance pas (annulation, échec). */
+    @Volatile var autoTentee: String = ""
     @Volatile private var fichierPret: File? = null
     @Volatile private var occupe = false
 

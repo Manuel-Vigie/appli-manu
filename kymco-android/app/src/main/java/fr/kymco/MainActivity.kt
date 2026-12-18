@@ -91,7 +91,24 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
 
     // ------------------------------------------------------------------------------ Mise à jour de l'appli
 
-    override fun miseAJourChangee() = majAffichageMiseAJour()
+    override fun miseAJourChangee() {
+        majAffichageMiseAJour()
+        installerSiPret()
+    }
+
+    /**
+     * Version téléchargée : l'installation démarre toute seule (une seule fois par version), sauf si le scooter est connecté
+     * ou si Android n'a pas encore l'autorisation « Installer des applis inconnues » (alors c'est le bouton qui la demande).
+     * Android montre ensuite sa propre fenêtre de confirmation.
+     */
+    private fun installerSiPret() {
+        if (MiseAJour.etat != MiseAJour.Etat.PRET) return
+        if (MiseAJour.autoTentee == MiseAJour.versionDispo) return
+        if (Liaison.enCours()) return
+        if (!MiseAJour.autorisationInstaller(this)) return
+        MiseAJour.autoTentee = MiseAJour.versionDispo
+        MiseAJour.installer(this)
+    }
 
     private fun majAffichageMiseAJour() {
         val etiquette = MiseAJour.etiquetteInstallee(this)
@@ -102,7 +119,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
             MiseAJour.Etat.VERIFICATION -> "Version installée : $etiquette. Recherche d'une nouvelle version…"
             MiseAJour.Etat.A_JOUR -> "Version installée : $etiquette. C'est la dernière." + (if (m.isEmpty()) "" else " $m")
             MiseAJour.Etat.TELECHARGEMENT -> "Version installée : $etiquette. Téléchargement de la " + MiseAJour.versionDispo + "… " + MiseAJour.pourcent + " %"
-            MiseAJour.Etat.PRET -> "Version installée : $etiquette. La " + MiseAJour.versionDispo + " est prête : touchez « Installer »." +
+            MiseAJour.Etat.PRET -> "Version installée : $etiquette. La " + MiseAJour.versionDispo + " est prête : touchez « Installer » si l'installation ne démarre pas." +
                 (if (m.isEmpty()) "" else " $m")
             MiseAJour.Etat.INSTALLATION -> "Installation en cours. Si Android demande de confirmer, touchez « Installer » dans sa fenêtre."
             MiseAJour.Etat.ERREUR -> "Version installée : $etiquette. $m"
@@ -324,6 +341,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         Liaison.ecoute = this
         MiseAJour.ecoute = this
         majAffichageMiseAJour()
+        installerSiPret()
         MiseAJour.verifierSiBesoin(this)
         appliquerEtat(Liaison.etat)
         cockpit.setCompteurs(Liaison.tx, Liaison.rx)
