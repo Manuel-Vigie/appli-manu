@@ -1,6 +1,7 @@
 package fr.kymco
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -224,4 +225,57 @@ class SequenceLinkTest {
         assertEquals(129, b.ecritures.size)
         assertEquals(b.ecritures[0], b.ecritures[128])
     }
+
+    // ---------------------------------------------------------------- Journal : garde-liaison discret, SMS sans contenu
+
+    @Test
+    fun messageDiscretEtSaReponseNeSontPasEcritsAuJournal() {
+        val b = Banc()
+        b.lien.send(unhex(INFOS), Protocol.SESSION_CONTROL, "garde", 0, SequenceLink.Journal.DISCRET)
+        b.recevoir(PAQUET_APPAREIL_128, 100)
+        assertEquals(listOf(REPONSE), b.charges)
+        assertEquals(2, b.ecritures.size)
+        assertTrue("rien ne doit être écrit : " + b.textes, b.textes.isEmpty())
+    }
+
+    @Test
+    fun reponseDiscreteEnDeuxPaquetsResteDiscrete() {
+        val b = Banc()
+        b.lien.send(unhex(INFOS), Protocol.SESSION_CONTROL, "garde", 0, SequenceLink.Journal.DISCRET)
+        // 1) accusé seul du tableau de bord (accusé 0), 2) puis sa réponse (paquet 128)
+        b.recevoir("5AFF09004080000000", 50)
+        b.recevoir(PAQUET_APPAREIL_128, 100)
+        assertEquals(listOf(REPONSE), b.charges)
+        assertTrue("rien ne doit être écrit : " + b.textes, b.textes.isEmpty())
+        // Un message normal juste après redevient visible, avec sa réponse.
+        b.lien.send(unhex(INFOS), Protocol.SESSION_CONTROL, "normal", 200)
+        assertTrue(b.textes.any { it.contains("normal") })
+        val avant = b.textes.size
+        b.recevoir("5AFF09004081010000", 300)
+        assertTrue(b.textes.size > avant)
+        assertTrue(b.textes.any { it.contains("Accusé de réception reçu pour « normal »") })
+    }
+
+    @Test
+    fun messageDiscretSansReponseEstSignale() {
+        val b = Banc()
+        b.lien.send(unhex(INFOS), Protocol.SESSION_CONTROL, "garde", 0, SequenceLink.Journal.DISCRET)
+        b.lien.tick(SequenceLink.ACK_TIMEOUT_MS)
+        assertTrue(b.textes.any { it.contains("Pas de réponse") && it.contains("garde") })
+    }
+
+    @Test
+    fun messageSansContenuNEcritPasSesOctets() {
+        val b = Banc()
+        val secret = Protocol.buildCommand(Protocol.CMD_SMS, Protocol.ATTR_WRITE, Protocol.sms("Marie", "Mot de passe 1234"))
+        b.lien.send(secret, Protocol.SESSION_CONTROL, "SMS reçu", 0, SequenceLink.Journal.SANS_CONTENU)
+        // Le paquet part bien…
+        assertEquals(1, b.ecritures.size)
+        assertTrue(b.ecritures[0].contains(Protocol.hex("1234".toByteArray())))
+        // …mais le journal n'en montre pas le contenu.
+        assertEquals(1, b.textes.size)
+        assertTrue(b.textes[0].contains("contenu non écrit"))
+        assertFalse(b.textes[0].contains(Protocol.hex("1234".toByteArray())))
+    }
 }
+

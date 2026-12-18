@@ -28,7 +28,10 @@ class SequenceLink(
         private val AUTRES_NUMEROS = intArrayOf(1, 2)
     }
 
-    private class Pending(val payload: ByteArray, val session: Int, val tag: String) {
+    /** Ce que le journal dit d'un message envoyé : tout, seulement les problèmes (garde-liaison), ou tout sauf le contenu (SMS…). */
+    enum class Journal { NORMAL, DISCRET, SANS_CONTENU }
+
+    private class Pending(val payload: ByteArray, val session: Int, val tag: String, val journal: Journal) {
         var retried = false
         var essai = -1
         var wireSeq = 0
@@ -44,10 +47,13 @@ class SequenceLink(
     private var buf = ByteArray(0)
     private var autresNumerosEssayes = false
 
+    /** Vrai quand la réponse qu'on attend est celle d'un message « discret » : on ne l'écrit pas non plus. */
+    private var reponseDiscreteAttendue = false
+
     /** Met un message en file d'attente ; il part dès que le précédent est acquitté. */
     @Synchronized
-    fun send(payload: ByteArray, session: Int, tag: String, nowMs: Long) {
-        queue.addLast(Pending(payload, session, tag))
+    fun send(payload: ByteArray, session: Int, tag: String, nowMs: Long, journal: Journal = Journal.NORMAL) {
+        queue.addLast(Pending(payload, session, tag, journal))
         if (sending == null) sendNext(nowMs)
     }
 
@@ -118,27 +124,33 @@ class SequenceLink(
             log("Paquet illisible : " + Protocol.hex(raw))
             return
         }
-        log("← paquet n°" + p.seq + (if (p.control == Protocol.CONTROL_ACK) " (accuse " + p.ack + ")" else "") +
-            (if (p.payload.isEmpty()) " sans contenu" else " : " + Protocol.hex(p.payload)) +
-            " [en-tête " + Protocol.hex(raw.copyOfRange(0, Protocol.PACKET_HEADER_LEN)) + "]")
+        val cur = sending
+        val acquitte = cur != null && p.ack == cur.wireSeq
+        // Un paquet qui répond à un message discret (garde-liaison) n'est pas écrit au journal.
+        val discretPaquet = (acquitte && cur!!.journal == Journal.DISCRET) || (reponseDiscreteAttendue && p.payload.isNotEmpty())
+        if (!discretPaquet) {
+            log("← paquet n°" + p.seq + (if (p.control == Protocol.CONTROL_ACK) " (accuse " + p.ack + ")" else "") +
+                (if (p.payload.isEmpty()) " sans contenu" else " : " + Protocol.hex(p.payload)) +
+                " [en-tête " + Protocol.hex(raw.copyOfRange(0, Protocol.PACKET_HEADER_LEN)) + "]")
+        }
         if (!p.checksumOk) {
             log("Somme de contrôle fausse : paquet ignoré.")
             return
         }
 
         // Accusé de réception de notre paquet en cours. (Comme l'appli d'origine : l'accusé 0 sert aussi quand l'octet de contrôle est à 0.)
-        val cur = sending
-        if (cur != null && p.ack == cur.wireSeq) {
-            log("Accusé de réception reçu pour « " + cur.tag + " ».")
+        if (cur != null && acquitte) {
+            if (cur.journal != Journal.DISCRET) log("Accusé de réception reçu pour « " + cur.tag + " ».")
             if (cur.essai >= 0) log("Le tableau de bord attendait le numéro " + cur.wireSeq + " : on continue à partir de là.")
             sendIdx = (cur.wireSeq + 1) % 128
             sending = null
+            if (cur.journal == Journal.DISCRET) reponseDiscreteAttendue = p.payload.isEmpty()
         }
 
         var needAck = false
         if (p.payload.isNotEmpty()) {
             if (p.seq == lastRecv) {
-                log("Même paquet reçu une deuxième fois : on le confirme de nouveau, sans le traiter.")
+                if (!discretPaquet) log("Même paquet reçu une deuxième fois : on le confirme de nouveau, sans le traiter.")
                 needAck = true
             } else {
                 if (lastRecv == 0 && p.seq != expectedRecv) {
@@ -152,6 +164,7 @@ class SequenceLink(
                     expectedRecv += 1
                     if (expectedRecv > 255) expectedRecv = 128
                     needAck = true
+                    if (discretPaquet) reponseDiscreteAttendue = false
                     onPayload(p.payload)
                 } else {
                     log("Numéro de paquet inattendu : attendu " + expectedRecv + ", reçu " + p.seq + ".")
@@ -159,16 +172,16 @@ class SequenceLink(
             }
         }
 
-        if (needAck && (queue.isEmpty() || sending != null)) sendAckOnly()
+        if (needAck && (queue.isEmpty() || sending != null)) sendAckOnly(discretPaquet)
         if (sending == null) sendNext(nowMs)
     }
 
-    private fun sendAckOnly() {
+    private fun sendAckOnly(discret: Boolean) {
         // Numéro du dernier paquet déjà envoyé (en cours, sinon le précédent) : jamais le prochain (voir l'en-tête).
         val s = sending
         val seq = if (s != null) s.wireSeq else (sendIdx + 127) % 128
         val pkt = Protocol.buildPacket(seq, ackIdx, Protocol.SESSION_CONTROL, null)
-        log("→ accusé de réception du paquet " + ackIdx + " (numéro " + seq + ") [en-tête " + Protocol.hex(pkt) + "]")
+        if (!discret) log("→ accusé de réception du paquet " + ackIdx + " (numéro " + seq + ") [en-tête " + Protocol.hex(pkt) + "]")
         write(pkt)
     }
 
@@ -184,7 +197,13 @@ class SequenceLink(
         s.wireSeq = seq
         val pkt = Protocol.buildPacket(seq, ackIdx, s.session, s.payload)
         s.sentAt = nowMs
-        log("→ « " + s.tag + " » paquet n°" + seq + " : " + Protocol.hex(pkt))
+        when (s.journal) {
+            Journal.NORMAL -> log("→ « " + s.tag + " » paquet n°" + seq + " : " + Protocol.hex(pkt))
+            Journal.SANS_CONTENU -> log("→ « " + s.tag + " » paquet n°" + seq + " (contenu non écrit au journal)")
+            Journal.DISCRET -> {}
+        }
+        // Un envoi normal ou confidentiel : la réponse suivante doit se voir.
+        if (s.journal != Journal.DISCRET) reponseDiscreteAttendue = false
         write(pkt)
     }
 }

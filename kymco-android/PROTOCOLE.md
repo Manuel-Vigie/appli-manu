@@ -63,17 +63,20 @@ Texte : longueur sur 2 octets (petit-boutiste) puis les octets (UTF-8 pour ce qu
 | `02` | MOBILE_STATUS | écriture | heure sur 7 octets + GPS + Internet + précision GPS + batterie du téléphone + cartes (1 octet chacun ; `FF` = inconnu) |
 | `15` | APP_NOTIFICATION | écriture | texte(id appli, ASCII) + texte(nom appli) + texte(message) |
 | `20` | IS_VERSION_MATCHED | écriture | 1 octet (`01` = compatible) ; tableau de bord 2.0 seulement |
+| `13` | CALL_STATUS | écriture | 1 octet d'état (`01` appel entrant, `02` fin de sonnerie, `03` appel manqué) + texte(appelant, UTF-8) (V7, format lu dans l'appli d'origine, pas encore vérifié sur le scooter) |
+| `14` | SMS | écriture | texte(expéditeur) + texte(message), UTF-8 (V7, idem) |
+| `22` | GET_LATEST_STATUS | lecture | aucune ; la réponse (pression des pneus, températures…) reste à décoder. L'appli d'origine l'envoie toutes les 10 s : V7 s'en sert pour garder la liaison ouverte |
 
 Heure : année − 2000, mois (1–12), jour, heure, minute, seconde, jour de la semaine (lundi = 1 … dimanche = 7).
 Au démarrage, l'appli d'origine envoie : IS_VERSION_MATCHED (2.0 seulement), DEVICE_INFO, MOBILE_STATUS, PREFERENCE_SETTING, BREATHING_LIGHT, puis demande l'état de conduite.
 
 ## Autres commandes connues (non utilisées)
-`03` FILE_QUERY · `04` PREFERENCE_SETTING (unité de distance, de température, format de l'heure, lumière, luminosité, tableau par défaut, langue…) · `06` UPDATE_POI · `07` UPDATE_GROUP_MEMBER · `08` UPDATE_NAVIGATION · `09` UPDATE_WEATHER · `0A`/`0B`/`0D` transfert de fichiers · `0C` RIDING_STATUS · `0E` BREATHING_LIGHT · `13` CALL_STATUS (1 octet d'état + texte de l'appelant) · `14` SMS (texte expéditeur + texte message) · `16` à `1E`, `21` à `26` : mesures, musique, SOS, entretien, état, diagnostic, bornes de recharge…
+`03` FILE_QUERY · `04` PREFERENCE_SETTING (unité de distance, de température, format de l'heure, lumière, luminosité, tableau par défaut, langue…) · `06` UPDATE_POI · `07` UPDATE_GROUP_MEMBER · `08` UPDATE_NAVIGATION · `09` UPDATE_WEATHER · `0A`/`0B`/`0D` transfert de fichiers · `0C` RIDING_STATUS · `0E` BREATHING_LIGHT · `16` à `1E`, `21`, `23` à `26` : mesures, musique, SOS, entretien, état, diagnostic, bornes de recharge…
 Envoyées par le tableau de bord (notifications) : `C1` à `CE` (démarrage de trajet, conduite, clé, demande de l'heure `C5`, batterie `C6`, SOS `C7`, lecteur de musique `C8`, changement de réglages `C9`, blocage `CB`, recharge `CE`…).
 
 **À ne jamais envoyer depuis cette appli** : réglages d'usine, mise à jour du firmware, commandes de contrôle qualité d'usine (OQC). Elles ne sont pas dans le code d'envoi.
 
 ## À découvrir
-- Contenu de la réponse DEVICE_INFO ; valeurs de CALL_STATUS ; format de la météo, de la navigation et du transfert de photos.
+- Longueur de texte acceptée par l'écran pour un SMS, un appel ou une notification (V7 coupe à 160 caractères pour le texte, 40 pour un nom) ; ce que l'écran montre ; contenu de la réponse GET_LATEST_STATUS ; format de la météo, de la navigation et du transfert de photos.
 - Ce que fait vraiment le tableau de bord quand on lui envoie l'heure ou une notification sans les autres commandes de démarrage (?).
 - Ce qui, dans l'appli d'origine, passait par les serveurs du constructeur (météo, cartes, thèmes, mises à jour) : à remplacer ou à laisser de côté. Le Bluetooth seul n'a pas besoin du compte.

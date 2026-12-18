@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothSocket
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -20,7 +19,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -35,27 +33,17 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
-import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.GregorianCalendar
 import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
 
 /**
- * Outil d'essai : parle en Bluetooth au tableau de bord du Kymco CV3 et garde un journal détaillé de tout ce qui passe.
- * Il n'envoie que des commandes sûres (lecture des infos, heure, notification de test) : rien qui change les réglages.
+ * Écran principal : choisir le tableau de bord, se connecter, faire des essais et lire le journal.
+ * La liaison Bluetooth elle-même vit dans [Liaison] (elle continue quand l'écran se ferme) ; cet écran ne fait que l'afficher.
+ * Il n'envoie que des commandes sûres (lecture des infos, heure, notifications) : rien qui change les réglages.
  */
-class MainActivity : Activity() {
+class MainActivity : Activity(), Liaison.Ecoute {
 
-    private val spp: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val ui = Handler(Looper.getMainLooper())
-    private val writer = Executors.newSingleThreadExecutor()
-
-    private val logLignes = ArrayList<String>()
-    private val timeFmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
     private lateinit var cockpit: Cockpit
     private lateinit var spinner: Spinner
@@ -68,19 +56,8 @@ class MainActivity : Activity() {
 
     private var devices: List<BluetoothDevice> = emptyList()
 
-    @Volatile private var socket: BluetoothSocket? = null
-    @Volatile private var link: SequenceLink? = null
-    @Volatile private var accueil: Accueil? = null
-    @Volatile private var busy = false
-    @Volatile private var voulu = false
-    /** Vrai une fois « Compatible » envoyé sur cette liaison : le tableau de bord n'écoute la suite que s'il le reçoit en premier. */
-    @Volatile private var compatible = false
-
-    @Volatile private var tx = 0
-    @Volatile private var rx = 0
-
     private val refresher = Runnable {
-        val dernieres = synchronized(logLignes) { ArrayList(logLignes.takeLast(250)) }
+        val dernieres = Liaison.dernieresLignes(250)
         val sb = SpannableStringBuilder()
         for (l in dernieres) {
             val debut = sb.length
@@ -92,13 +69,20 @@ class MainActivity : Activity() {
         if (auBas) logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    private val ticker = object : Runnable {
-        override fun run() {
-            val maintenant = SystemClock.elapsedRealtime()
-            accueil?.tick(maintenant)
-            link?.tick(maintenant)
-            ui.postDelayed(this, 500)
-        }
+    // ------------------------------------------------------------------------------ Ce que la liaison nous dit
+
+    override fun etatChange(e: EtatCockpit) = appliquerEtat(e)
+
+    override fun compteursChanges(envoyes: Int, recus: Int) {
+        cockpit.setCompteurs(envoyes, recus)
+    }
+
+    override fun impulsion(fort: Boolean) {
+        cockpit.pulse(fort)
+    }
+
+    override fun journalChange() {
+        refresher.run()
     }
 
     // ------------------------------------------------------------------------------ Écran
@@ -107,6 +91,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Liaison.init(applicationContext)
         window.statusBarColor = Palette.fondHaut
         window.navigationBarColor = Palette.fondBas
 
@@ -147,6 +132,14 @@ class MainActivity : Activity() {
                 touche("Trajets GPS", Icons.ROUTE, Palette.vert, true) { startActivity(Intent(this, TrajetsActivity::class.java)) },
                 touche("Où est-il ?", Icons.PIN, Palette.rose, true) { startActivity(Intent(this, ScooterActivity::class.java)) },
             ),
+        )
+
+        // --- ce que le téléphone envoie au tableau de bord
+        contenu.addView(legende("Sur le tableau de bord"))
+        contenu.addView(
+            rangee(64f, touche("Notifications, SMS et appels", Icons.BELL, Palette.rose, false) {
+                startActivity(Intent(this, NotificationsActivity::class.java))
+            }),
         )
 
         // --- choix de l'appareil
@@ -218,16 +211,31 @@ class MainActivity : Activity() {
             cockpit.balayage()
         }
 
-        appliquerEtat(EtatCockpit.HORS_LIGNE)
+        appliquerEtat(Liaison.etat)
 
         val version = try {
             packageManager.getPackageInfo(packageName, 0).versionName
         } catch (e: Exception) {
             "?"
         }
-        journal("Kymco CV3 " + version + " – Android " + Build.VERSION.RELEASE + " – " + Build.MODEL)
+        if (Liaison.journalVide()) {
+            journal("Kymco CV3 " + version + " – Android " + Build.VERSION.RELEASE + " – " + Build.MODEL)
+        }
         chargerAppareils()
-        ui.postDelayed(ticker, 500)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // La liaison a pu continuer sans l'écran : on se remet à jour.
+        Liaison.ecoute = this
+        appliquerEtat(Liaison.etat)
+        cockpit.setCompteurs(Liaison.tx, Liaison.rx)
+        refresher.run()
+    }
+
+    override fun onStop() {
+        if (Liaison.ecoute === this) Liaison.ecoute = null
+        super.onStop()
     }
 
     override fun onResume() {
@@ -237,10 +245,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        ui.removeCallbacks(ticker)
+        // On ne coupe PAS la liaison ici : elle doit continuer écran fermé (bouton « Déconnecter » ou notification pour l'arrêter).
         ui.removeCallbacks(refresher)
-        deconnecter()
-        writer.shutdownNow()
         super.onDestroy()
     }
 
@@ -342,12 +348,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun majCompteurs() {
-        val a = tx
-        val b = rx
-        ui.post { cockpit.setCompteurs(a, b) }
-    }
-
     // ------------------------------------------------------------------------------ Journal
 
     private fun couleurLigne(l: String): Int = when {
@@ -359,24 +359,9 @@ class MainActivity : Activity() {
         else -> Palette.discret
     }
 
-    private fun journal(msg: String) {
-        synchronized(logLignes) {
-            logLignes.add(timeFmt.format(Date()) + "  " + msg)
-            if (logLignes.size > 3000) logLignes.subList(0, 1000).clear()
-        }
-        ui.removeCallbacks(refresher)
-        ui.postDelayed(refresher, 100)
-    }
+    private fun journal(msg: String) = Liaison.journal(msg)
 
-    private fun texteJournal(): String = synchronized(logLignes) {
-        val sb = StringBuilder()
-        var i = logLignes.size - 1
-        while (i >= 0 && sb.length < 60_000) {
-            sb.insert(0, logLignes[i] + "\n")
-            i--
-        }
-        sb.toString()
-    }
+    private fun texteJournal(): String = Liaison.texteJournal()
 
     private fun copierJournal() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -470,7 +455,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------------------ Connexion
 
     private fun connecter() {
-        if (busy) {
+        if (Liaison.enCours()) {
             journal("Déjà connecté ou connexion en cours.")
             return
         }
@@ -485,169 +470,15 @@ class MainActivity : Activity() {
         }
         val dev = devices[index]
         getSharedPreferences("kymco", MODE_PRIVATE).edit().putString("appareil", dev.address).apply()
-        busy = true
-        voulu = false
-        compatible = false
-        tx = 0
-        rx = 0
-        majCompteurs()
-        appliquerEtat(EtatCockpit.CONNEXION)
-        Thread { lancerConnexion(dev) }.start()
+        Liaison.connecter(dev)
     }
 
-    @SuppressLint("MissingPermission")
-    private fun lancerConnexion(dev: BluetoothDevice) {
-        var s: BluetoothSocket? = null
-        var connecte = false
-        var debutLiaison = 0L
-        try {
-            journal("Connexion à « " + dev.name + " »… (jusqu'à 15 secondes)")
-            val sock = dev.createRfcommSocketToServiceRecord(spp)
-            s = sock
-            socket = sock
-            sock.connect()
-            connecte = true
-            debutLiaison = SystemClock.elapsedRealtime()
-
-            val out = sock.outputStream
-            val commandes = Protocol.CommandStream()
-            val ecrire: (ByteArray) -> Unit = { bytes ->
-                try {
-                    writer.execute {
-                        try {
-                            out.write(bytes)
-                            out.flush()
-                        } catch (e: IOException) {
-                            journal("Erreur d'envoi : " + e.message)
-                            try {
-                                socket?.close()
-                            } catch (e2: IOException) {
-                                // déjà fermé : rien à faire
-                            }
-                        }
-                    }
-                } catch (e: RejectedExecutionException) {
-                    // l'appli se ferme
-                }
-            }
-            val l = SequenceLink(
-                write = ecrire,
-                onPayload = { charge ->
-                    for (c in commandes.feed(charge)) {
-                        journal("← " + c.toString())
-                        if (c.id == Protocol.CMD_IS_VERSION_MATCHED) {
-                            journal("Le tableau de bord a accepté l'appli : les autres boutons peuvent servir.")
-                        }
-                        rx++
-                        majCompteurs()
-                        ui.post { cockpit.pulse(true) }
-                    }
-                },
-                log = { msg -> journal(msg) },
-            )
-            link = l
-            val a = Accueil(
-                write = { bytes ->
-                    tx++
-                    majCompteurs()
-                    ecrire(bytes)
-                },
-                log = { msg -> journal(msg) },
-            )
-            accueil = a
-            appliquerEtat(EtatCockpit.EN_LIGNE)
-            ui.post { cockpit.balayage() }
-            journal("Connecté. Prise de contact avec le tableau de bord (comme l'appli d'origine)…")
-            a.demarrer(SystemClock.elapsedRealtime())
-
-            val input = sock.inputStream
-            val buf = ByteArray(4096)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                ui.post { cockpit.pulse(false) }
-                val maintenant = SystemClock.elapsedRealtime()
-                val avant = a.etat
-                val reste = a.feed(buf.copyOf(n), maintenant)
-                if (avant == Accueil.Etat.ATTENTE && a.etat == Accueil.Etat.FINI) {
-                    rx++
-                    majCompteurs()
-                    ui.post { cockpit.pulse(true) }
-                    journal("Le tableau de bord a répondu. Envoi de « Compatible » (il l'attend en premier, comme avec l'appli d'origine)…")
-                    ui.post { if (!compatible) direCompatible() }
-                }
-                if (reste.isNotEmpty()) l.feed(reste, maintenant)
-            }
-            journal("Le tableau de bord a fermé la connexion.")
-        } catch (e: IOException) {
-            journal("Connexion impossible ou coupée : " + e.message)
-        } catch (e: SecurityException) {
-            journal("Autorisation Bluetooth refusée : " + e.message)
-        } finally {
-            try {
-                s?.close()
-            } catch (e: IOException) {
-                // déjà fermé : rien à faire
-            }
-            if (connecte) {
-                val duree = (SystemClock.elapsedRealtime() - debutLiaison) / 1000L
-                journal("Liaison restée ouverte " + duree + " s.")
-            }
-            socket = null
-            link = null
-            accueil = null
-            busy = false
-            appliquerEtat(EtatCockpit.HORS_LIGNE)
-            // Coupure qu'on n'a pas demandée (scooter éteint, éloignement) : on note où le scooter est garé.
-            if (connecte && !voulu) {
-                if (ParkingStore.garerIci(this, "Bluetooth coupé", 5L * 60L * 1000L)) {
-                    journal("Place du scooter notée (voir « Où est-il ? »).")
-                }
-            }
-        }
-    }
-
-    private fun deconnecter() {
-        val s = socket
-        if (s != null) {
-            voulu = true
-            journal("Déconnexion.")
-            try {
-                s.close()
-            } catch (e: IOException) {
-                // déjà fermé : rien à faire
-            }
-        }
-    }
+    private fun deconnecter() = Liaison.deconnecter()
 
     // ------------------------------------------------------------------------------ Commandes sûres
 
     private fun envoyer(tag: String, id: Int, attr: Int, data: ByteArray) {
-        val l = link
-        if (l == null) {
-            journal("Pas connecté : touchez d'abord « Se connecter ».")
-            return
-        }
-        if (accueil?.etat == Accueil.Etat.ATTENTE) {
-            journal("Patientez : le tableau de bord n'a pas encore répondu à la prise de contact.")
-            return
-        }
-        if (id == Protocol.CMD_IS_VERSION_MATCHED) {
-            compatible = true
-        } else if (!compatible) {
-            // Constaté sur un vrai CV3 : sans « Compatible » en premier, le tableau de bord n'écoute plus après le 1er message.
-            compatible = true
-            journal("« Compatible » n'était pas encore parti : on l'envoie d'abord.")
-            l.send(
-                Protocol.buildCommand(Protocol.CMD_IS_VERSION_MATCHED, Protocol.ATTR_WRITE, byteArrayOf(1)),
-                Protocol.SESSION_CONTROL, "Dire « compatible »", SystemClock.elapsedRealtime(),
-            )
-            tx++
-        }
-        l.send(Protocol.buildCommand(id, attr, data), Protocol.SESSION_CONTROL, tag, SystemClock.elapsedRealtime())
-        tx++
-        majCompteurs()
-        cockpit.pulse(false)
+        Liaison.envoyer(tag, id, attr, data)
     }
 
     private fun lireInfos() {
@@ -678,9 +509,8 @@ class MainActivity : Activity() {
         envoyer("Dire « compatible »", Protocol.CMD_IS_VERSION_MATCHED, Protocol.ATTR_WRITE, byteArrayOf(1))
     }
 
-    /** Même ordre que l'appli d'origine au démarrage : « compatible », infos, heure. */
+    /** Même ordre que l'appli d'origine au démarrage : « compatible » (parti tout seul en premier si besoin), infos, heure. */
     private fun demarrageComplet() {
-        if (!compatible) direCompatible()
         lireInfos()
         envoyerHeure()
     }

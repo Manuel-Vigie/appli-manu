@@ -1,0 +1,94 @@
+package fr.kymco
+
+import android.app.Notification
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Telephony
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+
+/**
+ * Reçoit les notifications du téléphone (une fois l'« Accès aux notifications » donné) et envoie au tableau de bord
+ * celles que Manuel a choisies : les SMS, et les applis cochées dans « Notifications ».
+ * Les textes ne sont jamais écrits au journal.
+ */
+class NotifService : NotificationListenerService() {
+    private val doublons = Messages.Doublons()
+
+    override fun onCreate() {
+        super.onCreate()
+        Liaison.init(applicationContext)
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        try {
+            traiter(sbn)
+        } catch (e: Exception) {
+            Liaison.journal("Notification ignorée (erreur " + e.javaClass.simpleName + ").")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun dernierMessage(extras: Bundle): CharSequence? {
+        val liste = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
+        val dernier = liste.lastOrNull() as? Bundle ?: return null
+        return dernier.getCharSequence("text")
+    }
+
+    private fun nomAppli(paquet: String): String = try {
+        val pm = applicationContext.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(paquet, 0)).toString()
+    } catch (e: PackageManager.NameNotFoundException) {
+        paquet
+    }
+
+    private fun traiter(sbn: StatusBarNotification) {
+        val ctx = applicationContext
+        if (!Reglages.notifications(ctx)) return
+        val paquet = sbn.packageName ?: return
+        if (paquet == packageName) return
+        val n = sbn.notification ?: return
+        // Pas les groupes (les messages sont déjà comptés un par un), ni la musique, la navigation, les téléchargements…
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
+        if (n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return
+        // Les appels sont suivis à part (l'état du téléphone).
+        if (n.category == Notification.CATEGORY_CALL) return
+
+        val smsParDefaut = try {
+            Telephony.Sms.getDefaultSmsPackage(ctx)
+        } catch (e: Exception) {
+            null
+        }
+        val estSms = paquet == smsParDefaut
+        if (estSms) {
+            if (!Reglages.sms(ctx)) return
+        } else if (!Reglages.appliActive(ctx, paquet)) {
+            return
+        }
+
+        val extras = n.extras ?: return
+        val titre = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        var texte = extras.getCharSequence(Notification.EXTRA_TEXT)
+        val lignes = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.toList()
+        if (texte.isNullOrBlank()) texte = dernierMessage(extras)
+        val masquer = Reglages.masquerTexte(ctx)
+
+        if (estSms) {
+            val corps = if (!texte.isNullOrBlank()) texte else lignes?.joinToString(" ")
+            if (corps.isNullOrBlank() && titre.isNullOrBlank()) return
+            val sms = Messages.sms(titre, corps, masquer)
+            if (doublons.deja(paquet + "|" + sms.expediteur + "|" + sms.message, SystemClock.elapsedRealtime())) return
+            Liaison.envoyerSms(sms.expediteur, sms.message)
+            return
+        }
+
+        val complet = if (masquer) Messages.couper(titre ?: "", Messages.MAX_TEXTE)
+        else Messages.texteNotification(titre, texte, lignes)
+        if (complet.isEmpty()) return
+        if (doublons.deja(paquet + "|" + complet, SystemClock.elapsedRealtime())) return
+        val nom = Messages.couper(nomAppli(paquet), Messages.MAX_NOM)
+        Liaison.envoyerNotificationAppli(Messages.identifiantAppli(paquet, n.category), nom, complet)
+    }
+}

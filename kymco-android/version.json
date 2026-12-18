@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V6",
+  "version": "V7",
   "date": "18/12/2026",
   "nouveautes": [
+    "Les appels, les SMS et les notifications du téléphone s'affichent sur le tableau de bord, même écran éteint (bouton « Notifications, SMS et appels »). La liaison reste ouverte en arrière-plan et se garde en vie toute seule.",
     "« Compatible » part tout seul à la connexion (le tableau de bord n'écoutait pas la suite sans lui). Infos, heure et notification répondent maintenant l'une après l'autre. Le journal note aussi combien de temps la liaison reste ouverte.",
     "Messages envoyés l'un après l'autre : le tableau de bord ne répondait qu'au premier. Le « accusé de réception » seul porte maintenant le bon numéro. Le journal note aussi plus de détails pour comprendre.",
-    "Connexion corrigée : l'appli fait d'abord le « bonjour » du tableau de bord (comme l'appli d'origine), sans quoi il ne répondait à rien. Le journal s'ouvre aussi sur ses dernières lignes.",
-    "Trois nouveautés : Entretien (carnet des pièces avec rappels par km et par date), Trajets GPS (enregistre la route avec le GPS du téléphone, trace colorée selon la vitesse, partage en fichier GPX) et « Où est-il ? » (la place du scooter avec une boussole)."
+    "Connexion corrigée : l'appli fait d'abord le « bonjour » du tableau de bord (comme l'appli d'origine), sans quoi il ne répondait à rien. Le journal s'ouvre aussi sur ses dernières lignes."
   ],
   "pastille": false,
   "fichiers": []

@@ -29,8 +29,16 @@ object Protocol {
     // Seules commandes que cette appli envoie (volontairement peu : rien qui touche aux réglages d'usine ni au firmware).
     const val CMD_MOBILE_STATUS = 0x02
     const val CMD_DEVICE_INFO = 0x05
+    const val CMD_CALL_STATUS = 0x13
+    const val CMD_SMS = 0x14
     const val CMD_APP_NOTIFICATION = 0x15
     const val CMD_IS_VERSION_MATCHED = 0x20
+    const val CMD_GET_LATEST_STATUS = 0x22
+
+    /** États d'un appel pour CALL_STATUS (lus dans l'appli d'origine). */
+    const val APPEL_ENTRANT = 1
+    const val APPEL_FIN_SONNERIE = 2
+    const val APPEL_MANQUE = 3
 
     /** Noms des commandes connues, pour rendre le journal lisible. */
     private val names = mapOf(
@@ -246,6 +254,22 @@ object Protocol {
         out[t.size + 2] = gpsAccuracy.toByte()
         out[t.size + 3] = battery.toByte()
         out[t.size + 4] = map.toByte()
+        return out
+    }
+
+    /** SMS : expéditeur puis texte du message (UTF-8, chacun précédé de sa longueur). */
+    fun sms(expediteur: String, message: String): ByteArray {
+        val a = lenString(expediteur, Charsets.UTF_8)
+        val b = lenString(message, Charsets.UTF_8)
+        return a + b
+    }
+
+    /** État d'un appel : 1 octet d'état (voir APPEL_*), puis le nom ou le numéro de l'appelant (UTF-8). */
+    fun etatAppel(statut: Int, appelant: String): ByteArray {
+        val a = lenString(appelant, Charsets.UTF_8)
+        val out = ByteArray(1 + a.size)
+        out[0] = statut.toByte()
+        System.arraycopy(a, 0, out, 1, a.size)
         return out
     }
 

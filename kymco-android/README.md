@@ -2,7 +2,7 @@
 
 Outil d'essai, **non officiel**, pour parler au tableau de bord d'un Kymco CV3 en Bluetooth, sans passer par l'appli KYMCO Noodoe (qui s'arrête le 1er janvier 2027).
 
-**État : version 0.6.0. La partie Bluetooth marche sur un vrai CV3 (essai du 18/12/2026) : connexion, prise de contact, « Compatible », « Lire infos », « Heure » et « Notification » reçoivent leur réponse. Reste à confirmer ce qui s'affiche vraiment sur l'écran du scooter** (les trois fonctions du téléphone ci-dessous n'en ont pas besoin). Tout vient de la lecture de l'appli d'origine (voir `PROTOCOLE.md`). Le journal de l'écran sert justement à voir ce que le tableau de bord répond vraiment, pour corriger la suite.
+**État : version 0.7.0. La partie Bluetooth marche sur un vrai CV3 (essais du 18/12/2026) : connexion, prise de contact, « Compatible », « Lire infos », « Heure » reçoivent leur réponse, et la notification d'essai s'affiche sur l'écran du scooter. Nouveau en V7, pas encore essayé sur le scooter : appels, SMS et notifications réels, liaison gardée en arrière-plan** (les trois fonctions du téléphone ci-dessous n'en ont pas besoin). Tout vient de la lecture de l'appli d'origine (voir `PROTOCOLE.md`). Le journal de l'écran sert justement à voir ce que le tableau de bord répond vraiment, pour corriger la suite.
 
 ## Apparence
 Fond de tableau de bord sombre, grand compteur animé (l'aiguille balaie le cadran à l'ouverture et à la connexion, bondit à chaque message échangé avec le scooter), boutons en relief 3D qui s'enfoncent quand on les touche, journal en couleurs. Tout est dessiné dans l'appli, sans image ni bibliothèque.
@@ -14,6 +14,15 @@ Trois tuiles sous le compteur, qui marchent sans être connecté au scooter :
 - **Où est-il ?** : la place du scooter est notée à la fin d'un trajet, quand le Bluetooth se coupe, ou à la main (« Je me gare ici »). Affiche la distance et une boussole ; ouvre Maps ou l'itinéraire à pied.
 
 Les autorisations demandées : position (précise) et notifications. Tout reste sur le téléphone ; toujours pas d'Internet. Les cartes ne sont pas téléchargées par l'appli : Maps s'ouvre à part si on le demande.
+
+## Téléphone → tableau de bord (V7)
+Bouton « Notifications, SMS et appels » :
+- **Appels** : appel entrant (avec le nom du contact, sinon le numéro), fin de sonnerie quand on décroche, appel manqué.
+- **SMS** : les messages reçus dans l'appli SMS du téléphone.
+- **Applis** : les notifications des applis cochées dans la liste (WhatsApp, Messenger, Telegram et Signal cochées au départ).
+- Option « Cacher le texte » : le tableau de bord ne montre que qui écrit (l'écran du scooter se voit de l'extérieur).
+- La liaison reste ouverte écran éteint ou appli fermée, grâce à une petite notification « Liaison active » (bouton Déconnecter) ; un message de lecture toutes les 10 s la garde en vie, comme l'appli d'origine.
+- Autorisations : « Accès aux notifications » (réglage Android à donner à la main ; avec une appli installée à la main, Android 13 demande d'abord « Autoriser les paramètres restreints » dans les infos de l'appli), téléphone + journal d'appels + contacts (pour l'appelant), notifications. Tout reste sur le téléphone : Bluetooth seulement, jamais d'Internet. Les textes des messages ne sont jamais écrits au journal.
 
 ## Ce que fait la partie Bluetooth (V1)
 - Fait d'abord la « prise de contact » de l'appli d'origine (demande d'infos au format brut, réponse lue et résumée dans le journal), puis laisse envoyer les autres commandes.
@@ -27,10 +36,10 @@ Les autorisations demandées : position (précise) et notifications. Tout reste 
 ## Ce qu'elle ne fait pas (volontairement)
 - Aucune commande qui change les réglages du scooter (réglages d'usine, mise à jour du firmware, mode usine) : elles ne sont même pas dans le code d'envoi.
 - Pas d'Internet : aucune autorisation réseau, rien ne quitte le téléphone. Pas de compte Kymco/Noodoe nécessaire.
-- Pas encore : météo, navigation, photos du tableau de bord, vrais appels/SMS/notifications du téléphone.
+- Pas encore : météo, navigation, photos du tableau de bord, reconnexion automatique quand le scooter s'allume.
 
 ## Installer
-1. Sur le téléphone, ouvrir https://github.com/Manuel-Vigie/appli-manu/releases et télécharger `KymcoCV3.apk` (version `kymco-v0.6.0`).
+1. Sur le téléphone, ouvrir https://github.com/Manuel-Vigie/appli-manu/releases et télécharger `KymcoCV3.apk` (version `kymco-v0.7.0`).
 2. L'ouvrir et autoriser l'installation depuis cette source. Une nouvelle version s'installe par-dessus l'ancienne.
 3. **Garder l'appli Noodoe** installée. Avant un essai : dans Noodoe, « Forcer l'arrêt » (Réglages Android > Applis > Noodoe), car le tableau de bord ne parle qu'à une appli à la fois.
 4. Le tableau de bord doit déjà être associé au téléphone (réglages Bluetooth). Ne pas le dissocier, ne pas le réinitialiser, ne pas l'associer à un autre téléphone : il ne retient que le dernier.
@@ -40,6 +49,6 @@ Il contient la réponse du tableau de bord, qui peut comporter des identifiants 
 
 ## Compilation
 Faite par GitHub Actions (`.github/workflows/kymco-android.yml`) : tests du protocole, puis APK publié dans Releases (`kymco-v<version>`, fichier `KymcoCV3.apk`). Même clé de signature publique que les autres applis Android du dépôt.
-Pas de bibliothèque externe : seulement Android et Kotlin. `Protocol.kt` et `SequenceLink.kt` n'utilisent pas Android et sont testés sur ordinateur (`app/src/test`).
+Pas de bibliothèque externe : seulement Android et Kotlin. `Protocol.kt`, `SequenceLink.kt` et `Messages.kt` n'utilisent pas Android et sont testés sur ordinateur (`app/src/test`).
 
 Voir aussi `JOURNAL.md`, `PROTOCOLE.md`, `NOTICE.md`.
