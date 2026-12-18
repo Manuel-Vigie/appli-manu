@@ -2,7 +2,7 @@
 
 Outil d'essai, **non officiel**, pour parler au tableau de bord d'un Kymco CV3 en Bluetooth, sans passer par l'appli KYMCO Noodoe (qui s'arrête le 1er janvier 2027).
 
-**État : version 0.4.0. La partie Bluetooth n'a jamais été essayée sur un vrai scooter** (les trois fonctions du téléphone ci-dessous n'en ont pas besoin). Tout vient de la lecture de l'appli d'origine (voir `PROTOCOLE.md`). Le journal de l'écran sert justement à voir ce que le tableau de bord répond vraiment, pour corriger la suite.
+**État : version 0.4.0. La partie Bluetooth a été essayée une première fois le 18/12/2026 sur un vrai CV3 : connexion, prise de contact et « Lire infos » fonctionnent ; le reste (heure, notification) reste à essayer** (les trois fonctions du téléphone ci-dessous n'en ont pas besoin). Tout vient de la lecture de l'appli d'origine (voir `PROTOCOLE.md`). Le journal de l'écran sert justement à voir ce que le tableau de bord répond vraiment, pour corriger la suite.
 
 ## Apparence
 Fond de tableau de bord sombre, grand compteur animé (l'aiguille balaie le cadran à l'ouverture et à la connexion, bondit à chaque message échangé avec le scooter), boutons en relief 3D qui s'enfoncent quand on les touche, journal en couleurs. Tout est dessiné dans l'appli, sans image ni bibliothèque.
