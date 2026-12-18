@@ -143,7 +143,7 @@ class ProtocolTest {
         assertEquals(0, s.feed(unhex("0102")).size)
         assertEquals(0, s.feed(unhex("A55A0509")).size)
         assertEquals(0, s.feed(unhex("00000400")).size)
-        val r = s.feed(unhex("000000" + "00010203"))
+        val r = s.feed(unhex("0000" + "00010203"))
         assertEquals(1, r.size)
         assertEquals(0x05, r[0].id)
         assertEquals(0x09, r[0].attr)
