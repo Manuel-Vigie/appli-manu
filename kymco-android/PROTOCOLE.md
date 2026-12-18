@@ -89,3 +89,24 @@ Envoyées par le tableau de bord (notifications) : `C1` à `CE` (démarrage de t
 - Retour au réglage d'origine : l'appli d'origine sait supprimer une création (attribut « supprimer » / `startDeleteCreationTask`).
 - À découvrir avant d'envoyer quoi que ce soit : format exact de `creation.cfg` pour chaque widget, noms et tailles des images, déroulé exact de la négociation et des accusés (les créations venaient aussi des serveurs de Noodoe, qui ferment). Il n'y a pas d'essai en lecture seule pour savoir ce qui est installé. Marche prudente : 1) lire `C1` / `CA` (déjà reçus, ils disent quelle page tourne) ; 2) lire le détail exact de la négociation `0A` et de ses accusés ; 3) seulement avec l'accord de Manuel, une suppression de création sur la destination météo (retour à l'écran d'origine) ; 4) un paquet minimal copié sur la création d'origine ; 5) nos propres images.
 
+### Transfert de fichiers : format des messages (décodé le 18/12/2026, lu dans l'appli d'origine, rien essayé)
+Tous les nombres sont **petit-boutistes**. « u16 » = 2 octets, « s32 » = 4 octets. Les données suivent l'entête habituelle `A5 5A id attr 00 00 longueur(4)`.
+
+**`0A` FILE_TRANSFER_NEGOTIATE (écriture), 27 octets de données**
+| octets | contenu |
+|---|---|
+| 2 | numéro de tâche (u16) |
+| 2 | type : 1 = données, 2 = fichier |
+| 2 | destination (0x0300 = météo, voir plus haut) |
+| 4 | taille totale (s32) si type fichier ; 4 zéros si type données |
+| 1 | action : 1 début, 2 suite, 3 fin, 4 supprimer, 5 remise à zéro, 6 annuler |
+| 16 | identifiant du contenu : texte hexadécimal converti en octets, complété de zéros ; s'il est vide : un délai en secondes (s32 puis 12 zéros), ou région · affichage du réseau · type d'interface de navigation (1 octet chacun puis 13 zéros), ou 16 zéros |
+Réponse du tableau de bord (`0A`) : numéro de tâche (u16) puis état de la tâche (1 octet).
+
+**`0B` FILE_TRANSFER_CONTROL (écriture)** : numéro de tâche (u16) · opération (1 mise à jour, 2 fin de mise à jour, 3 suppression, 4 annulation ; sur 2 octets) · numéro de transfert du fichier (u16) · 16 octets : la somme MD5 du fichier, ou, sans MD5, le numéro du fichier (u16) suivi de 14 zéros · somme CRC32 du fichier entier (4 octets) · taille du fichier (s32) · nom de fichier de destination (texte avec sa longueur ; 2 octets à zéro s'il n'y en a pas).
+Réponse du tableau de bord (`0B`) : numéro de tâche (u16), numéro de transfert (u16), nombre d'octets reçus (s32).
+
+**`0D` FILE_TRANSFER (écriture)** : entête de 6 octets = numéro de tâche (u16) · numéro de transfert (u16) · la valeur 1 (u16), puis les données du fichier. Morceaux de 11 816 octets au plus (11 818 arrondis au multiple de 4 inférieur) ; au plus 6 fichiers en même temps ; l'appli attend l'accusé du tableau de bord avant d'envoyer la suite.
+
+À confirmer : l'ordre exact (négociation « début » → contrôle « mise à jour » par fichier → morceaux → contrôle « fin » → négociation « fin »), le sens du délai de 20 s sans réponse, le nom des fichiers d'une création, et le contenu exact de chaque widget dans `creation.cfg` (le JSON est écrit par Gson à partir de chaque widget : position `centerX`/`centerY`, `width`/`height`, `scale`, `alpha`, `visible`, couleur et police pour les textes, liste d'images…).
+
