@@ -13,6 +13,7 @@ import kotlin.math.roundToInt
  */
 object Meteo {
     const val PREVISIONS = 3
+    const val HEURES_AFFICHEES = 12
     const val LIEU_MAX = 32
     const val INCONNU = 255
 
@@ -28,14 +29,40 @@ object Meteo {
     const val CIEL_NEIGE = 8
     const val CIEL_INCONNU = 9
 
-    /** Une prévision : température en °C (pour l'écran du téléphone) et type de ciel. */
-    class Prevision(val tempC: Double, val ciel: Int)
+    /**
+     * Une prévision : température en °C et type de ciel (pour le scooter), puis ce que seul l'écran du téléphone montre :
+     * heure locale « 2026-12-18T15:00 », risque de pluie en % (-1 si inconnu), rafales en km/h (-1 si inconnu), jour ou nuit.
+     */
+    class Prevision(
+        val tempC: Double,
+        val ciel: Int,
+        val heure: String = "",
+        val pluie: Int = -1,
+        val rafales: Int = -1,
+        val jour: Boolean = true,
+    )
 
-    /** Ce qu'on envoie : lieu, indice de qualité de l'air (déjà arrondi, voir [categorieAir]), maintenant, puis les heures suivantes. */
-    class Donnees(val lieu: String, val air: Int, val maintenant: Prevision, val suivantes: List<Prevision>)
+    /**
+     * Ce qu'on lit : lieu, indice de qualité de l'air (déjà arrondi, voir [categorieAir]), maintenant,
+     * les 3 heures suivantes (pour le scooter) et les 12 prochaines heures (pour l'écran du téléphone).
+     */
+    class Donnees(
+        val lieu: String,
+        val air: Int,
+        val maintenant: Prevision,
+        val suivantes: List<Prevision>,
+        val heures: List<Prevision> = emptyList(),
+    )
 
     /** Une ligne du tableau par heure donné par Open-Meteo : heure locale « 2026-12-18T14:00 ». */
-    class Horaire(val heure: String, val tempC: Double, val wmo: Int)
+    class Horaire(
+        val heure: String,
+        val tempC: Double,
+        val wmo: Int,
+        val pluie: Int = -1,
+        val rafales: Int = -1,
+        val jour: Boolean = true,
+    )
 
     /** Codes météo de l'OMM (ceux d'Open-Meteo) vers les types de ciel du tableau de bord. */
     fun cielDepuisWmo(code: Int): Int = when (code) {
@@ -133,7 +160,8 @@ object Meteo {
      * Les deux textes sont au même format : l'ordre alphabétique est l'ordre du temps.
      */
     fun prochainesHeures(heures: List<Horaire>, maintenant: String, n: Int): List<Prevision> =
-        heures.filter { it.heure > maintenant }.take(n).map { Prevision(it.tempC, cielDepuisWmo(it.wmo)) }
+        heures.filter { it.heure > maintenant }.take(n)
+            .map { Prevision(it.tempC, cielDepuisWmo(it.wmo), it.heure, it.pluie, it.rafales, it.jour) }
 
     /** Une phrase pour l'écran : « 6 °C, nuageux ». */
     fun resume(p: Prevision): String = p.tempC.roundToInt().toString() + " °C, " + nomCiel(p.ciel).lowercase()
@@ -146,5 +174,64 @@ object Meteo {
         300 -> "très mauvais"
         500 -> "dangereux"
         else -> "inconnu"
+    }
+
+    /** « 2026-12-18T07:00 » devient « 7 h » ; vide si le texte n'a pas ce format. */
+    fun heureCourte(heure: String): String {
+        if (heure.length < 13 || heure[10] != 'T') return ""
+        val h = heure.substring(11, 13).trimStart('0')
+        return (if (h.isEmpty()) "0" else h) + " h"
+    }
+
+    /** Vrai si ce moment est mouillé : pluie, orage ou neige annoncés, ou au moins 60 % de risque de pluie. */
+    fun mouille(p: Prevision): Boolean =
+        p.ciel == CIEL_PLUIE_LEGERE || p.ciel == CIEL_PLUIE || p.ciel == CIEL_ORAGE || p.ciel == CIEL_NEIGE || p.pluie >= 60
+
+    private fun typeMouille(p: Prevision): String = when (p.ciel) {
+        CIEL_ORAGE -> "Orage prévu"
+        CIEL_NEIGE -> "Neige prévue"
+        else -> "Pluie prévue"
+    }
+
+    /** Le mot utile à un motard sur les prochaines heures : pluie, gel, vent. Vide s'il n'y a aucune prévision. */
+    fun conseil(heures: List<Prevision>): String {
+        if (heures.isEmpty()) return ""
+        val sb = StringBuilder()
+        val i = heures.indexOfFirst { mouille(it) }
+        when {
+            i == 0 -> sb.append(typeMouille(heures[0])).append(" dans l'heure qui vient.")
+            i > 0 -> {
+                sb.append(typeMouille(heures[i]))
+                val h = heureCourte(heures[i].heure)
+                if (h.isNotEmpty()) sb.append(" vers ").append(h)
+                sb.append('.')
+            }
+            else -> sb.append("Pas de pluie annoncée dans les ").append(heures.size).append(" prochaines heures.")
+        }
+        val mini = heures.minOf { it.tempC }
+        if (mini <= 2.0) sb.append(" Gel possible (").append(mini.roundToInt()).append(" °C).")
+        val vent = heures.maxOf { it.rafales }
+        if (vent >= 50) sb.append(" Rafales jusqu'à ").append(vent).append(" km/h.")
+        return sb.toString()
+    }
+
+    /** « 13° pluie légère » : court, pour le message sur le tableau de bord. */
+    fun resumeCourt(p: Prevision): String = p.tempC.roundToInt().toString() + "° " + nomCiel(p.ciel).lowercase()
+
+    /**
+     * Le petit message pour l'écran du scooter : lieu, temps actuel, puis à peu près dans 3, 6 et 9 heures.
+     * Exemple : « Aix-en-Provence : 13° pluie légère. À 17 h : 12° pluie. À 20 h : 10° nuageux. »
+     */
+    fun messageTableau(d: Donnees): String {
+        val sb = StringBuilder()
+        if (d.lieu.isNotBlank()) sb.append(d.lieu.trim()).append(" : ")
+        sb.append(resumeCourt(d.maintenant))
+        for (n in intArrayOf(3, 6, 9)) {
+            val p = d.heures.getOrNull(n - 1) ?: continue
+            val h = heureCourte(p.heure)
+            sb.append(". ").append(if (h.isEmpty()) "Dans $n h" else "À $h").append(" : ").append(resumeCourt(p))
+        }
+        sb.append('.')
+        return sb.toString()
     }
 }

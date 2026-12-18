@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V13",
+  "version": "V14",
   "date": "18/12/2026",
   "nouveautes": [
+    "Météo plus complète : un écran avec le lieu, de vraies icônes (soleil, nuages, pluie, orage…) et les 12 prochaines heures avec le risque de pluie, le vent et le gel.",
     "Météo sur le tableau de bord (bouton « Météo ») : température, ciel et 3 prévisions lus gratuitement sur Open-Meteo, envoyés à la connexion puis toutes les 30 minutes.",
     "Numéro de version relevé à 12 (un essai V11 est installé sur le téléphone) ; le contenu est celui de la V10. Sert à voir la vraie raison du refus d'installation par Android.",
-    "La mise à jour s'installe toute seule après le téléchargement : à l'ouverture de l'appli, il ne reste que la fenêtre de confirmation d'Android.",
-    "Le numéro de version s'affiche en haut à droite (pastille ↻ V9) et un seul bouton « Mettre à jour » cherche, télécharge puis installe."
+    "La mise à jour s'installe toute seule après le téléchargement : à l'ouverture de l'appli, il ne reste que la fenêtre de confirmation d'Android."
   ],
   "pastille": false,
   "fichiers": []

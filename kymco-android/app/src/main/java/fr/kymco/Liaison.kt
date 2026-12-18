@@ -66,6 +66,7 @@ object Liaison {
     @Volatile private var dernierAvertissement = 0L
     @Volatile private var prochaineMeteo = 0L
     @Volatile private var meteoEnCours = false
+    @Volatile private var messageMeteoEnvoye = false
 
     fun init(contexte: Context) {
         if (ctx == null) ctx = contexte.applicationContext
@@ -203,7 +204,9 @@ object Liaison {
         meteoEnCours = true
         Thread {
             try {
-                val r = MeteoEnvoi.actualiser(c, true, false)
+                val veutMessage = Reglages.meteoMessage(c) && !messageMeteoEnvoye
+                val r = MeteoEnvoi.actualiser(c, true, false, veutMessage)
+                if (veutMessage && r.messageEnvoye) messageMeteoEnvoye = true
                 prochaineMeteo = SystemClock.elapsedRealtime() + (if (r.envoyee) INTERVALLE_METEO_MS else RETENTE_METEO_MS)
                 if (!r.envoyee) journal("Météo non envoyée : " + r.message)
             } catch (e: Exception) {
@@ -262,6 +265,7 @@ object Liaison {
                             pret = true
                             prochaineGarde = SystemClock.elapsedRealtime() + INTERVALLE_GARDE_MS
                             prochaineMeteo = SystemClock.elapsedRealtime() + DELAI_METEO_MS
+                            messageMeteoEnvoye = false
                         }
                         rx++
                         majCompteurs()

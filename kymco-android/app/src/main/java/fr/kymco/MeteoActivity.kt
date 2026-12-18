@@ -5,31 +5,72 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * Météo sur le tableau de bord : lecture sur Open-Meteo (gratuit, sans compte), envoi au scooter
- * à la connexion puis toutes les 30 minutes. Cet écran sert à essayer et à régler.
+ * Météo : un écran lisible sur le téléphone (lieu, grande icône, 12 prochaines heures, pluie et vent), et l'envoi au
+ * tableau de bord du scooter à la connexion puis toutes les 30 minutes. Source : Open-Meteo (gratuit, sans compte).
  */
 class MeteoActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var etatPosition: TextView
-    private lateinit var texteMeteo: TextView
     private lateinit var etatEnvoi: TextView
+
+    private lateinit var iconeGrande: IconeCiel
+    private lateinit var titreLieu: TextView
+    private lateinit var tempGrande: TextView
+    private lateinit var cielTexte: TextView
+    private lateinit var detail: TextView
+    private lateinit var conseil: TextView
+    private lateinit var grilleHeures: LinearLayout
 
     @Volatile private var occupe = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Liaison.init(applicationContext)
-        val page = Ui.page(this, "MÉTÉO", "Température et ciel sur le tableau de bord", Palette.bleu)
+        val page = Ui.page(this, "MÉTÉO", "Le temps qu'il fait, et dans les heures qui viennent", Palette.bleu)
         val contenu = page.contenu
 
+        // --- maintenant
+        val carte = Ui.panneau(this)
+        val haut = LinearLayout(this)
+        haut.orientation = LinearLayout.HORIZONTAL
+        haut.gravity = Gravity.CENTER_VERTICAL
+        iconeGrande = IconeCiel(this)
+        haut.addView(iconeGrande, LinearLayout.LayoutParams(Ui.dpi(92f), Ui.dpi(92f)))
+        val colonne = LinearLayout(this)
+        colonne.orientation = LinearLayout.VERTICAL
+        colonne.setPadding(Ui.dpi(12f), 0, 0, 0)
+        titreLieu = Ui.texte(this, "", 18f, Palette.texte, true)
+        tempGrande = Ui.texte(this, "", 38f, Palette.texte, true)
+        cielTexte = Ui.texte(this, "", 15f, Palette.discret, false)
+        colonne.addView(titreLieu)
+        colonne.addView(tempGrande)
+        colonne.addView(cielTexte)
+        haut.addView(colonne, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        carte.addView(haut, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        detail = Ui.texte(this, "", 13f, Palette.discret, false)
+        detail.setPadding(0, Ui.dpi(8f), 0, 0)
+        carte.addView(detail)
+        conseil = Ui.texte(this, "", 14f, Palette.cyan, true)
+        conseil.setPadding(0, Ui.dpi(6f), 0, 0)
+        carte.addView(conseil)
+        contenu.addView(carte, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+
+        // --- les heures qui viennent
+        contenu.addView(Ui.legende(this, "Les 12 prochaines heures"))
+        grilleHeures = Ui.panneau(this)
+        contenu.addView(grilleHeures, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+
+        // --- position
         contenu.addView(Ui.legende(this, "Position"))
         val pos = Ui.panneau(this)
         etatPosition = Ui.texte(this, "", 13f, Palette.discret, false)
@@ -40,16 +81,11 @@ class MeteoActivity : Activity() {
         )
         contenu.addView(pos, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
-        contenu.addView(Ui.legende(this, "Dernière météo lue"))
-        val lue = Ui.panneau(this)
-        texteMeteo = Ui.texte(this, "", 14f, Palette.texte, false)
-        lue.addView(texteMeteo)
+        // --- essais
+        contenu.addView(Ui.legende(this, "Tableau de bord du scooter"))
         etatEnvoi = Ui.texte(this, "", 13f, Palette.discret, false)
-        etatEnvoi.setPadding(0, Ui.dpi(8f), 0, 0)
-        lue.addView(etatEnvoi)
-        contenu.addView(lue, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
-
-        contenu.addView(Ui.legende(this, "Essais"))
+        etatEnvoi.setPadding(Ui.dpi(4f), 0, 0, Ui.dpi(8f))
+        contenu.addView(etatEnvoi)
         contenu.addView(
             Ui.rangee(
                 this, 72f,
@@ -57,25 +93,41 @@ class MeteoActivity : Activity() {
                 Ui.touche(this, "Envoyer au scooter", Icons.PLAY, Palette.bleu, true) { lancer(true) },
             ),
         )
+        contenu.addView(
+            Ui.rangee(
+                this, 72f,
+                Ui.touche(this, "Essayer le message écrit", Icons.BELL, Palette.rose, true) { essaiMessage() },
+            ),
+            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
+        )
 
+        // --- réglages
         contenu.addView(Ui.legende(this, "Envoi automatique"))
         val reglage = Ui.panneau(this)
         val s = Switch(this)
-        s.text = "À la connexion, puis toutes les 30 minutes"
+        s.text = "Météo à la connexion, puis toutes les 30 minutes"
         s.textSize = 15f
         s.setTextColor(Palette.texte)
         s.isChecked = Reglages.meteoAuto(this)
         s.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(8f))
         s.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_auto", c) }
         reglage.addView(s)
+        val m = Switch(this)
+        m.text = "Aussi un message écrit à la connexion (lieu et heures suivantes)"
+        m.textSize = 15f
+        m.setTextColor(Palette.texte)
+        m.isChecked = Reglages.meteoMessage(this)
+        m.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(8f))
+        m.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_message", c) }
+        reglage.addView(m)
         contenu.addView(reglage, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         val note = Ui.texte(
             this,
             "La météo vient d'Open-Meteo, un service gratuit et sans compte. Seule votre position, arrondie à environ 1 km, " +
-                "est envoyée sur Internet pour la demander. Les températures partent en degrés Fahrenheit comme dans l'appli d'origine : " +
-                "le tableau de bord les affiche selon son réglage. Les prévisions sont celles des 3 prochaines heures. " +
-                "Ce format n'est pas encore vérifié sur le scooter : dites-moi ce que l'écran affiche.",
+                "est envoyée sur Internet pour la demander. Le tableau de bord dessine lui-même ses icônes : il reçoit le type de temps, " +
+                "la température et les 3 prochaines heures. Il n'a pas de place pour écrire le lieu : le message écrit sert à ça " +
+                "(il s'affiche comme une notification, à la connexion seulement).",
             12f, Palette.discret, false,
         )
         note.setPadding(Ui.dpi(4f), Ui.dpi(6f), 0, 0)
@@ -88,6 +140,8 @@ class MeteoActivity : Activity() {
         super.onResume()
         majPosition()
         afficher()
+        val ancien = System.currentTimeMillis() - MeteoEnvoi.derniereHeure > 10L * 60_000L
+        if (!occupe && ParkingStore.aPermissionPosition(this) && (MeteoEnvoi.derniere == null || ancien)) lancer(false)
     }
 
     private fun majPosition() {
@@ -112,6 +166,7 @@ class MeteoActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         majPosition()
+        if (!occupe && ParkingStore.aPermissionPosition(this)) lancer(false)
     }
 
     private fun lancer(envoyer: Boolean) {
@@ -121,7 +176,7 @@ class MeteoActivity : Activity() {
         etatEnvoi.setTextColor(Palette.discret)
         Thread {
             val r = try {
-                MeteoEnvoi.actualiser(applicationContext, envoyer, true)
+                MeteoEnvoi.actualiser(applicationContext, envoyer, true, envoyer && Reglages.meteoMessage(applicationContext))
             } catch (e: Exception) {
                 null
             }
@@ -141,21 +196,102 @@ class MeteoActivity : Activity() {
         }.start()
     }
 
+    /** Envoie tout de suite le petit message écrit, pour voir ce qu'il donne sur l'écran du scooter. */
+    private fun essaiMessage() {
+        val d = MeteoEnvoi.derniere
+        if (d == null) {
+            etatEnvoi.text = "Touchez d'abord « Lire la météo »."
+            etatEnvoi.setTextColor(Palette.ambre)
+            return
+        }
+        if (!Liaison.connecte()) {
+            etatEnvoi.text = "Le scooter n'est pas connecté."
+            etatEnvoi.setTextColor(Palette.ambre)
+            return
+        }
+        etatEnvoi.text = Meteo.messageTableau(d)
+        etatEnvoi.setTextColor(Palette.discret)
+        Thread {
+            val ok = try {
+                MeteoEnvoi.envoyerMessage(d)
+            } catch (e: Exception) {
+                false
+            }
+            ui.post {
+                if (isDestroyed) return@post
+                etatEnvoi.text = (if (ok) "Message envoyé : regardez l'écran du scooter. " else "Envoi impossible. ") + Meteo.messageTableau(d)
+                etatEnvoi.setTextColor(if (ok) Palette.vert else Palette.ambre)
+            }
+        }.start()
+    }
+
     private fun afficher() {
         val d = MeteoEnvoi.derniere
         if (d == null) {
-            texteMeteo.text = "Rien de lu pour l'instant. Touchez « Lire la météo »."
+            iconeGrande.regler(Meteo.CIEL_INCONNU, true)
+            titreLieu.text = "Pas encore de météo"
+            tempGrande.text = ""
+            cielTexte.text = if (ParkingStore.aPermissionPosition(this)) "Lecture en cours…" else "Autorisez la position plus bas."
+            detail.text = ""
+            conseil.text = ""
+            grilleHeures.removeAllViews()
+            grilleHeures.addView(Ui.texte(this, "Les heures s'afficheront ici.", 13f, Palette.discret, false))
             return
         }
+        val m = d.maintenant
+        iconeGrande.regler(m.ciel, m.jour)
+        titreLieu.text = if (d.lieu.isNotBlank()) d.lieu else "Votre position"
+        tempGrande.text = m.tempC.roundToInt().toString() + " °C"
+        cielTexte.text = Meteo.nomCiel(m.ciel)
         val heure = SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date(MeteoEnvoi.derniereHeure))
         val sb = StringBuilder()
-        sb.append("Lue à ").append(heure)
-        if (d.lieu.isNotBlank()) sb.append(" · ").append(d.lieu)
-        sb.append("\nMaintenant : ").append(Meteo.resume(d.maintenant))
-        for (i in d.suivantes.indices) {
-            sb.append("\nDans ").append(i + 1).append(" h : ").append(Meteo.resume(d.suivantes[i]))
+        if (m.rafales >= 0) sb.append("Rafales ").append(m.rafales).append(" km/h · ")
+        sb.append("Air : ").append(Meteo.nomAir(d.air)).append(" · Lu à ").append(heure)
+        detail.text = sb.toString()
+        conseil.text = Meteo.conseil(d.heures)
+        construireHeures(d)
+    }
+
+    private fun construireHeures(d: Meteo.Donnees) {
+        grilleHeures.removeAllViews()
+        if (d.heures.isEmpty()) {
+            grilleHeures.addView(Ui.texte(this, "Pas de prévision reçue.", 13f, Palette.discret, false))
+            return
         }
-        sb.append("\nQualité de l'air : ").append(Meteo.nomAir(d.air))
-        texteMeteo.text = sb.toString()
+        var i = 0
+        while (i < d.heures.size) {
+            val ligne = LinearLayout(this)
+            ligne.orientation = LinearLayout.HORIZONTAL
+            for (j in 0 until 6) {
+                ligne.addView(colonneHeure(d.heures.getOrNull(i + j)), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+            }
+            val lp = LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP)
+            if (i > 0) lp.topMargin = Ui.dpi(10f)
+            grilleHeures.addView(ligne, lp)
+            i += 6
+        }
+        val note = Ui.texte(this, "Sous chaque heure : température, puis risque de pluie.", 11f, Palette.discret, false)
+        note.setPadding(0, Ui.dpi(8f), 0, 0)
+        grilleHeures.addView(note)
+    }
+
+    private fun colonneHeure(p: Meteo.Prevision?): LinearLayout {
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        c.gravity = Gravity.CENTER_HORIZONTAL
+        if (p == null) return c
+        val h = Ui.texte(this, Meteo.heureCourte(p.heure), 12f, Palette.discret, false)
+        h.gravity = Gravity.CENTER
+        c.addView(h)
+        val ic = IconeCiel(this)
+        ic.regler(p.ciel, p.jour)
+        c.addView(ic, LinearLayout.LayoutParams(Ui.dpi(34f), Ui.dpi(34f)))
+        val t = Ui.texte(this, p.tempC.roundToInt().toString() + "°", 14f, Palette.texte, true)
+        t.gravity = Gravity.CENTER
+        c.addView(t)
+        val pl = Ui.texte(this, if (p.pluie >= 10) p.pluie.toString() + " %" else " ", 11f, Palette.cyan, false)
+        pl.gravity = Gravity.CENTER
+        c.addView(pl)
+        return c
     }
 }

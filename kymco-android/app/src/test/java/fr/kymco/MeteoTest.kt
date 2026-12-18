@@ -130,4 +130,74 @@ class MeteoTest {
         assertEquals("bon", Meteo.nomAir(50))
         assertEquals("inconnu", Meteo.nomAir(255))
     }
+
+    private fun h(heure: String, t: Double, ciel: Int, pluie: Int = -1, rafales: Int = -1) =
+        Meteo.Prevision(t, ciel, "2026-12-18T$heure:00", pluie, rafales, true)
+
+    @Test
+    fun heuresSuivantesGardentPluieVentEtJour() {
+        val liste = listOf(
+            Meteo.Horaire("2026-12-18T14:00", 7.0, 61, 80, 35, false),
+            Meteo.Horaire("2026-12-18T15:00", 8.0, 0),
+        )
+        val p = Meteo.prochainesHeures(liste, "2026-12-18T13:15", 12)
+        assertEquals(2, p.size)
+        assertEquals("2026-12-18T14:00", p[0].heure)
+        assertEquals(80, p[0].pluie)
+        assertEquals(35, p[0].rafales)
+        assertEquals(false, p[0].jour)
+        assertEquals(-1, p[1].pluie)
+        assertEquals(true, p[1].jour)
+    }
+
+    @Test
+    fun heureCourteSansZeroInutile() {
+        assertEquals("7 h", Meteo.heureCourte("2026-12-18T07:00"))
+        assertEquals("15 h", Meteo.heureCourte("2026-12-18T15:00"))
+        assertEquals("0 h", Meteo.heureCourte("2026-12-18T00:00"))
+        assertEquals("", Meteo.heureCourte(""))
+        assertEquals("", Meteo.heureCourte("pas une heure"))
+    }
+
+    @Test
+    fun conseilPluieDansLesHeures() {
+        val l = listOf(
+            h("15", 12.0, Meteo.CIEL_NUAGEUX, 10),
+            h("16", 12.0, Meteo.CIEL_NUAGEUX, 30),
+            h("17", 11.0, Meteo.CIEL_PLUIE, 90),
+        )
+        assertEquals("Pluie prévue vers 17 h.", Meteo.conseil(l))
+        assertEquals("Pluie prévue dans l'heure qui vient.", Meteo.conseil(listOf(h("15", 12.0, Meteo.CIEL_PLUIE_LEGERE, 70))))
+        assertEquals("Orage prévu vers 16 h.", Meteo.conseil(listOf(h("15", 12.0, Meteo.CIEL_CLAIR), h("16", 12.0, Meteo.CIEL_ORAGE))))
+        assertEquals("Neige prévue dans l'heure qui vient.", Meteo.conseil(listOf(h("15", 5.0, Meteo.CIEL_NEIGE))))
+        // un fort risque de pluie compte même si le ciel est « nuageux »
+        assertEquals("Pluie prévue vers 16 h.", Meteo.conseil(listOf(h("15", 12.0, Meteo.CIEL_NUAGEUX, 20), h("16", 12.0, Meteo.CIEL_NUAGEUX, 60))))
+    }
+
+    @Test
+    fun conseilSansPluieAvecGelEtVent() {
+        val sec = listOf(h("15", 9.0, Meteo.CIEL_CLAIR, 0), h("16", 8.0, Meteo.CIEL_CLAIR, 0))
+        assertEquals("Pas de pluie annoncée dans les 2 prochaines heures.", Meteo.conseil(sec))
+        val froid = listOf(h("22", 2.0, Meteo.CIEL_CLAIR, 0, 20), h("23", 0.6, Meteo.CIEL_CLAIR, 0, 55))
+        assertEquals(
+            "Pas de pluie annoncée dans les 2 prochaines heures. Gel possible (1 °C). Rafales jusqu'à 55 km/h.",
+            Meteo.conseil(froid),
+        )
+        assertEquals("", Meteo.conseil(emptyList()))
+    }
+
+    @Test
+    fun messagePourLEcranDuScooter() {
+        val suivantes = (1..12).map { n -> Meteo.Prevision(12.0 - n / 2.0, if (n < 4) Meteo.CIEL_PLUIE else Meteo.CIEL_NUAGEUX, "2026-12-18T%02d:00".format(14 + n % 10)) }
+        val d = Meteo.Donnees("Aix-en-Provence", 50, Meteo.Prevision(13.0, Meteo.CIEL_PLUIE_LEGERE), suivantes.take(3), suivantes)
+        val m = Meteo.messageTableau(d)
+        assertEquals(
+            "Aix-en-Provence : 13° pluie légère. À 17 h : 11° pluie. À 20 h : 9° nuageux. À 23 h : 8° nuageux.",
+            m,
+        )
+        assertEquals(true, m.length <= Messages.MAX_TEXTE)
+        // sans lieu ni prévisions : juste le temps actuel
+        val seul = Meteo.messageTableau(Meteo.Donnees("", 255, Meteo.Prevision(6.4, Meteo.CIEL_CLAIR), emptyList()))
+        assertEquals("6° dégagé.", seul)
+    }
 }

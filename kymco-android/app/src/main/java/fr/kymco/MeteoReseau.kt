@@ -8,6 +8,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -15,6 +16,7 @@ import java.net.URL
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /**
  * Météo gratuite d'Open-Meteo (sans compte ni clé) pour remplacer les serveurs de l'appli d'origine.
@@ -43,25 +45,50 @@ object MeteoReseau {
         }
     }
 
-    /** Température et ciel maintenant, puis les 3 heures suivantes ; qualité de l'air si elle est disponible. */
+    /** Valeur entière d'une case du tableau Open-Meteo, ou -1 si le tableau ou la case manque. */
+    private fun entier(a: JSONArray?, i: Int): Int =
+        if (a == null || i >= a.length() || a.isNull(i)) -1 else a.getDouble(i).roundToInt()
+
+    /** Température et ciel maintenant, puis les 12 prochaines heures (les 3 premières partent au scooter) ; qualité de l'air si disponible. */
     fun chercher(ctx: Context, lat: Double, lon: Double): Meteo.Donnees {
         val position = "?latitude=" + coord(lat) + "&longitude=" + coord(lon)
         val j = JSONObject(
-            lire(PREVISION + position + "&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_days=2&timezone=auto"),
+            lire(
+                PREVISION + position +
+                    "&current=temperature_2m,weather_code,is_day,wind_gusts_10m" +
+                    "&hourly=temperature_2m,weather_code,precipitation_probability,wind_gusts_10m,is_day" +
+                    "&forecast_days=2&timezone=auto&wind_speed_unit=kmh",
+            ),
         )
         val cur = j.getJSONObject("current")
-        val maintenant = Meteo.Prevision(cur.getDouble("temperature_2m"), Meteo.cielDepuisWmo(cur.getInt("weather_code")))
+        val maintenant = Meteo.Prevision(
+            cur.getDouble("temperature_2m"), Meteo.cielDepuisWmo(cur.getInt("weather_code")),
+            cur.optString("time", ""), -1,
+            if (cur.isNull("wind_gusts_10m")) -1 else cur.optDouble("wind_gusts_10m", -1.0).roundToInt(),
+            cur.optInt("is_day", 1) != 0,
+        )
         val h = j.getJSONObject("hourly")
         val temps = h.getJSONArray("time")
         val t = h.getJSONArray("temperature_2m")
         val c = h.getJSONArray("weather_code")
+        val pluie = h.optJSONArray("precipitation_probability")
+        val rafales = h.optJSONArray("wind_gusts_10m")
+        val jour = h.optJSONArray("is_day")
         val heures = ArrayList<Meteo.Horaire>()
         for (i in 0 until temps.length()) {
             if (t.isNull(i) || c.isNull(i)) continue
-            heures.add(Meteo.Horaire(temps.getString(i), t.getDouble(i), c.getInt(i)))
+            heures.add(
+                Meteo.Horaire(
+                    temps.getString(i), t.getDouble(i), c.getInt(i),
+                    entier(pluie, i), entier(rafales, i), entier(jour, i) != 0,
+                ),
+            )
         }
-        val suivantes = Meteo.prochainesHeures(heures, cur.getString("time"), Meteo.PREVISIONS)
-        return Meteo.Donnees(nomDuLieu(ctx, lat, lon), qualiteAir(lat, lon), maintenant, suivantes)
+        val prochaines = Meteo.prochainesHeures(heures, cur.getString("time"), Meteo.HEURES_AFFICHEES)
+        return Meteo.Donnees(
+            nomDuLieu(ctx, lat, lon), qualiteAir(lat, lon), maintenant,
+            prochaines.take(Meteo.PREVISIONS), prochaines,
+        )
     }
 
     /** Catégorie de qualité de l'air (voir Meteo.categorieAir) ; « inconnu » si le service ne répond pas. */
@@ -167,7 +194,7 @@ object MeteoPosition {
 
 /** Lit la météo puis l'envoie au tableau de bord. À appeler depuis un fil d'arrière-plan. */
 object MeteoEnvoi {
-    class Resultat(val envoyee: Boolean, val message: String, val donnees: Meteo.Donnees?)
+    class Resultat(val envoyee: Boolean, val message: String, val donnees: Meteo.Donnees?, val messageEnvoye: Boolean = false)
 
     @Volatile var derniere: Meteo.Donnees? = null
         private set
@@ -176,7 +203,11 @@ object MeteoEnvoi {
     @Volatile var dernierMessage: String = ""
         private set
 
-    fun actualiser(ctx: Context, envoyer: Boolean, positionFraiche: Boolean): Resultat {
+    /**
+     * Lit la météo ; l'envoie au tableau de bord si `envoyer` ; ajoute le petit message écrit (lieu et heures suivantes)
+     * si `avecMessage`. `Resultat.messageEnvoye` dit si ce message est bien parti.
+     */
+    fun actualiser(ctx: Context, envoyer: Boolean, positionFraiche: Boolean, avecMessage: Boolean = false): Resultat {
         val c = ctx.applicationContext
         val p = (if (positionFraiche) MeteoPosition.fraiche(c, 20_000L) else null) ?: MeteoPosition.trouver(c)
         if (p == null) {
@@ -196,11 +227,24 @@ object MeteoEnvoi {
         if (!Liaison.connecte()) return fin(false, "Lue, mais le scooter n'est pas connecté. " + resume, d)
         Liaison.journal(resume)
         val ok = Liaison.envoyer("Météo", Protocol.CMD_UPDATE_WEATHER, Protocol.ATTR_WRITE, Meteo.charge(d), SequenceLink.Journal.NORMAL, false)
-        return fin(ok, if (ok) "Envoyée au tableau de bord. " + resume else "Envoi impossible. " + resume, d)
+        var message = false
+        if (ok && avecMessage) {
+            try {
+                Thread.sleep(1_500L)
+            } catch (e: InterruptedException) {
+                // on envoie quand même
+            }
+            message = envoyerMessage(d)
+        }
+        return fin(ok, if (ok) "Envoyée au tableau de bord. " + resume else "Envoi impossible. " + resume, d, message)
     }
 
-    private fun fin(ok: Boolean, msg: String, d: Meteo.Donnees?): Resultat {
+    /** Le petit message écrit pour l'écran du scooter (lieu, temps, heures suivantes). Le texte n'est pas écrit au journal. */
+    fun envoyerMessage(d: Meteo.Donnees): Boolean =
+        Liaison.envoyerNotificationAppli("fr.kymco.meteo", "Météo", Messages.couper(Meteo.messageTableau(d), Messages.MAX_TEXTE))
+
+    private fun fin(ok: Boolean, msg: String, d: Meteo.Donnees?, messageEnvoye: Boolean = false): Resultat {
         dernierMessage = msg
-        return Resultat(ok, msg, d)
+        return Resultat(ok, msg, d, messageEnvoye)
     }
 }
