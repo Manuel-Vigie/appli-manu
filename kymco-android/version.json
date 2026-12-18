@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V4",
+  "version": "V5",
   "date": "18/12/2026",
   "nouveautes": [
+    "Messages envoyés l'un après l'autre : le tableau de bord ne répondait qu'au premier. Le « accusé de réception » seul porte maintenant le bon numéro. Le journal note aussi plus de détails pour comprendre.",
     "Connexion corrigée : l'appli fait d'abord le « bonjour » du tableau de bord (comme l'appli d'origine), sans quoi il ne répondait à rien. Le journal s'ouvre aussi sur ses dernières lignes.",
     "Trois nouveautés : Entretien (carnet des pièces avec rappels par km et par date), Trajets GPS (enregistre la route avec le GPS du téléphone, trace colorée selon la vitesse, partage en fichier GPX) et « Où est-il ? » (la place du scooter avec une boussole).",
-    "Nouvelle apparence : fond de tableau de bord sombre, grand compteur animé (l'aiguille bondit à chaque message du scooter), boutons en relief 3D qui s'enfoncent quand on les touche, journal en couleurs, nouvelle icône.",
-    "Première version d'essai : se connecte au tableau de bord du Kymco CV3 en Bluetooth, lit ses infos, lui envoie l'heure et une notification de test, et garde un journal à partager."
+    "Nouvelle apparence : fond de tableau de bord sombre, grand compteur animé (l'aiguille bondit à chaque message du scooter), boutons en relief 3D qui s'enfoncent quand on les touche, journal en couleurs, nouvelle icône."
   ],
   "pastille": false,
   "fichiers": []

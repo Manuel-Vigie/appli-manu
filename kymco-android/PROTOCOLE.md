@@ -35,6 +35,14 @@ Numéros : le téléphone utilise 0 à 127, le tableau de bord 128 à 255 (retou
 - Un paquet est acquitté quand le numéro d'accusé reçu égale le numéro du paquet en vol. **Détail de l'appli d'origine** : l'accusé est lu même sans octet de contrôle `40` (valeur 0 par défaut) ; c'est ce qui acquitte le tout premier paquet (numéro 0).
 - Paquet reçu avec charge au numéro attendu : livré, puis acquitté, soit dans le prochain paquet envoyé, soit par un paquet « accusé » seul (sans charge) s'il n'y a rien d'autre à envoyer. Même numéro reçu deux fois : ignoré. Notre appli accepte le numéro du premier paquet reçu, quel qu'il soit, pour se recaler.
 
+### Numéro d'un accusé seul : constaté sur un vrai CV3 (18/12/2026)
+- **Le tableau de bord compte le numéro d'un accusé seul.** Essai V4 : message n°0 (accepté) → réponse du tableau de bord → notre accusé seul portait le numéro 1 (= « le prochain », comme fait l'appli d'origine quand rien n'est en cours) → le vrai message suivant, numéro 1 aussi, restait sans aucune réponse (pas même l'accusé du tableau de bord), message renvoyé ou non, pendant plus d'une minute. Vérifié avec « Heure » puis « Notification », « Compatible », « Lire infos ».
+- Même série de messages envoyée **à la file** (« Démarrage complet », comme l'appli d'origine au démarrage) : tout passe. Là, le 2e message part dès l'accusé du 1er (numéro 1, sans accusé dedans), et notre accusé seul pour la 1re réponse arrive PENDANT que le n°1 est en vol, avec le numéro 1 : le tableau de bord le prend pour un doublon et l'ignore.
+- Règle retenue (V5) : un accusé seul porte le numéro du dernier paquet déjà envoyé (celui en vol s'il y en a un, sinon le précédent ; 127 si rien n'est encore parti), jamais le prochain. À vérifier sur le scooter ; si le tableau de bord ignorait alors aussi l'accusé qu'il contient, il renverrait sa réponse (visible dans le journal : « Même paquet reçu une deuxième fois ») et la V5 le confirme à nouveau.
+- Si rien ne répond après le renvoi, la V5 essaie le même message avec le numéro +1 puis +2 (une fois par liaison) et retient le bon numéro s'il est accepté.
+- Le tableau de bord, lui, met en tête de ses accusés seuls le numéro du paquet en vol, ou le prochain s'il n'y en a pas (ex. 129 après sa réponse 128). Il peut mettre deux commandes dans un même paquet (réponse + notification `0xCA`).
+- La liaison se ferme d'elle-même environ une minute sans échange réussi (constaté trois fois) : il faudra sans doute un message régulier pour la garder ouverte (pas encore fait).
+
 ## Couche « commande » (dans la charge)
 | Octets | Contenu |
 |---|---|

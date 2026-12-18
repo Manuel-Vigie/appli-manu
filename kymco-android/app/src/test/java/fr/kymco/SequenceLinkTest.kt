@@ -44,9 +44,9 @@ class SequenceLinkTest {
         // Le tableau de bord répond (paquet 128, accusé 0 sans octet de contrôle) : notre paquet 0 est acquitté.
         b.recevoir(PAQUET_APPAREIL_128, 100)
         assertEquals(listOf(REPONSE), b.charges)
-        // Et nous acquittons sa réponse : numéro suivant (1), accusé 128.
+        // Et nous acquittons sa réponse : accusé 128, avec le numéro du dernier paquet envoyé (0), jamais le prochain (1).
         assertEquals(2, b.ecritures.size)
-        assertEquals("5AFF09004001800000", b.ecritures[1])
+        assertEquals("5AFF09004000800000", b.ecritures[1])
     }
 
     @Test
@@ -68,29 +68,86 @@ class SequenceLinkTest {
         b.envoyer(unhex(INFOS), 0)
         b.recevoir(PAQUET_APPAREIL_128, 100)
         b.recevoir(PAQUET_APPAREIL_128, 200)
-        assertEquals(1, b.charges.size)
-        assertEquals(2, b.ecritures.size)
+        assertEquals(1, b.charges.size) // traité une seule fois
+        assertEquals(3, b.ecritures.size) // mais confirmé de nouveau
+        assertEquals(b.ecritures[1], b.ecritures[2])
     }
 
     @Test
-    fun renvoiApresTroisSecondesPuisAbandon() {
+    fun renvoiPuisAutresNumerosPuisAbandon() {
         val b = Banc()
         b.envoyer(unhex(INFOS), 0)
         b.lien.tick(2999)
         assertEquals(1, b.ecritures.size)
-        b.lien.tick(3000)
+        b.lien.tick(3000) // renvoi à l'identique
         assertEquals(2, b.ecritures.size)
         assertEquals(b.ecritures[0], b.ecritures[1])
         b.lien.tick(5999)
         assertEquals(2, b.ecritures.size)
-        b.lien.tick(6000)
-        assertEquals(2, b.ecritures.size)
-        assertTrue(b.textes.any { it.contains("abandon") })
+        b.lien.tick(6000) // même message avec le numéro +1
+        assertEquals(3, b.ecritures.size)
+        assertEquals(1, Protocol.parsePacket(unhex(b.ecritures[2]))!!.seq)
+        b.lien.tick(9000) // puis +2
+        assertEquals(4, b.ecritures.size)
+        assertEquals(2, Protocol.parsePacket(unhex(b.ecritures[3]))!!.seq)
+        b.lien.tick(11999)
+        assertEquals(4, b.ecritures.size)
+        b.lien.tick(12000)
+        assertEquals(4, b.ecritures.size)
+        assertEquals(1, b.textes.count { it.contains("abandon") })
 
         // Après l'abandon, le numéro n'a pas avancé : le prochain envoi repart avec le même numéro.
-        b.envoyer(unhex(INFOS), 7000)
+        b.envoyer(unhex(INFOS), 13000)
+        assertEquals(5, b.ecritures.size)
+        assertEquals(b.ecritures[0], b.ecritures[4])
+        // Les autres numéros ne sont essayés qu'une fois par liaison : ensuite, un renvoi puis l'abandon.
+        b.lien.tick(16000)
+        assertEquals(6, b.ecritures.size)
+        b.lien.tick(19000)
+        assertEquals(6, b.ecritures.size)
+        assertEquals(2, b.textes.count { it.contains("abandon") })
+    }
+
+    @Test
+    fun autreNumeroRetenuSiLeTableauDeBordLAccepte() {
+        val b = Banc()
+        b.envoyer(unhex(INFOS), 0)
+        b.recevoir("5AFF09000080000000", 10) // accusé 0
+        b.envoyer(unhex(STATUT), 1000) // part avec le numéro 1
+        b.lien.tick(4000) // renvoi du numéro 1
+        b.lien.tick(7000) // essai du numéro 2
+        assertEquals(2, Protocol.parsePacket(unhex(b.ecritures.last()))!!.seq)
+
+        b.lien.feed(Protocol.buildPacket(128, 2, 0, null), 7100) // le tableau de bord accuse le numéro 2
+        assertTrue(b.textes.any { it.contains("attendait le numéro 2") })
+        b.envoyer(unhex(INFOS), 8000)
+        assertEquals(3, Protocol.parsePacket(unhex(b.ecritures.last()))!!.seq)
+    }
+
+    @Test
+    fun accuseSeulNePrendPasLeNumeroDuProchainPaquet() {
+        // Le tableau de bord compte le numéro d'un accusé seul : s'il portait le « 1 », notre vrai paquet n°1 serait ignoré.
+        val b = Banc()
+        b.envoyer(unhex(INFOS), 0)
+        b.recevoir(PAQUET_APPAREIL_128, 100)
+        assertEquals(0, Protocol.parsePacket(unhex(b.ecritures[1]))!!.seq)
+        b.envoyer(unhex(STATUT), 1000)
+        assertEquals(1, Protocol.parsePacket(unhex(b.ecritures[2]))!!.seq)
+    }
+
+    @Test
+    fun accuseSeulPendantUnEnvoiGardeLeNumeroDuPaquetEnCours() {
+        // Comme l'appli d'origine (et l'essai « Démarrage complet » qui a marché) : le 2e paquet part dès l'accusé du 1er.
+        val b = Banc()
+        b.envoyer(unhex(INFOS), 0)
+        b.envoyer(unhex(STATUT), 0)
+        b.recevoir("5AFF09004080000000", 50) // accusé 0 (octet de contrôle présent)
+        assertEquals(2, b.ecritures.size)
+        b.recevoir(PAQUET_APPAREIL_128, 60) // réponse au 1er, pendant que le 2e est en vol
         assertEquals(3, b.ecritures.size)
-        assertEquals(b.ecritures[0], b.ecritures[2])
+        val accuse = Protocol.parsePacket(unhex(b.ecritures[2]))!!
+        assertEquals(1, accuse.seq)
+        assertEquals(128, accuse.ack)
     }
 
     @Test
@@ -134,7 +191,8 @@ class SequenceLinkTest {
         val b = Banc()
         b.recevoir(PAQUET_APPAREIL_130, 0)
         assertEquals(listOf(REPONSE), b.charges)
-        assertEquals(listOf("5AFF09004000820000"), b.ecritures)
+        // Rien n'a encore été envoyé : le « dernier numéro envoyé » est celui d'avant 0, soit 127.
+        assertEquals(listOf("5AFF0900407F820000"), b.ecritures)
     }
 
     @Test

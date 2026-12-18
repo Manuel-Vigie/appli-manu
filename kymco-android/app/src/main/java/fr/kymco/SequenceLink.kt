@@ -9,6 +9,11 @@ package fr.kymco
  *  - ceux du tableau de bord vont de 128 à 255 ;
  *  - un paquet avec charge reçu au bon numéro est acquitté soit dans notre prochain paquet, soit par un paquet « accusé » seul.
  *
+ * Écart volontaire (essai sur un vrai CV3, 18/12/2026) : le tableau de bord compte le numéro d'un paquet « accusé » seul.
+ * Si cet accusé porte le numéro du PROCHAIN paquet (ce que fait l'appli d'origine quand rien n'est en cours), le vrai paquet
+ * suivant, qui porte le même numéro, est ignoré. Notre accusé seul porte donc le numéro du dernier paquet déjà envoyé
+ * (celui en cours s'il y en a un, comme l'appli d'origine), jamais le prochain.
+ *
  * Aucune dépendance à Android : les écritures, les messages et l'horloge sont fournis de l'extérieur.
  */
 class SequenceLink(
@@ -18,10 +23,15 @@ class SequenceLink(
 ) {
     companion object {
         const val ACK_TIMEOUT_MS = 3000L
+
+        /** Si rien ne répond après le renvoi : on essaie les numéros « +1 » puis « +2 » (même message sûr), une seule fois par liaison. */
+        private val AUTRES_NUMEROS = intArrayOf(1, 2)
     }
 
     private class Pending(val payload: ByteArray, val session: Int, val tag: String) {
         var retried = false
+        var essai = -1
+        var wireSeq = 0
         var sentAt = 0L
     }
 
@@ -32,6 +42,7 @@ class SequenceLink(
     private val queue = ArrayDeque<Pending>()
     private var sending: Pending? = null
     private var buf = ByteArray(0)
+    private var autresNumerosEssayes = false
 
     /** Met un message en file d'attente ; il part dès que le précédent est acquitté. */
     @Synchronized
@@ -45,14 +56,20 @@ class SequenceLink(
     fun tick(nowMs: Long) {
         val s = sending ?: return
         if (nowMs - s.sentAt < ACK_TIMEOUT_MS) return
-        if (s.retried) {
-            log("Pas de réponse du tableau de bord à « " + s.tag + " » : abandon.")
-            sending = null
-            sendNext(nowMs)
-        } else {
+        if (!s.retried) {
             s.retried = true
             log("Pas de réponse à « " + s.tag + " » : nouvel envoi.")
             transmit(s, nowMs)
+        } else if (!autresNumerosEssayes && s.essai + 1 < AUTRES_NUMEROS.size) {
+            s.essai += 1
+            log("Pas de réponse à « " + s.tag + " » : essai avec le numéro de paquet +" + AUTRES_NUMEROS[s.essai] +
+                " (au cas où le tableau de bord en attendrait un autre).")
+            transmit(s, nowMs)
+        } else {
+            log("Pas de réponse du tableau de bord à « " + s.tag + " » : abandon.")
+            if (s.essai >= 0) autresNumerosEssayes = true
+            sending = null
+            sendNext(nowMs)
         }
     }
 
@@ -102,7 +119,8 @@ class SequenceLink(
             return
         }
         log("← paquet n°" + p.seq + (if (p.control == Protocol.CONTROL_ACK) " (accuse " + p.ack + ")" else "") +
-            (if (p.payload.isEmpty()) " sans contenu" else " : " + Protocol.hex(p.payload)))
+            (if (p.payload.isEmpty()) " sans contenu" else " : " + Protocol.hex(p.payload)) +
+            " [en-tête " + Protocol.hex(raw.copyOfRange(0, Protocol.PACKET_HEADER_LEN)) + "]")
         if (!p.checksumOk) {
             log("Somme de contrôle fausse : paquet ignoré.")
             return
@@ -110,17 +128,18 @@ class SequenceLink(
 
         // Accusé de réception de notre paquet en cours. (Comme l'appli d'origine : l'accusé 0 sert aussi quand l'octet de contrôle est à 0.)
         val cur = sending
-        if (cur != null && p.ack == sendIdx) {
+        if (cur != null && p.ack == cur.wireSeq) {
             log("Accusé de réception reçu pour « " + cur.tag + " ».")
-            sendIdx += 1
-            if (sendIdx > 127) sendIdx = 0
+            if (cur.essai >= 0) log("Le tableau de bord attendait le numéro " + cur.wireSeq + " : on continue à partir de là.")
+            sendIdx = (cur.wireSeq + 1) % 128
             sending = null
         }
 
         var needAck = false
         if (p.payload.isNotEmpty()) {
             if (p.seq == lastRecv) {
-                log("Même paquet reçu une deuxième fois : ignoré.")
+                log("Même paquet reçu une deuxième fois : on le confirme de nouveau, sans le traiter.")
+                needAck = true
             } else {
                 if (lastRecv == 0 && p.seq != expectedRecv) {
                     // Premier paquet du tableau de bord : on s'aligne sur son numéro (l'appli d'origine l'aurait refusé).
@@ -145,8 +164,11 @@ class SequenceLink(
     }
 
     private fun sendAckOnly() {
-        val pkt = Protocol.buildPacket(sendIdx, ackIdx, Protocol.SESSION_CONTROL, null)
-        log("→ accusé de réception du paquet " + ackIdx)
+        // Numéro du dernier paquet déjà envoyé (en cours, sinon le précédent) : jamais le prochain (voir l'en-tête).
+        val s = sending
+        val seq = if (s != null) s.wireSeq else (sendIdx + 127) % 128
+        val pkt = Protocol.buildPacket(seq, ackIdx, Protocol.SESSION_CONTROL, null)
+        log("→ accusé de réception du paquet " + ackIdx + " (numéro " + seq + ") [en-tête " + Protocol.hex(pkt) + "]")
         write(pkt)
     }
 
@@ -158,9 +180,11 @@ class SequenceLink(
     }
 
     private fun transmit(s: Pending, nowMs: Long) {
-        val pkt = Protocol.buildPacket(sendIdx, ackIdx, s.session, s.payload)
+        val seq = if (s.essai >= 0) (sendIdx + AUTRES_NUMEROS[s.essai]) % 128 else sendIdx
+        s.wireSeq = seq
+        val pkt = Protocol.buildPacket(seq, ackIdx, s.session, s.payload)
         s.sentAt = nowMs
-        log("→ « " + s.tag + " » paquet n°" + sendIdx + " : " + Protocol.hex(pkt))
+        log("→ « " + s.tag + " » paquet n°" + seq + " : " + Protocol.hex(pkt))
         write(pkt)
     }
 }
