@@ -20,6 +20,8 @@ class SequenceLink(
     private val write: (ByteArray) -> Unit,
     private val onPayload: (ByteArray) -> Unit,
     private val log: (String) -> Unit,
+    /** Appelé (sous verrou : ne rien faire de long) chaque fois qu'un de nos paquets vient d'être acquitté. */
+    private val onAccuse: () -> Unit = {},
 ) {
     companion object {
         const val ACK_TIMEOUT_MS = 3000L
@@ -56,6 +58,10 @@ class SequenceLink(
         queue.addLast(Pending(payload, session, tag, journal))
         if (sending == null) sendNext(nowMs)
     }
+
+    /** Vrai si un paquet attend encore d'être envoyé ou acquitté. */
+    @Synchronized
+    fun occupe(): Boolean = sending != null || queue.isNotEmpty()
 
     /** À appeler régulièrement (toutes les ~500 ms) pour gérer l'attente des accusés de réception. */
     @Synchronized
@@ -145,6 +151,7 @@ class SequenceLink(
             sendIdx = (cur.wireSeq + 1) % 128
             sending = null
             if (cur.journal == Journal.DISCRET) reponseDiscreteAttendue = p.payload.isEmpty()
+            onAccuse()
         }
 
         var needAck = false

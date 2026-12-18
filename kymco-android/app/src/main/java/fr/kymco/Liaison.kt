@@ -67,6 +67,11 @@ object Liaison {
     @Volatile private var prochaineMeteo = 0L
     @Volatile private var meteoEnCours = false
     @Volatile private var messageMeteoEnvoye = false
+    @Volatile private var envoi: EnvoiCreation? = null
+
+    /** Dernier envoi de page (ou retour à l'écran d'origine) : résultat et phrase simple, pour l'écran « Météo ». */
+    @Volatile var envoiMessage: String = ""
+    @Volatile var envoiResultat: EnvoiCreation.Resultat? = null
 
     fun init(contexte: Context) {
         if (ctx == null) ctx = contexte.applicationContext
@@ -167,6 +172,7 @@ object Liaison {
             val maintenant = SystemClock.elapsedRealtime()
             accueil?.tick(maintenant)
             link?.tick(maintenant)
+            envoi?.pomper(maintenant)
             garder(maintenant)
             meteoSiBesoin(maintenant)
             if (busy) ui.postDelayed(this, 500)
@@ -197,6 +203,11 @@ object Liaison {
     private fun meteoSiBesoin(maintenant: Long) {
         val c = ctx ?: return
         if (!pret || meteoEnCours || maintenant < prochaineMeteo) return
+        if (envoiEnCours()) {
+            // Pas de météo automatique pendant l'envoi d'une page : on ne mélange rien.
+            prochaineMeteo = maintenant + 30_000L
+            return
+        }
         if (!Reglages.meteoAuto(c)) {
             prochaineMeteo = maintenant + 60_000L
             return
@@ -274,12 +285,17 @@ object Liaison {
                             prochaineMeteo = SystemClock.elapsedRealtime() + DELAI_METEO_MS
                             messageMeteoEnvoye = false
                         }
+                        if (c.id == Transfert.CMD_NEGOCIATION || c.id == Transfert.CMD_CONTROLE || c.id == Transfert.CMD_DONNEES) {
+                            // Réponse d'envoi de page : traitée sur le fil principal (jamais sous le verrou de la liaison).
+                            ui.post { envoi?.surReponse(c, SystemClock.elapsedRealtime()) }
+                        }
                         rx++
                         majCompteurs()
                         if (!calme) impulsion(true)
                     }
                 },
                 log = { msg -> journal(msg) },
+                onAccuse = { ui.post { envoi?.pomper(SystemClock.elapsedRealtime()) } },
             )
             link = l
             val a = Accueil(
@@ -329,6 +345,10 @@ object Liaison {
             if (connecte) {
                 val duree = (SystemClock.elapsedRealtime() - debutLiaison) / 1000L
                 journal("Liaison restée ouverte " + duree + " s.")
+            }
+            val envoiAInterrompre = envoi
+            if (envoiAInterrompre != null) {
+                ui.post { envoiAInterrompre.perdreLiaison("La liaison avec le scooter s'est coupée pendant l'envoi.") }
             }
             socket = null
             link = null
@@ -406,6 +426,10 @@ object Liaison {
 
     /** Envois automatiques (SMS, appels, applis) : si le scooter n'est pas connecté, on le note au plus une fois par minute. */
     private fun envoyerAuto(tag: String, id: Int, data: ByteArray, mode: SequenceLink.Journal): Boolean {
+        if (envoiEnCours()) {
+            journal("Message pour le tableau de bord mis de côté : une page est en cours d'envoi.")
+            return false
+        }
         if (!connecte()) {
             val maintenant = SystemClock.elapsedRealtime()
             if (maintenant - dernierAvertissement > 60_000L) {
@@ -440,5 +464,81 @@ object Liaison {
             nom, Protocol.CMD_CALL_STATUS, Protocol.etatAppel(statut, appelant),
             if (avecContenuAuJournal) SequenceLink.Journal.NORMAL else SequenceLink.Journal.SANS_CONTENU,
         )
+    }
+
+    // ------------------------------------------------------------------------------ Page météo « maison » (essai protégé)
+
+    fun envoiEnCours(): Boolean = envoi?.enCours() == true
+
+    /** Avancement de l'envoi en pour cent (0 à 100), ou -1 s'il n'y en a pas. */
+    fun envoiAvancement(): Int {
+        val e = envoi ?: return -1
+        if (!e.enCours()) return -1
+        if (e.total <= 0) return 0
+        return (e.envoyes.toLong() * 100L / e.total.toLong()).toInt().coerceIn(0, 100)
+    }
+
+    /** Raison pour laquelle on ne peut pas commencer, ou null si tout est prêt. */
+    private fun envoiImpossible(): String? {
+        if (Looper.myLooper() != Looper.getMainLooper()) return "Appel interne incorrect."
+        if (envoiEnCours()) return "Un envoi est déjà en cours."
+        if (!connecte() || !pret) return "Le scooter n'est pas connecté. Touchez d'abord « Se connecter » sur l'écran principal."
+        return null
+    }
+
+    /** Fonction d'envoi donnée à [EnvoiCreation] : n'accepte que les trois messages de transfert, sur le bon canal. */
+    private fun envoyerTransfert(id: Int, session: Int, data: ByteArray, etiquette: String) {
+        val l = link ?: return
+        val permis = (id == Transfert.CMD_NEGOCIATION && session == Protocol.SESSION_CONTROL) ||
+            ((id == Transfert.CMD_CONTROLE || id == Transfert.CMD_DONNEES) && session == Protocol.SESSION_FILE)
+        if (!permis) {
+            journal("Envoi refusé par sécurité : message non prévu (0x" + Protocol.hex2(id) + ").")
+            return
+        }
+        val mode = if (id == Transfert.CMD_DONNEES) SequenceLink.Journal.SANS_CONTENU else SequenceLink.Journal.NORMAL
+        l.send(Protocol.buildCommand(id, Protocol.ATTR_WRITE, data), session, etiquette, SystemClock.elapsedRealtime(), mode)
+        tx++
+        majCompteurs()
+    }
+
+    private fun demarrerEnvoi(m: EnvoiCreation.Mode, creation: Creation?): String? {
+        val e = EnvoiCreation(
+            envoyer = { id, session, data, etiquette -> envoyerTransfert(id, session, data, etiquette) },
+            lienLibre = { link?.occupe() == false },
+            journal = { msg -> journal(msg) },
+            fini = { r, msg ->
+                envoiResultat = r
+                envoiMessage = msg
+            },
+        )
+        envoiResultat = null
+        envoiMessage = ""
+        envoi = e
+        val erreur = e.demarrer(m, creation, SystemClock.elapsedRealtime())
+        if (erreur != null) {
+            envoi = null
+            return erreur
+        }
+        return null
+    }
+
+    /** Envoie notre page météo au scooter (écran « météo » seulement). Renvoie une phrase d'erreur, ou null si c'est parti. */
+    fun envoyerPageMeteo(): String? {
+        val c = ctx ?: return "L'appli n'est pas prête."
+        val impossible = envoiImpossible()
+        if (impossible != null) return impossible
+        val creation = CreationMeteo.charger(c) ?: return "La page n'a pas pu être lue dans l'appli (fichiers abîmés ?)."
+        return demarrerEnvoi(EnvoiCreation.Mode.INSTALLER, creation)
+    }
+
+    /** Enlève notre page : l'écran d'origine revient. Renvoie une phrase d'erreur, ou null si c'est parti. */
+    fun retablirEcranOrigine(): String? {
+        val impossible = envoiImpossible()
+        if (impossible != null) return impossible
+        return demarrerEnvoi(EnvoiCreation.Mode.SUPPRIMER, null)
+    }
+
+    fun annulerEnvoiPage() {
+        envoi?.annuler(SystemClock.elapsedRealtime())
     }
 }

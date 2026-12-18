@@ -22,6 +22,7 @@ class MeteoActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var etatPosition: TextView
     private lateinit var etatEnvoi: TextView
+    private lateinit var etatPage: TextView
 
     private lateinit var iconeGrande: IconeCiel
     private lateinit var titreLieu: TextView
@@ -101,6 +102,37 @@ class MeteoActivity : Activity() {
             LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
         )
 
+        // --- page météo « maison » (essai protégé : rien ne part sans confirmation)
+        contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter (essai)"))
+        val pagePanneau = Ui.panneau(this)
+        pagePanneau.addView(
+            Ui.texte(
+                this,
+                "À essayer seulement quand vous êtes à côté du scooter, à l'arrêt, avec l'appli connectée. Rien ne part tout seul : " +
+                    "il faut toucher le bouton puis confirmer. « Remettre l'écran d'origine » enlève la page et ramène l'écran de Kymco.",
+                13f, Palette.discret, false,
+            ),
+        )
+        etatPage = Ui.texte(this, "", 14f, Palette.discret, true)
+        etatPage.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(4f))
+        pagePanneau.addView(etatPage)
+        pagePanneau.addView(
+            Ui.rangee(
+                this, 72f,
+                Ui.touche(this, "Envoyer ma page météo", Icons.PLAY, Palette.bleu, true) { confirmerEnvoiPage() },
+                Ui.touche(this, "Remettre l'écran d'origine", Icons.REFRESH, Palette.ambre, true) { confirmerRetour() },
+            ),
+            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(6f) },
+        )
+        pagePanneau.addView(
+            Ui.rangee(
+                this, 64f,
+                Ui.touche(this, "Arrêter l'envoi", Icons.STOP, Palette.rouge, true) { Liaison.annulerEnvoiPage(); majPage() },
+            ),
+            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
+        )
+        contenu.addView(pagePanneau, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+
         // --- réglages
         contenu.addView(Ui.legende(this, "Envoi automatique"))
         val reglage = Ui.panneau(this)
@@ -145,12 +177,95 @@ class MeteoActivity : Activity() {
         Ui.entree(page)
     }
 
+    private val suivi = object : Runnable {
+        override fun run() {
+            majPage()
+            if (!isDestroyed) ui.postDelayed(this, 500)
+        }
+    }
+
+    override fun onPause() {
+        ui.removeCallbacks(suivi)
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        ui.removeCallbacks(suivi)
+        ui.post(suivi)
         majPosition()
         afficher()
         val ancien = System.currentTimeMillis() - MeteoEnvoi.derniereHeure > 10L * 60_000L
         if (!occupe && ParkingStore.aPermissionPosition(this) && (MeteoEnvoi.derniere == null || ancien)) lancer(false)
+    }
+
+    /** Ce que l'écran dit de la page : envoi en cours, ou résultat du dernier essai. */
+    private fun majPage() {
+        if (Liaison.envoiEnCours()) {
+            val p = Liaison.envoiAvancement()
+            etatPage.text = "Envoi en cours : " + (if (p >= 0) p.toString() + " %" else "…") + ". Ne coupez pas le Bluetooth, ne roulez pas."
+            etatPage.setTextColor(Palette.cyan)
+            return
+        }
+        val r = Liaison.envoiResultat
+        if (r == null) {
+            etatPage.text = "Rien n'a été envoyé pour l'instant."
+            etatPage.setTextColor(Palette.discret)
+            return
+        }
+        etatPage.text = Liaison.envoiMessage
+        val bien = r == EnvoiCreation.Resultat.REUSSI || r == EnvoiCreation.Resultat.RIEN_A_SUPPRIMER
+        etatPage.setTextColor(if (bien) Palette.vert else Palette.ambre)
+    }
+
+    private fun confirmerEnvoiPage() {
+        if (Liaison.envoiEnCours()) {
+            majPage()
+            return
+        }
+        Ui.dialogue(this)
+            .setTitle("Envoyer ma page météo ?")
+            .setMessage(
+                "Êtes-vous à côté du scooter, à l'arrêt, avec l'appli connectée ?\n\n" +
+                    "L'appli va envoyer ma page météo (une vingtaine de petits fichiers, environ 450 Ko) dans l'écran « météo » du tableau de bord. " +
+                    "Cela prend environ une minute. Ne coupez pas le Bluetooth pendant l'envoi.\n\n" +
+                    "Pour revenir à l'écran d'origine : « Remettre l'écran d'origine ».",
+            )
+            .setPositiveButton("Oui, envoyer") { _, _ ->
+                val erreur = Liaison.envoyerPageMeteo()
+                if (erreur != null) {
+                    etatPage.text = erreur
+                    etatPage.setTextColor(Palette.ambre)
+                } else {
+                    majPage()
+                }
+            }
+            .setNegativeButton("Non", null)
+            .show()
+    }
+
+    private fun confirmerRetour() {
+        if (Liaison.envoiEnCours()) {
+            majPage()
+            return
+        }
+        Ui.dialogue(this)
+            .setTitle("Remettre l'écran d'origine ?")
+            .setMessage(
+                "Êtes-vous à côté du scooter, à l'arrêt, avec l'appli connectée ?\n\n" +
+                    "L'appli demande au scooter d'enlever ma page de l'écran « météo ». L'écran d'origine de Kymco revient.",
+            )
+            .setPositiveButton("Oui, remettre") { _, _ ->
+                val erreur = Liaison.retablirEcranOrigine()
+                if (erreur != null) {
+                    etatPage.text = erreur
+                    etatPage.setTextColor(Palette.ambre)
+                } else {
+                    majPage()
+                }
+            }
+            .setNegativeButton("Non", null)
+            .show()
     }
 
     private fun majPosition() {
@@ -180,6 +295,11 @@ class MeteoActivity : Activity() {
 
     private fun lancer(envoyer: Boolean) {
         if (occupe) return
+        if (envoyer && Liaison.envoiEnCours()) {
+            etatEnvoi.text = "Un envoi de page est en cours : patientez."
+            etatEnvoi.setTextColor(Palette.ambre)
+            return
+        }
         occupe = true
         etatEnvoi.text = "Lecture en cours… (jusqu'à 30 secondes)"
         etatEnvoi.setTextColor(Palette.discret)
@@ -210,6 +330,11 @@ class MeteoActivity : Activity() {
 
     /** Envoie tout de suite le petit message écrit, pour voir ce qu'il donne sur l'écran du scooter. */
     private fun essaiMessage() {
+        if (Liaison.envoiEnCours()) {
+            etatEnvoi.text = "Un envoi de page est en cours : patientez."
+            etatEnvoi.setTextColor(Palette.ambre)
+            return
+        }
         val d = MeteoEnvoi.derniere
         if (d == null) {
             etatEnvoi.text = "Touchez d'abord « Lire la météo »."

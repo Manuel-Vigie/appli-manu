@@ -172,7 +172,8 @@ object Protocol {
         return out
     }
 
-    class Command(val id: Int, val attr: Int, val data: ByteArray) {
+    /** `statut` : code de réponse lu dans l'en-tête (octets 4 et 5) ; 0 = réussi. Pour nos propres envois il vaut toujours 0. */
+    class Command(val id: Int, val attr: Int, val data: ByteArray, val statut: Int = 0) {
         override fun toString(): String =
             "commande 0x" + hex2(id) + " " + commandName(id) + " (" + attributeName(attr) + ") données=" +
                 (if (data.isEmpty()) "aucune" else hex(data))
@@ -211,7 +212,7 @@ object Protocol {
                 }
                 val total = COMMAND_HEADER_LEN + len.toInt()
                 if (buf.size < total) break
-                result.add(Command(u8(buf, 2), u8(buf, 3), buf.copyOfRange(COMMAND_HEADER_LEN, total)))
+                result.add(Command(u8(buf, 2), u8(buf, 3), buf.copyOfRange(COMMAND_HEADER_LEN, total), u8(buf, 4) or (u8(buf, 5) shl 8)))
                 buf = buf.copyOfRange(total, buf.size)
             }
             return result
