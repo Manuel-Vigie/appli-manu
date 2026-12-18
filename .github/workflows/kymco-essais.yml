@@ -1,7 +1,10 @@
 name: Kymco CV3 (essais d'installation)
 
 # À lancer à la main seulement (onglet Actions). Fabrique des APK d'essai « allégés » pour trouver pourquoi un téléphone
-# refuse d'installer la version normale. Ils sont déposés dans une « pré-version » à part (étiquette kymco-essais) que la mise à jour de l'appli ne regarde pas.
+# refuse d'installer la version normale. Ils sont déposés dans une « pré-version » à part (étiquette kymco-essais)
+# que la mise à jour de l'appli ne regarde pas.
+# Tour 2 : on part de la version V10 sans aucune autorisation ni élément d'écoute, et on remet UN seul élément à la fois.
+# Chaque essai a un numéro de version plus haut que le précédent (à installer dans l'ordre).
 on:
   workflow_dispatch:
 
@@ -14,11 +17,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variante: [a-sans-composants-v7, b-sans-nouvelles-autorisations, c-sans-ecoute-notifications, d-contenu-v6]
+        include:
+          - { num: 5, code: 12, garder: "rien" }
+          - { num: 6, code: 13, garder: "notif" }
+          - { num: 7, code: 14, garder: "liaison" }
+          - { num: 8, code: 15, garder: "queries" }
+          - { num: 9, code: 16, garder: "recepteur" }
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -27,56 +33,51 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Préparer la variante ${{ matrix.variante }}
+      - name: Préparer l'essai ${{ matrix.num }} (on garde : ${{ matrix.garder }})
         shell: bash
         env:
-          VARIANTE: ${{ matrix.variante }}
+          GARDER: ${{ matrix.garder }}
+          CODE: ${{ matrix.code }}
         run: |
-          if [ "$VARIANTE" = "d-contenu-v6" ]; then
-            rm -rf kymco-android
-            git checkout 849d808 -- kymco-android
-          fi
           python3 - <<'PY'
           import os, re
-          v = os.environ["VARIANTE"]
+          g = os.environ["GARDER"]
           man = "kymco-android/app/src/main/AndroidManifest.xml"
           s = open(man, encoding="utf-8").read()
           nouvelles = ["FOREGROUND_SERVICE_CONNECTED_DEVICE", "READ_PHONE_STATE", "READ_CALL_LOG", "READ_CONTACTS", "INTERNET", "REQUEST_INSTALL_PACKAGES"]
-          def sans_permissions(t):
-              for p in nouvelles:
-                  t = re.sub(r'[ \t]*<uses-permission android:name="android\.permission\.%s"\s*/>\n?' % p, "", t)
-              return t
-          if v == "a-sans-composants-v7":
-              s = sans_permissions(s)
+          garde_perm = {"liaison": ["FOREGROUND_SERVICE_CONNECTED_DEVICE"]}.get(g, [])
+          for p in nouvelles:
+              if p not in garde_perm:
+                  s = re.sub(r'[ \t]*<uses-permission android:name="android\.permission\.%s"\s*/>\n?' % p, "", s)
+          if g != "queries":
               s = re.sub(r'<queries>.*?</queries>', "", s, flags=re.S)
+          if g != "notif":
               s = re.sub(r'<service\s+android:name="\.NotifService".*?</service>', "", s, flags=re.S)
+          if g != "liaison":
               s = re.sub(r'<service\s+android:name="\.LiaisonService".*?/>', "", s, flags=re.S)
+          if g != "recepteur":
               s = re.sub(r'<receiver\s+android:name="\.ResultatInstallation"[^>]*/>', "", s, flags=re.S)
               s = re.sub(r'<activity\s+android:name="\.NotificationsActivity"[^>]*/>', "", s, flags=re.S)
-          elif v == "b-sans-nouvelles-autorisations":
-              s = sans_permissions(s)
-          elif v == "c-sans-ecoute-notifications":
-              s = re.sub(r'<service\s+android:name="\.NotifService".*?</service>', "", s, flags=re.S)
           open(man, "w", encoding="utf-8").write(s)
-          g = "kymco-android/app/build.gradle.kts"
-          t = open(g, encoding="utf-8").read()
-          t = re.sub(r'versionCode = \d+', 'versionCode = 11', t)
+          gr = "kymco-android/app/build.gradle.kts"
+          t = open(gr, encoding="utf-8").read()
+          t = re.sub(r'versionCode = \d+', 'versionCode = ' + os.environ["CODE"], t)
           t = re.sub(r'versionName = "[^"]+"', 'versionName = "0.9.9"', t)
-          open(g, "w", encoding="utf-8").write(t)
+          open(gr, "w", encoding="utf-8").write(t)
           PY
-          grep -n "uses-permission\|<service\|<receiver\|queries" kymco-android/app/src/main/AndroidManifest.xml || true
+          grep -n "uses-permission\|<service\|<receiver\|queries\|NotificationsActivity" kymco-android/app/src/main/AndroidManifest.xml || true
 
       - name: Compiler l'APK d'essai
         working-directory: kymco-android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --console=plain
-          cp app/build/outputs/apk/release/app-release.apk "../essai-${{ matrix.variante }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "../Essai-${{ matrix.num }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: essai-${{ matrix.variante }}
-          path: essai-${{ matrix.variante }}.apk
+          name: essai-${{ matrix.num }}
+          path: Essai-${{ matrix.num }}.apk
 
   publier:
     needs: essai
@@ -87,15 +88,6 @@ jobs:
           pattern: essai-*
           merge-multiple: true
           path: apk
-
-      - name: Donner des noms simples
-        run: |
-          cd apk
-          mv essai-a-*.apk Essai-1.apk
-          mv essai-d-*.apk Essai-2.apk
-          mv essai-b-*.apk Essai-3.apk
-          mv essai-c-*.apk Essai-4.apk
-          ls -l
 
       - uses: softprops/action-gh-release@v2
         with:
