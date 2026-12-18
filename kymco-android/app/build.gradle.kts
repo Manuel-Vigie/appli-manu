@@ -12,8 +12,8 @@ android {
         minSdk = 26
         // 34 et non 35 : évite l'affichage « bord à bord » imposé par Android 15, inutile pour cet écran simple.
         targetSdk = 34
-        versionCode = 14
-        versionName = "0.14.0"
+        versionCode = 15
+        versionName = "0.15.0"
     }
 
     // Même clé de signature partagée et publique que les autres applis du dépôt : une nouvelle version s'installe par-dessus l'ancienne.

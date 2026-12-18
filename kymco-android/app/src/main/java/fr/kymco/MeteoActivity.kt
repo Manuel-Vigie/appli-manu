@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 
 /**
  * Météo : un écran lisible sur le téléphone (lieu, grande icône, 12 prochaines heures, pluie et vent), et l'envoi au
- * tableau de bord du scooter à la connexion puis toutes les 30 minutes. Source : Open-Meteo (gratuit, sans compte).
+ * tableau de bord du scooter à la connexion puis toutes les 20 minutes. Source : Open-Meteo (gratuit, sans compte).
  */
 class MeteoActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -105,7 +105,7 @@ class MeteoActivity : Activity() {
         contenu.addView(Ui.legende(this, "Envoi automatique"))
         val reglage = Ui.panneau(this)
         val s = Switch(this)
-        s.text = "Météo à la connexion, puis toutes les 30 minutes"
+        s.text = "Météo à la connexion, puis toutes les 20 minutes (selon l'endroit où vous êtes)"
         s.textSize = 15f
         s.setTextColor(Palette.texte)
         s.isChecked = Reglages.meteoAuto(this)
@@ -113,13 +113,21 @@ class MeteoActivity : Activity() {
         s.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_auto", c) }
         reglage.addView(s)
         val m = Switch(this)
-        m.text = "Aussi un message écrit à la connexion (lieu et heures suivantes)"
+        m.text = "Message écrit sur le tableau de bord : à la connexion (lieu, heures suivantes), puis « Météo à jour » toutes les 20 minutes"
         m.textSize = 15f
         m.setTextColor(Palette.texte)
         m.isChecked = Reglages.meteoMessage(this)
         m.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(8f))
         m.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_message", c) }
         reglage.addView(m)
+        val n = Switch(this)
+        n.text = "Notification discrète sur le téléphone à chaque mise à jour (envoyée ou non)"
+        n.textSize = 15f
+        n.setTextColor(Palette.texte)
+        n.isChecked = Reglages.meteoNotifTel(this)
+        n.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(8f))
+        n.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_notif_tel", c) }
+        reglage.addView(n)
         contenu.addView(reglage, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         val note = Ui.texte(
@@ -127,7 +135,8 @@ class MeteoActivity : Activity() {
             "La météo vient d'Open-Meteo, un service gratuit et sans compte. Seule votre position, arrondie à environ 1 km, " +
                 "est envoyée sur Internet pour la demander. Le tableau de bord dessine lui-même ses icônes : il reçoit le type de temps, " +
                 "la température et les 3 prochaines heures. Il n'a pas de place pour écrire le lieu : le message écrit sert à ça " +
-                "(il s'affiche comme une notification, à la connexion seulement).",
+                "(il s'affiche comme une notification). La météo suit votre position : à chaque mise à jour, le téléphone la redemande " +
+                "(écran éteint aussi, tant que la liaison avec le scooter est active et la position autorisée).",
             12f, Palette.discret, false,
         )
         note.setPadding(Ui.dpi(4f), Ui.dpi(6f), 0, 0)
@@ -176,7 +185,10 @@ class MeteoActivity : Activity() {
         etatEnvoi.setTextColor(Palette.discret)
         Thread {
             val r = try {
-                MeteoEnvoi.actualiser(applicationContext, envoyer, true, envoyer && Reglages.meteoMessage(applicationContext))
+                MeteoEnvoi.actualiser(
+                    applicationContext, envoyer, true,
+                    if (envoyer && Reglages.meteoMessage(applicationContext)) MeteoEnvoi.MSG_COMPLET else MeteoEnvoi.MSG_AUCUN,
+                )
             } catch (e: Exception) {
                 null
             }

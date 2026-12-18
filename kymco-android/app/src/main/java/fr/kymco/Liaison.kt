@@ -35,7 +35,7 @@ object Liaison {
 
     private const val INTERVALLE_GARDE_MS = 10_000L
     private const val GARDE_VISIBLES = 3
-    private const val INTERVALLE_METEO_MS = 30L * 60L * 1000L
+    private const val INTERVALLE_METEO_MS = 20L * 60L * 1000L
     private const val RETENTE_METEO_MS = 5L * 60L * 1000L
     private const val DELAI_METEO_MS = 8_000L
 
@@ -191,7 +191,7 @@ object Liaison {
     }
 
     /**
-     * Météo sur le tableau de bord : un peu après la prise de contact, puis toutes les 30 minutes
+     * Météo sur le tableau de bord : un peu après la prise de contact, puis toutes les 20 minutes
      * (5 minutes plus tard si Internet manquait). Désactivable dans l'écran « Météo ».
      */
     private fun meteoSiBesoin(maintenant: Long) {
@@ -204,14 +204,21 @@ object Liaison {
         meteoEnCours = true
         Thread {
             try {
-                val veutMessage = Reglages.meteoMessage(c) && !messageMeteoEnvoye
-                val r = MeteoEnvoi.actualiser(c, true, false, veutMessage)
-                if (veutMessage && r.messageEnvoye) messageMeteoEnvoye = true
+                // Message écrit : le complet (lieu, heures suivantes) une fois par connexion, ensuite le court « Météo à jour ».
+                val type = when {
+                    !Reglages.meteoMessage(c) -> MeteoEnvoi.MSG_AUCUN
+                    !messageMeteoEnvoye -> MeteoEnvoi.MSG_COMPLET
+                    else -> MeteoEnvoi.MSG_MISE_A_JOUR
+                }
+                val r = MeteoEnvoi.actualiser(c, true, true, type)
+                if (type == MeteoEnvoi.MSG_COMPLET && r.messageEnvoye) messageMeteoEnvoye = true
+                if (Reglages.meteoNotifTel(c)) NotifMeteo.montrer(c, r)
                 prochaineMeteo = SystemClock.elapsedRealtime() + (if (r.envoyee) INTERVALLE_METEO_MS else RETENTE_METEO_MS)
                 if (!r.envoyee) journal("Météo non envoyée : " + r.message)
             } catch (e: Exception) {
                 prochaineMeteo = SystemClock.elapsedRealtime() + RETENTE_METEO_MS
                 journal("Météo non envoyée (" + e.javaClass.simpleName + ").")
+                if (Reglages.meteoNotifTel(c)) NotifMeteo.montrer(c, "Météo non mise à jour", "Erreur : " + e.javaClass.simpleName)
             } finally {
                 meteoEnCours = false
             }

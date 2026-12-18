@@ -234,4 +234,8 @@ object Meteo {
         sb.append('.')
         return sb.toString()
     }
+
+    /** Le message court de contrôle : « Météo à jour 18:40 · Cannes : 12° pluie légère ». */
+    fun messageMiseAJour(d: Donnees, heure: String): String =
+        "Météo à jour " + heure + (if (d.lieu.isNotBlank()) " · " + d.lieu.trim() else "") + " : " + resumeCourt(d.maintenant)
 }

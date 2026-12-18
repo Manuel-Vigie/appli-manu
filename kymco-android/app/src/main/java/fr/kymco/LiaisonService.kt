@@ -112,7 +112,19 @@ class LiaisonService : Service() {
         val n = notification()
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+                // Avec le type « location », la météo peut demander votre position même écran éteint (si la position est autorisée).
+                // Si Android refuse cette combinaison, on garde le type d'avant : la liaison, elle, ne doit pas en souffrir.
+                val seul = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                val avecPosition = seul or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                if (ParkingStore.aPermissionPosition(this)) {
+                    try {
+                        startForeground(NOTIF_ID, n, avecPosition)
+                    } catch (e: Exception) {
+                        startForeground(NOTIF_ID, n, seul)
+                    }
+                } else {
+                    startForeground(NOTIF_ID, n, seul)
+                }
             } else {
                 startForeground(NOTIF_ID, n)
             }

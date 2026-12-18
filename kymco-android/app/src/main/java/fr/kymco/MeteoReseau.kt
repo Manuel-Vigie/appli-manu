@@ -1,7 +1,12 @@
 package fr.kymco
 
 import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
@@ -13,6 +18,8 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -124,9 +131,10 @@ object MeteoReseau {
 
 /** Trouve la position utile pour la météo, sans allumer le GPS quand ce n'est pas nécessaire. */
 object MeteoPosition {
-    private const val AGE_MAX_MS = 3L * 60L * 60L * 1000L
+    private const val AGE_MAX_MS = 30L * 60L * 1000L
 
-    class Point(val lat: Double, val lon: Double)
+    /** `origine` : d'où vient la position (pour le journal, sans la position elle-même). */
+    class Point(val lat: Double, val lon: Double, val origine: String = "")
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("kymco", Context.MODE_PRIVATE)
 
@@ -135,17 +143,17 @@ object MeteoPosition {
     }
 
     /**
-     * Position récente du téléphone ; sinon la dernière servie à la météo ; sinon la place où le scooter est garé.
+     * Position du téléphone de moins de 30 minutes ; sinon la dernière servie à la météo ; sinon la place où le scooter est garé.
      * (En arrière-plan, Android ne donne pas toujours la position : on garde donc la dernière connue.)
      */
     fun trouver(ctx: Context): Point? {
         val l = ParkingStore.derniereConnue(ctx, AGE_MAX_MS)
-        if (l != null) return Point(l.latitude, l.longitude).also { retenir(ctx, it) }
+        if (l != null) return Point(l.latitude, l.longitude, "dernière position du téléphone").also { retenir(ctx, it) }
         val lat = prefs(ctx).getString("meteo_lat", null)?.toDoubleOrNull()
         val lon = prefs(ctx).getString("meteo_lon", null)?.toDoubleOrNull()
-        if (lat != null && lon != null) return Point(lat, lon)
+        if (lat != null && lon != null) return Point(lat, lon, "ancienne position gardée")
         val g = ParkingStore.lire(ctx) ?: return null
-        return Point(g.lat, g.lon)
+        return Point(g.lat, g.lon, "place du scooter")
     }
 
     /** Demande une position fraîche au téléphone (écran ouvert seulement) : jusqu'à `delaiMs` d'attente. */
@@ -188,13 +196,18 @@ object MeteoPosition {
             }
         }
         val l = trouve ?: return null
-        return Point(l.latitude, l.longitude).also { retenir(ctx, it) }
+        return Point(l.latitude, l.longitude, "position fraîche").also { retenir(ctx, it) }
     }
 }
 
 /** Lit la météo puis l'envoie au tableau de bord. À appeler depuis un fil d'arrière-plan. */
 object MeteoEnvoi {
     class Resultat(val envoyee: Boolean, val message: String, val donnees: Meteo.Donnees?, val messageEnvoye: Boolean = false)
+
+    /** Quel message écrit accompagne l'envoi : aucun, le complet (lieu et heures suivantes) ou le court « Météo à jour ». */
+    const val MSG_AUCUN = 0
+    const val MSG_COMPLET = 1
+    const val MSG_MISE_A_JOUR = 2
 
     @Volatile var derniere: Meteo.Donnees? = null
         private set
@@ -204,12 +217,12 @@ object MeteoEnvoi {
         private set
 
     /**
-     * Lit la météo ; l'envoie au tableau de bord si `envoyer` ; ajoute le petit message écrit (lieu et heures suivantes)
-     * si `avecMessage`. `Resultat.messageEnvoye` dit si ce message est bien parti.
+     * Lit la météo ; l'envoie au tableau de bord si `envoyer` ; ajoute le message écrit demandé par `typeMessage`.
+     * `Resultat.messageEnvoye` dit si ce message est bien parti.
      */
-    fun actualiser(ctx: Context, envoyer: Boolean, positionFraiche: Boolean, avecMessage: Boolean = false): Resultat {
+    fun actualiser(ctx: Context, envoyer: Boolean, positionFraiche: Boolean, typeMessage: Int = MSG_AUCUN): Resultat {
         val c = ctx.applicationContext
-        val p = (if (positionFraiche) MeteoPosition.fraiche(c, 20_000L) else null) ?: MeteoPosition.trouver(c)
+        val p = (if (positionFraiche) MeteoPosition.fraiche(c, 15_000L) else null) ?: MeteoPosition.trouver(c)
         if (p == null) {
             return fin(false, "Position introuvable : autorisez la position à l'appli, puis réessayez.", null)
         }
@@ -222,29 +235,78 @@ object MeteoEnvoi {
         }
         derniere = d
         derniereHeure = System.currentTimeMillis()
-        val resume = "Météo : " + Meteo.resume(d.maintenant) + " ; air " + Meteo.nomAir(d.air) + "."
+        val resume = "Météo : " + Meteo.resume(d.maintenant) + " ; air " + Meteo.nomAir(d.air) + " ; " + p.origine + "."
         if (!envoyer) return fin(false, "Lue (non envoyée au scooter). " + resume, d)
         if (!Liaison.connecte()) return fin(false, "Lue, mais le scooter n'est pas connecté. " + resume, d)
         Liaison.journal(resume)
         val ok = Liaison.envoyer("Météo", Protocol.CMD_UPDATE_WEATHER, Protocol.ATTR_WRITE, Meteo.charge(d), SequenceLink.Journal.NORMAL, false)
         var message = false
-        if (ok && avecMessage) {
+        if (ok && typeMessage != MSG_AUCUN) {
             try {
                 Thread.sleep(1_500L)
             } catch (e: InterruptedException) {
                 // on envoie quand même
             }
-            message = envoyerMessage(d)
+            message = if (typeMessage == MSG_COMPLET) {
+                envoyerMessage(d)
+            } else {
+                envoyerTexte(Meteo.messageMiseAJour(d, SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date())))
+            }
         }
         return fin(ok, if (ok) "Envoyée au tableau de bord. " + resume else "Envoi impossible. " + resume, d, message)
     }
 
     /** Le petit message écrit pour l'écran du scooter (lieu, temps, heures suivantes). Le texte n'est pas écrit au journal. */
-    fun envoyerMessage(d: Meteo.Donnees): Boolean =
-        Liaison.envoyerNotificationAppli("fr.kymco.meteo", "Météo", Messages.couper(Meteo.messageTableau(d), Messages.MAX_TEXTE))
+    fun envoyerMessage(d: Meteo.Donnees): Boolean = envoyerTexte(Meteo.messageTableau(d))
+
+    fun envoyerTexte(texte: String): Boolean =
+        Liaison.envoyerNotificationAppli("fr.kymco.meteo", "Météo", Messages.couper(texte, Messages.MAX_TEXTE))
 
     private fun fin(ok: Boolean, msg: String, d: Meteo.Donnees?, messageEnvoye: Boolean = false): Resultat {
         dernierMessage = msg
         return Resultat(ok, msg, d, messageEnvoye)
+    }
+}
+
+/**
+ * Notification discrète (sans son) sur le téléphone : dit à chaque mise à jour si la météo est bien partie au scooter.
+ * Une seule notification, remplacée à chaque fois : elle ne s'empile pas.
+ */
+object NotifMeteo {
+    private const val CANAL = "meteo"
+    private const val ID = 4202
+
+    fun montrer(ctx: Context, r: MeteoEnvoi.Resultat) {
+        val heure = SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date())
+        val d = r.donnees
+        if (r.envoyee && d != null) {
+            montrer(
+                ctx, "Météo envoyée au scooter à " + heure,
+                (if (d.lieu.isNotBlank()) d.lieu + " : " else "") + Meteo.resume(d.maintenant),
+            )
+        } else {
+            montrer(ctx, "Météo non mise à jour à " + heure, r.message)
+        }
+    }
+
+    fun montrer(ctx: Context, titre: String, texte: String) {
+        try {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CANAL, "Météo envoyée au scooter", NotificationManager.IMPORTANCE_LOW))
+            val ouvrir = PendingIntent.getActivity(
+                ctx, 2, Intent(ctx, MeteoActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val n = Notification.Builder(ctx, CANAL)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(titre)
+                .setContentText(texte)
+                .setContentIntent(ouvrir)
+                .setOnlyAlertOnce(true)
+                .build()
+            nm.notify(ID, n)
+        } catch (e: Exception) {
+            // notifications refusées : pas grave, le journal et l'écran Météo disent déjà ce qui s'est passé
+        }
     }
 }
