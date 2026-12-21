@@ -217,8 +217,8 @@ class MeteoTest {
 
     @Test
     fun messageCourtDeMiseAJour() {
-        val d = Meteo.Donnees("Cannes", 50, Meteo.Prevision(12.4, Meteo.CIEL_PLUIE_LEGERE), emptyList())
-        assertEquals("Météo à jour 18:40 · Cannes : 12° pluie légère", Meteo.messageMiseAJour(d, "18:40"))
+        val d = Meteo.Donnees("Aix-en-Provence", 50, Meteo.Prevision(12.4, Meteo.CIEL_PLUIE_LEGERE), emptyList())
+        assertEquals("Météo à jour 18:40 · Aix-en-Provence : 12° pluie légère", Meteo.messageMiseAJour(d, "18:40"))
         val sansLieu = Meteo.Donnees("", 50, Meteo.Prevision(7.6, Meteo.CIEL_CLAIR), emptyList())
         assertEquals("Météo à jour 09:05 : 8° dégagé", Meteo.messageMiseAJour(sansLieu, "09:05"))
         assertEquals(true, Meteo.messageMiseAJour(d, "18:40").length <= Messages.MAX_TEXTE)

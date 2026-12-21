@@ -101,6 +101,13 @@ class MeteoActivity : Activity() {
             ),
             LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
         )
+        contenu.addView(
+            Ui.rangee(
+                this, 72f,
+                Ui.touche(this, "Essai : retours à la ligne", Icons.BELL, Palette.cyan, true) { essaiLignes() },
+            ),
+            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
+        )
 
         // --- page météo « maison » : EN PAUSE (le scooter refuse toute nouvelle page, même légère : « plus de mémoire »)
         contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter"))
@@ -292,6 +299,41 @@ class MeteoActivity : Activity() {
             ui.post {
                 if (isDestroyed) return@post
                 etatEnvoi.text = (if (ok) "Message envoyé : regardez l'écran du scooter. " else "Envoi impossible. ") + Meteo.messageTableau(d)
+                etatEnvoi.setTextColor(if (ok) Palette.vert else Palette.ambre)
+            }
+        }.start()
+    }
+
+    /**
+     * Essai pour l'écran du scooter, qui avale le simple retour à la ligne : une note « Ligne A… Ligne F » collée avec
+     * 5 séparateurs différents, puis 3 petites notes qui se suivent (pour voir si elles s'empilent en « 1/3, 2/3… »).
+     */
+    private fun essaiLignes() {
+        if (Liaison.envoiEnCours()) {
+            etatEnvoi.text = "Un envoi de page est en cours : patientez."
+            etatEnvoi.setTextColor(Palette.ambre)
+            return
+        }
+        if (!Liaison.connecte()) {
+            etatEnvoi.text = "Le scooter n'est pas connecté."
+            etatEnvoi.setTextColor(Palette.ambre)
+            return
+        }
+        etatEnvoi.text = "Essai envoyé. Regardez l'écran du scooter : d'abord « Essai lignes » (lettres A à F), puis 3 notes « Pile »."
+        etatEnvoi.setTextColor(Palette.discret)
+        Thread {
+            var ok = Liaison.envoyerNotificationAppli("fr.kymco.essai", "Essai lignes", Messages.texteEssaiLignes())
+            for (i in 1..3) {
+                try {
+                    Thread.sleep(4000)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                }
+                ok = Liaison.envoyerNotificationAppli("fr.kymco.pile", "Pile", "Pile " + i + " sur 3") && ok
+            }
+            ui.post {
+                if (isDestroyed) return@post
+                etatEnvoi.text = if (ok) "Essai envoyé en entier. Dites-moi ce que vous avez vu sur l'écran." else "Un des envois n'a pas pu partir."
                 etatEnvoi.setTextColor(if (ok) Palette.vert else Palette.ambre)
             }
         }.start()

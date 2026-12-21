@@ -26,6 +26,18 @@ object Messages {
         return t.substring(0, fin).trimEnd() + "…"
     }
 
+    /** Séparateurs essayés pour couper une ligne sur l'écran du scooter (le simple « \n » est avalé par son affichage). */
+    val SEPARATEURS_ESSAI: List<String> = listOf("\n", "\r\n", "\r", "\u2028", "\u2029")
+
+    /** « Ligne A », « Ligne B »… collées avec un séparateur différent chacune : on regarde sur l'écran lesquelles passent à la ligne. */
+    fun texteEssaiLignes(): String {
+        val sb = StringBuilder("Ligne A")
+        for ((i, sep) in SEPARATEURS_ESSAI.withIndex()) {
+            sb.append(sep).append("Ligne ").append(('B'.code + i).toChar())
+        }
+        return sb.toString()
+    }
+
     /** Comme `couper`, mais garde les retours à la ligne (une ligne par information) ; les lignes vides sont retirées. */
     fun couperLignes(texte: String, max: Int): String {
         val t = texte.replace('\r', ' ').split('\n').map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")

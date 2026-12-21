@@ -163,4 +163,12 @@ class MessagesTest {
         assertNull(s.numeroManquant())
         assertTrue(s.etat(SuiviAppels.Etat.LIBRE, null).isEmpty())
     }
+
+    @Test
+    fun leTexteEssaiContientSixLignesEtCinqSeparateursDifferents() {
+        val texte = Messages.texteEssaiLignes()
+        for (lettre in "ABCDEF") assertTrue(texte.contains("Ligne " + lettre))
+        assertEquals(5, Messages.SEPARATEURS_ESSAI.toSet().size)
+        assertTrue(texte.contains("Ligne A\nLigne B\r\nLigne C\rLigne D\u2028Ligne E\u2029Ligne F"))
+    }
 }
