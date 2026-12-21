@@ -11,6 +11,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.Toast
 import android.widget.Switch
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -23,6 +24,10 @@ import java.util.Locale
  * toutes les 10 secondes tant que la liaison est ouverte. Rien ne sort du téléphone.
  */
 class InfosActivity : Activity() {
+
+    private companion object {
+        const val DELAI_DIAGNOSTIC_MS = 15_000L
+    }
 
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var zone: LinearLayout
@@ -129,7 +134,11 @@ class InfosActivity : Activity() {
         val e = Liaison.etatScooter
         val heure = Liaison.etatScooterHeure
         val connecte = Liaison.connecte()
-        val sig = "" + heure + "|" + connecte + "|" + (System.currentTimeMillis() / 30_000L)
+        val demande = Liaison.diagnosticDemande
+        val reponduHeure = Liaison.diagnosticHeure
+        val enAttente = demande > 0L && reponduHeure < demande && System.currentTimeMillis() - demande < DELAI_DIAGNOSTIC_MS
+        val sig = "" + heure + "|" + connecte + "|" + (System.currentTimeMillis() / 30_000L) + "|" + demande + "|" + reponduHeure +
+            "|" + (if (enAttente) System.currentTimeMillis() / 2000L else 0L)
         if (sig == signature) return
         signature = sig
 
@@ -161,6 +170,67 @@ class InfosActivity : Activity() {
         }
         liaison.addView(Ui.texte(this, phrase, 14f, couleurLiaison, true))
         zone.addView(liaison, lp())
+
+        // --- diagnostic
+        zone.addView(Ui.legende(this, "Diagnostic"))
+        val dg = Ui.panneau(this)
+        val diag = Liaison.diagnostic
+        val verdict = Bilan.verdict(diag, alertes, e != null)
+        val couleurVerdict = when (verdict) {
+            Verdict.BON -> Palette.vert
+            Verdict.A_SURVEILLER -> Palette.ambre
+            Verdict.PROBLEME -> Palette.rouge
+            Verdict.INCONNU -> Palette.discret
+        }
+        dg.addView(Ui.texte(this, verdict.phrase, 20f, couleurVerdict, true))
+        val raisons = ArrayList<String>()
+        if (diag != null) for (p in diag.enDefaut) raisons.add(p.nom + " : en défaut")
+        for (a in alertes) if (a.gravite != Gravite.INFO) raisons.add(a.titre)
+        if (raisons.isNotEmpty()) {
+            dg.addView(Ui.texte(this, raisons.take(4).joinToString("  ·  "), 13f, Palette.texte, false).also { it.setPadding(0, Ui.dpi(4f), 0, 0) })
+        }
+        if (diag != null) {
+            for (p in diag.aVerifier) {
+                filet(dg)
+                val ok = p.etat == EtatPartie.OK
+                ligne(
+                    dg, p.nom, "", if (ok) "OK" else if (p.etat == EtatPartie.EN_DEFAUT) "DÉFAUT" else "?",
+                    if (ok) Palette.vert else if (p.etat == EtatPartie.EN_DEFAUT) Palette.rouge else Palette.ambre,
+                )
+            }
+            if (diag.nonConcernees.isNotEmpty()) {
+                dg.addView(
+                    Ui.texte(
+                        this, "Non concerné : " + diag.nonConcernees.joinToString(", ") { it.nom } + ".", 11.5f, Palette.discret, false,
+                    ).also { it.setPadding(0, Ui.dpi(4f), 0, 0) },
+                )
+            }
+            dg.addView(
+                Ui.texte(
+                    this, "Auto-vérification du scooter reçue à " + SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(Date(reponduHeure)) +
+                        ". Elle ne remplace pas la valise de diagnostic du garage.",
+                    11.5f, Palette.discret, false,
+                ).also { it.setPadding(0, Ui.dpi(6f), 0, 0) },
+            )
+        } else {
+            val note = when {
+                enAttente -> "En attente de la réponse du scooter…"
+                demande > 0L -> "Le scooter n'a pas répondu à l'auto-vérification (il ne la connaît peut-être pas). Le bilan ci-dessus utilise seulement la batterie, les pneus et l'entretien."
+                else -> "Touchez le bouton pour demander au scooter de se vérifier. Le bilan utilise aussi la batterie, les pneus et l'entretien."
+            }
+            dg.addView(Ui.texte(this, note, 12f, Palette.discret, false).also { it.setPadding(0, Ui.dpi(6f), 0, 0) })
+        }
+        zone.addView(dg, lp())
+        val lancer = Ui.touche(this, "Lancer le diagnostic", Icons.INFO, Palette.cyan, true) {
+            if (!Liaison.connecte()) {
+                Toast.makeText(this, "Connectez d'abord le scooter (écran principal, « Se connecter »).", Toast.LENGTH_LONG).show()
+            } else if (!Liaison.demanderDiagnostic()) {
+                Toast.makeText(this, "Impossible pour l'instant (envoi de page en cours ?).", Toast.LENGTH_LONG).show()
+            }
+            signature = ""
+            rafraichir()
+        }
+        zone.addView(Ui.rangee(this, 64f, lancer), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) })
 
         // --- à savoir
         zone.addView(Ui.legende(this, "À savoir"))

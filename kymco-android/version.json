@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V22",
+  "version": "V23",
   "date": "21/12/2026",
   "nouveautes": [
+    "Bouton « Lancer le diagnostic » (écran Infos et diagnostic) : le scooter fait son auto-vérification et l'appli donne un bilan simple : tout va bien, à surveiller ou problème.",
     "Entretien : nouveau cadre « À prévoir à la prochaine révision » (ce qu'il faut remplacer, avec le kilométrage) et chaque pièce indique « À faire à … km ».",
     "Le compteur du carnet avance tout seul à chaque connexion au scooter (d'après ses trajets A et B). Vous pouvez toujours le corriger en le touchant.",
-    "Envoi de la page météo sur l'écran du scooter : l'appli comprend maintenant la réponse du scooter (défaut corrigé après votre essai) et lui dit d'annuler s'il ne répond pas.",
-    "Nouvel écran « Infos du scooter » : batterie, température du moteur, pression des 3 pneus, ce qu'il y a à savoir et la prochaine révision, tout en même temps."
+    "Envoi de la page météo sur l'écran du scooter : l'appli comprend maintenant la réponse du scooter (défaut corrigé après votre essai) et lui dit d'annuler s'il ne répond pas."
   ],
   "pastille": false,
   "fichiers": []

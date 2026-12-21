@@ -267,6 +267,38 @@ object Liaison {
         }
     }
 
+    /** Dernier résultat d'auto-vérification reçu du scooter, et quand ; `diagnosticDemande` : quand on l'a demandé (0 = jamais). */
+    @Volatile var diagnostic: ResultatDiagnostic? = null
+        private set
+    @Volatile var diagnosticHeure: Long = 0L
+        private set
+    @Volatile var diagnosticDemande: Long = 0L
+        private set
+
+    /** Demande l'auto-vérification au scooter (lecture, sans données). Faux si on ne peut pas l'envoyer maintenant. */
+    fun demanderDiagnostic(): Boolean {
+        if (envoi?.enCours() == true) return false
+        val ok = envoyer("Diagnostic du scooter", Protocol.CMD_GET_DIAGNOSTIC_RESULT, Protocol.ATTR_READ, ByteArray(0))
+        diagnosticDemande = if (ok) System.currentTimeMillis() else 0L
+        return ok
+    }
+
+    private fun traiterDiagnostic(c: Protocol.Command) {
+        val code = Transfert.codeReponse(c)
+        if (code != 0) {
+            journal("Diagnostic : le scooter répond « " + Transfert.nomReponse(code) + " » (code " + code + ").")
+            return
+        }
+        val r = ResultatDiagnostic.depuis(c.data)
+        if (r == null) {
+            journal("Diagnostic : réponse trop courte (" + c.data.size + " octets).")
+            return
+        }
+        diagnostic = r
+        diagnosticHeure = System.currentTimeMillis()
+        journal("Diagnostic : " + r.parties.joinToString(" ; ") { it.nom + " = " + it.brut })
+    }
+
     private var suiviKm: SuiviKm? = null
 
     private fun suiviKmCharge(contexte: Context): SuiviKm = suiviKm ?: SuiviKmStore.charger(contexte).also { suiviKm = it }
@@ -359,6 +391,7 @@ object Liaison {
                             messageMeteoEnvoye = false
                         }
                         if (c.id == Protocol.CMD_GET_LATEST_STATUS) traiterEtat(c)
+                        if (c.id == Protocol.CMD_GET_DIAGNOSTIC_RESULT) traiterDiagnostic(c)
                         if (c.id == Transfert.CMD_NEGOCIATION || c.id == Transfert.CMD_CONTROLE || c.id == Transfert.CMD_DONNEES) {
                             // Réponse d'envoi de page : traitée sur le fil principal (jamais sous le verrou de la liaison).
                             ui.post { envoi?.surReponse(c, SystemClock.elapsedRealtime()) }

@@ -235,7 +235,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
             ),
         )
         contenu.addView(
-            rangee(64f, touche("Infos du scooter", Icons.INFO, Palette.cyan, false) {
+            rangee(64f, touche("Infos et diagnostic", Icons.INFO, Palette.cyan, false) {
                 startActivity(Intent(this, InfosActivity::class.java))
             }),
         )

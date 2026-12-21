@@ -35,6 +35,7 @@ object Protocol {
     const val CMD_APP_NOTIFICATION = 0x15
     const val CMD_IS_VERSION_MATCHED = 0x20
     const val CMD_GET_LATEST_STATUS = 0x22
+    const val CMD_GET_DIAGNOSTIC_RESULT = 0x23
 
     /** États d'un appel pour CALL_STATUS (lus dans l'appli d'origine). */
     const val APPEL_ENTRANT = 1
