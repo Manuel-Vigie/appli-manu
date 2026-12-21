@@ -44,6 +44,12 @@ object Guidage {
     /** Les copies JPEG (si le scooter refusait le PNG) prennent d'autres numéros : 21 à 36. */
     const val DECALAGE_JPEG = 20
 
+    /** Numéros des images du nom de la prochaine rue (V40), utilisés à tour de rôle. */
+    val PLAGE_RUES = 40..55
+
+    /** Numéros des images de l'écran « Destination » (V40), utilisés à tour de rôle. */
+    val PLAGE_RESUMES = 60..71
+
     /**
      * Nos images de flèches, dans l'ordre de leur numéro sur le scooter (1, 2, 3…) : assets/guidage/<nom>.png (flèche
      * bleue sur fond transparent, V39) ; <nom>.jpg en secours, sous le numéro + [DECALAGE_JPEG].
@@ -92,8 +98,17 @@ object Guidage {
         }
     }
 
-    /** Une consigne : la flèche, la distance jusqu'à elle (mètres, si connue), le texte de Google Maps, la sortie d'un rond-point. */
-    data class Etape(val fleche: Fleche, val distanceM: Int?, val consigne: String, val sortie: Int? = null) {
+    /**
+     * Une consigne : la flèche, la distance jusqu'à elle (mètres, si connue), le texte de Google Maps, la sortie d'un
+     * rond-point, et le sous-texte de Google Maps (heure d'arrivée, temps et distance restants), s'il y en a un.
+     */
+    data class Etape(
+        val fleche: Fleche,
+        val distanceM: Int?,
+        val consigne: String,
+        val sortie: Int? = null,
+        val reste: String? = null,
+    ) {
         val arrivee: Boolean get() = fleche == Fleche.ARRIVEE
 
         /** « À droite dans 200 m », « Rond-point, 2e sortie, dans 300 m » : pour le journal et l'écran de l'appli. */
@@ -187,6 +202,12 @@ object Guidage {
      * Le sous-texte (durée, distance restante, heure d'arrivée) n'est pas lu pour la distance.
      */
     fun lire(titre: String?, texte: String?, sousTexte: String? = null): Etape? {
+        val e = lireSansReste(titre, texte) ?: return null
+        val r = propre(sousTexte)
+        return if (r.isEmpty()) e else e.copy(reste = r)
+    }
+
+    private fun lireSansReste(titre: String?, texte: String?): Etape? {
         val t1 = propre(titre)
         val t2 = propre(texte)
         val tout = listOf(t1, t2).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -216,6 +237,92 @@ object Guidage {
         return morceaux.joinToString(" · ")
     }
 
+    // ------------------------------------------------------------------ noms de rues et écran « Destination » (V40)
+
+    private val RUE_APRES = Regex(
+        """(?<!\p{L})(?:sur|vers|en direction de|direction de|direction|onto|toward|towards|on|to)\s+(.+)$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val MOTS_CONSIGNE = Regex(
+        """tournez|tourner|prenez|prendre|continuez|continuer|serrez|restez|faites|demi-tour|rond-point|giratoire|sortie|""" +
+            """dirigez|rejoignez|turn|take|continue|keep|head|make|exit|arriv|destination""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Le nom de la prochaine rue d'après la consigne : « Tournez à droite sur Avenue X » → « Avenue X »,
+     * « Prenez la sortie 42 vers Ville » → « Ville ». Si la consigne a deux morceaux (« Tournez à droite · Avenue X »),
+     * le morceau sans verbe de consigne. Null si rien de sûr.
+     */
+    fun rueSuivante(consigne: String): String? {
+        val morceaux = consigne.split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
+        for (m in morceaux) {
+            val r = RUE_APRES.findAll(m).lastOrNull()?.groupValues?.get(1)?.trim()?.trimEnd('.', ',')
+            if (!r.isNullOrBlank() && r.length >= 2 && !MOTS_CONSIGNE.containsMatchIn(r)) return r
+        }
+        if (morceaux.size >= 2) {
+            val sansVerbe = morceaux.lastOrNull { !MOTS_CONSIGNE.containsMatchIn(it) && distance(it) == null }
+            if (sansVerbe != null && sansVerbe.length >= 2) return sansVerbe
+        }
+        return null
+    }
+
+    /** Ce que Google Maps dit du reste du trajet : heure d'arrivée, temps restant, distance restante. */
+    data class Trajet(val arrivee: String?, val duree: String?, val distance: String?)
+
+    // Heure d'arrivée avec deux-points (« 17:16 ») ; « 1 h 05 » est une durée.
+    private val HEURE = Regex("""(?<!\d)(\d{1,2}):(\d{2})(?!\d)""")
+    private val DUREE = Regex("""(?<![\d:])(\d+\s*h(?:\s*\d+\s*(?:min)?)?|\d+\s*min)(?!\p{L})""", RegexOption.IGNORE_CASE)
+    private val DISTANCE_RESTE = Regex("""(?<![\p{L}\d.,])(\d+(?:[.,]\d+)?)\s*(km|m)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
+
+    /** Lit le sous-texte de Google Maps (« 8 min · 2,1 km · Arrivée à 17:16 », dans un ordre quelconque). */
+    fun trajet(reste: String?): Trajet {
+        val t = propre(reste)
+        if (t.isEmpty()) return Trajet(null, null, null)
+        val h = HEURE.find(t)
+        val arrivee = h?.let { it.groupValues[1].padStart(2, '0') + ":" + it.groupValues[2] }
+        val sansHeure = if (h != null) t.removeRange(h.range) else t
+        val duree = DUREE.find(sansHeure)?.value?.replace(Regex("\\s+"), " ")?.trim()
+        val dist = DISTANCE_RESTE.find(sansHeure)?.value?.replace('.', ',')?.replace(Regex("\\s+"), " ")?.trim()
+        return Trajet(arrivee, duree, dist)
+    }
+
+    /**
+     * Les lignes de l'écran « Destination », comme l'appli d'origine : arrivée, temps restant, distance, météo,
+     * batterie du téléphone. Les valeurs inconnues sont remplacées par un tiret.
+     */
+    fun lignesResume(t: Trajet, meteo: String?, batterie: Int?): List<Pair<String, String>> = listOf(
+        "Arrivée" to (t.arrivee ?: "–"),
+        "Temps restant" to (t.duree ?: "–"),
+        "Distance" to (t.distance ?: "–"),
+        "Météo" to (meteo ?: "–"),
+        "Batterie du tél." to (if (batterie != null && batterie in 0..100) "$batterie %" else "–"),
+    )
+
+    /**
+     * Retire d'un fichier PNG les blocs IDAT vides (longueur 0), comme l'appli d'origine
+     * (`ImageUtils.pngRemoveEmptyIdatChunk`) : l'encodeur d'Android peut en écrire un, et le scooter les refuse.
+     * Rend le fichier tel quel s'il n'est pas un PNG lisible.
+     */
+    fun pngSansIdatVide(png: ByteArray): ByteArray {
+        val signature = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        if (png.size < 8 || !png.copyOfRange(0, 8).contentEquals(signature)) return png
+        val sortie = java.io.ByteArrayOutputStream(png.size)
+        sortie.write(png, 0, 8)
+        var i = 8
+        while (i + 12 <= png.size) {
+            val longueur = ((png[i].toInt() and 0xFF) shl 24) or ((png[i + 1].toInt() and 0xFF) shl 16) or
+                ((png[i + 2].toInt() and 0xFF) shl 8) or (png[i + 3].toInt() and 0xFF)
+            if (longueur < 0 || i + 12 + longueur > png.size) return png
+            val type = String(png, i + 4, 4, Charsets.US_ASCII)
+            val fin = i + 12 + longueur
+            if (!(type == "IDAT" && longueur == 0)) sortie.write(png, i, fin - i)
+            i = fin
+        }
+        if (i != png.size) return png
+        return sortie.toByteArray()
+    }
+
     // ------------------------------------------------------------------ messages pour le scooter
 
     private fun put16(b: ByteArray, i: Int, v: Int) {
@@ -234,13 +341,16 @@ object Guidage {
      * conduite à gauche (0), mode nuit, limitation de vitesse « pas de donnée » (0 sur 2 octets + unité 0),
      * radar (0 + distance 0 sur 2 octets), angle (0 sur 2 octets), symbole après le virage (0xFF = aucun).
      */
-    fun charge(e: Etape, nuit: Boolean = false, idImage: Int = 0): ByteArray {
+    fun charge(e: Etape, nuit: Boolean = false, idImage: Int = 0, idRueSuivante: Int = 0, idResume: Int = 0): ByteArray {
         val out = ByteArray(TAILLE_CHARGE)
         put32(out, 0, (e.distanceM ?: 0).coerceIn(0, 9_999_999))
         put16(out, 4, 0)
         out[6] = e.fleche.symbole(e.distanceM).toByte()
-        // octets 7-8 : image du prochain virage (0 = aucune) ; 9 à 30 : autres images et positions, à 0
+        // octets 7-8 : image du prochain virage (0 = aucune) ; 9-10 rue actuelle (0) ; 11-12 prochaine rue ;
+        // 13-14 écran « Destination » ; 15 à 30 : cartes et positions, à 0
         put16(out, 7, idImage.coerceIn(0, PLACES_IMAGES))
+        put16(out, 11, idRueSuivante.coerceIn(0, PLACES_IMAGES))
+        put16(out, 13, idResume.coerceIn(0, PLACES_IMAGES))
         out[31] = 0
         out[32] = if (nuit) 1 else 0
         // 33-34 limitation, 35 unité, 36 radar, 37-38 distance radar, 39-40 angle : 0
@@ -269,15 +379,15 @@ object Guidage {
 
     /** Suite d'étapes du bouton d'essai : les principales flèches. */
     fun etapesEssai(): List<Etape> = listOf(
-        Etape(Fleche.TOUT_DROIT, 1200, "Essai"),
-        Etape(Fleche.DROITE, 800, "Essai"),
-        Etape(Fleche.DROITE, 50, "Essai"),
-        Etape(Fleche.GAUCHE, 300, "Essai"),
-        Etape(Fleche.LEGEREMENT_DROITE, 200, "Essai"),
-        Etape(Fleche.ROND_POINT, 150, "Essai", 2),
-        Etape(Fleche.ROND_POINT, 150, "Essai", 3),
-        Etape(Fleche.DEMI_TOUR, 200, "Essai"),
-        Etape(Fleche.ARRIVEE, 80, "Essai"),
+        Etape(Fleche.TOUT_DROIT, 1200, "Continuez sur Avenue de l'Essai", reste = "9 min · 3,4 km · Arrivée à 18:05"),
+        Etape(Fleche.DROITE, 800, "Tournez à droite sur Rue des Exemples", reste = "8 min · 2,6 km · Arrivée à 18:05"),
+        Etape(Fleche.DROITE, 50, "Tournez à droite sur Rue des Exemples", reste = "7 min · 1,9 km · Arrivée à 18:05"),
+        Etape(Fleche.GAUCHE, 300, "Tournez à gauche sur Boulevard du Test", reste = "6 min · 1,8 km · Arrivée à 18:06"),
+        Etape(Fleche.LEGEREMENT_DROITE, 200, "Serrez légèrement à droite vers Centre-ville", reste = "5 min · 1,4 km · Arrivée à 18:06"),
+        Etape(Fleche.ROND_POINT, 150, "Au rond-point, prenez la 2e sortie sur Avenue du Rond", 2, "4 min · 1,1 km · Arrivée à 18:06"),
+        Etape(Fleche.ROND_POINT, 150, "Au rond-point, prenez la 3e sortie sur Chemin d'Essai", 3, "3 min · 800 m · Arrivée à 18:06"),
+        Etape(Fleche.DEMI_TOUR, 200, "Faites demi-tour sur Chemin d'Essai", reste = "2 min · 500 m · Arrivée à 18:07"),
+        Etape(Fleche.ARRIVEE, 80, "Vous êtes arrivé", reste = "1 min · 80 m · Arrivée à 18:07"),
     )
 
     // ------------------------------------------------------------------ images des flèches

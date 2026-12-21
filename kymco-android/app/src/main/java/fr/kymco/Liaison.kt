@@ -561,16 +561,18 @@ object Liaison {
      * Guidage : flèche et distance pour l'écran du scooter (commande 0x08), avec le numéro de l'image du virage déjà
      * envoyée (0 = aucune). `journaliser` : seulement quand la consigne change.
      */
-    fun envoyerGuidage(e: Guidage.Etape, journaliser: Boolean, idImage: Int = 0): Boolean {
+    fun envoyerGuidage(e: Guidage.Etape, journaliser: Boolean, idImage: Int = 0, idRue: Int = 0, idResume: Int = 0): Boolean {
         if (!connecte() || !pret || envoiEnCours()) return false
         if (journaliser) {
             journal(
                 "Guidage : " + e.resume() + " (symbole " + e.fleche.symbole(e.distanceM) +
-                    (if (idImage > 0) ", image $idImage" else ", sans image") + ").",
+                    (if (idImage > 0) ", image $idImage" else ", sans image") +
+                    (if (idRue > 0) ", rue $idRue" else "") + (if (idResume > 0) ", écran Destination $idResume" else "") + ").",
             )
         }
         val mode = if (journaliser) SequenceLink.Journal.NORMAL else SequenceLink.Journal.DISCRET
-        return envoyer("Guidage", Guidage.CMD_NAVIGATION, Guidage.ATTRIBUT_NAVIGATION, Guidage.charge(e, idImage = idImage), mode, false)
+        val d = Guidage.charge(e, idImage = idImage, idRueSuivante = idRue, idResume = idResume)
+        return envoyer("Guidage", Guidage.CMD_NAVIGATION, Guidage.ATTRIBUT_NAVIGATION, d, mode, false)
     }
 
     /**

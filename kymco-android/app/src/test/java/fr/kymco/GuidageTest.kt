@@ -190,6 +190,81 @@ class GuidageTest {
     }
 
     @Test
+    fun nomDeLaProchaineRue() {
+        assertEquals("Rue de l'Exemple", Guidage.rueSuivante("Tournez à gauche sur Rue de l'Exemple"))
+        assertEquals("Exempleville", Guidage.rueSuivante("Prenez la sortie 42 vers Exempleville"))
+        assertEquals("Bd Exemple", Guidage.rueSuivante("Continuer sur Bd Exemple"))
+        assertEquals("Rue Exemple", Guidage.rueSuivante("Prendre la direction de Rue Exemple"))
+        assertEquals("D 6007", Guidage.rueSuivante("Au rond-point, prenez la 1re sortie sur D 6007"))
+        assertEquals("Example Street", Guidage.rueSuivante("Turn right onto Example Street"))
+        assertEquals("Example Hill", Guidage.rueSuivante("Turn left toward Example Hill"))
+        assertEquals("Avenue Exemple", Guidage.rueSuivante("Tournez à droite · Avenue Exemple"))
+        assertNull(Guidage.rueSuivante("Vous êtes arrivé"))
+        assertNull(Guidage.rueSuivante("Tournez à droite"))
+        // La consigne lue dans la notification garde le nom ; le sous-texte va dans « reste ».
+        val e = lu("200 m", "Tournez à gauche sur Rue de l'Exemple", "8 min · 2,1 km · Arrivée à 17:16")
+        assertEquals("Rue de l'Exemple", Guidage.rueSuivante(e.consigne))
+        assertEquals("8 min · 2,1 km · Arrivée à 17:16", e.reste)
+    }
+
+    @Test
+    fun resteDuTrajet() {
+        assertEquals(Guidage.Trajet("17:16", "8 min", "2,1 km"), Guidage.trajet("8 min · 2,1 km · Arrivée à 17:16"))
+        assertEquals(Guidage.Trajet("09:05", "1 h 05 min", "82 km"), Guidage.trajet("1 h 05 min (82 km) · arrivée 9:05"))
+        assertEquals(Guidage.Trajet("16:47", null, null), Guidage.trajet("Arrivée à 16:47"))
+        assertEquals(Guidage.Trajet(null, "3 min", "800 m"), Guidage.trajet("3 min · 800 m"))
+        assertEquals(Guidage.Trajet(null, null, null), Guidage.trajet(null))
+        val l = Guidage.lignesResume(Guidage.trajet("8 min · 2,1 km · Arrivée à 17:16"), "13° dégagé", 19)
+        assertEquals(listOf("Arrivée", "Temps restant", "Distance", "Météo", "Batterie du tél."), l.map { it.first })
+        assertEquals(listOf("17:16", "8 min", "2,1 km", "13° dégagé", "19 %"), l.map { it.second })
+        assertEquals("–", Guidage.lignesResume(Guidage.trajet(null), null, null)[0].second)
+    }
+
+    private fun bloc(type: String, data: ByteArray): ByteArray {
+        val t = type.toByteArray(Charsets.US_ASCII)
+        val crc = java.util.zip.CRC32().also { it.update(t); it.update(data) }.value
+        val n = data.size
+        return byteArrayOf((n ushr 24).toByte(), (n ushr 16).toByte(), (n ushr 8).toByte(), n.toByte()) + t + data +
+            byteArrayOf((crc ushr 24).toByte(), (crc ushr 16).toByte(), (crc ushr 8).toByte(), crc.toByte())
+    }
+
+    @Test
+    fun pngSansBlocIdatVide() {
+        val sig = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val ihdr = bloc("IHDR", ByteArray(13))
+        val idat = bloc("IDAT", byteArrayOf(1, 2, 3))
+        val vide = bloc("IDAT", ByteArray(0))
+        val iend = bloc("IEND", ByteArray(0))
+        val avec = sig + ihdr + idat + vide + iend
+        val propre = sig + ihdr + idat + iend
+        assertEquals(hex(propre), hex(Guidage.pngSansIdatVide(avec)))
+        assertEquals(hex(propre), hex(Guidage.pngSansIdatVide(propre)))
+        // Pas un PNG, ou PNG abîmé : rendu tel quel.
+        val pasPng = "bonjour".toByteArray()
+        assertEquals(hex(pasPng), hex(Guidage.pngSansIdatVide(pasPng)))
+        val coupe = avec.copyOfRange(0, avec.size - 3)
+        assertEquals(hex(coupe), hex(Guidage.pngSansIdatVide(coupe)))
+    }
+
+    @Test
+    fun laConsigneCiteLesImagesDeRueEtDeResume() {
+        val b = Guidage.charge(Guidage.Etape(Fleche.DROITE, 800, "x"), idImage = 2, idRueSuivante = 41, idResume = 60)
+        assertEquals("0200", hex(b.copyOfRange(7, 9)))
+        assertEquals("0000", hex(b.copyOfRange(9, 11)))
+        assertEquals("2900", hex(b.copyOfRange(11, 13)))
+        assertEquals("3c00", hex(b.copyOfRange(13, 15)))
+        for (i in 15 until 41) assertEquals("octet $i", 0, b[i].toInt())
+        // Les plages ne se chevauchent pas et restent dans les 72 places.
+        val arrows = (1..Guidage.NOMS_IMAGES.size) + (1..Guidage.NOMS_IMAGES.size).map { it + Guidage.DECALAGE_JPEG }
+        assertTrue(arrows.none { it in Guidage.PLAGE_RUES || it in Guidage.PLAGE_RESUMES })
+        assertTrue(Guidage.PLAGE_RUES.none { it in Guidage.PLAGE_RESUMES })
+        assertTrue(Guidage.PLAGE_RESUMES.last <= Guidage.PLACES_IMAGES)
+        // Les essais ont un nom de rue et un reste de trajet.
+        assertTrue(Guidage.etapesEssai().filter { it.fleche != Fleche.ARRIVEE }.all { Guidage.rueSuivante(it.consigne) != null })
+        assertTrue(Guidage.etapesEssai().all { Guidage.trajet(it.reste).arrivee != null })
+    }
+
+    @Test
     fun laConsigneEstUneNotification() {
         // Comme l'appli d'origine : UPDATE_NAVIGATION en NOTIFY (0x10), pas en écriture (0x02).
         assertEquals(0x10, Guidage.ATTRIBUT_NAVIGATION)

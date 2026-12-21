@@ -13,7 +13,9 @@ import java.util.concurrent.TimeUnit
  * Google Maps ; on la lit ([Guidage.lire]) puis, sur un fil à part (il faut attendre les réponses du scooter) :
  * 1. on ouvre la page navigation du scooter (négociation 0x0A, réponse en ~9 s constatée le 21/12/2026) ;
  * 2. on envoie l'image de la flèche si elle n'est pas déjà sur le scooter (0x0B, 0x0D, 0x0B) (V35) ;
- * 3. on envoie la consigne 0x08 qui cite le numéro de l'image.
+ * 3. on envoie la consigne 0x08 qui cite le numéro de l'image ;
+ * 4. (V40) le nom de la prochaine rue (image du haut de l'écran 1) et l'écran « Destination » (écran 2 : arrivée,
+ *    temps et distance restants, météo, batterie du téléphone), dessinés par [GuidageDessin].
  * Les textes de Google Maps (noms de rues) ne sont jamais écrits au journal : seulement « À droite dans 200 m ».
  */
 object GuidageScooter {
@@ -68,6 +70,22 @@ object GuidageScooter {
     private var compteurTransfert = 0
     private val imagesSurScooter = HashSet<Int>()
     private var refus = 0
+
+    // V40 : noms de rues et écran « Destination » (seulement sur le fil du guidage).
+    /** Noms de rues déjà sur le scooter pendant cette navigation : nom → numéro d'image (les plus anciens sont remplacés). */
+    private val rues = LinkedHashMap<String, Int>()
+    private var prochaineRue = 0
+    private var prochainResume = 0
+    private var idResume = 0
+    private var contenuResume: List<Pair<String, String>>? = null
+    private var dernierResume = 0L
+    private const val INTERVALLE_RESUME_MS = 30_000L
+    /** Refus des images de rues et de l'écran Destination : comptés à part, pour ne jamais priver des flèches. */
+    private var refusExtras = 0
+    private var envoiExtra = false
+    private const val REFUS_EXTRAS_MAX = 3
+    private const val METEO_VIEILLE_MS = 2L * 3600_000L
+    private const val METEO_A_RELIRE_MS = 30L * 60_000L
 
     private fun nouvelleTache(): Int {
         compteurTache = (compteurTache % 0x0FFF) + 1
@@ -180,7 +198,73 @@ object GuidageScooter {
                 id = image(nom)
             }
         }
-        return Liaison.envoyerGuidage(e, journaliser, id)
+        val rue = Guidage.rueSuivante(e.consigne)
+        val idRue = if (rue != null) imageRue(rue) else 0
+        attendreLienLibre(2000)
+        val ok = Liaison.envoyerGuidage(e, journaliser, id, idRue, idResume)
+        // L'écran « Destination » : au plus toutes les 30 s, et seulement s'il a changé.
+        val lignes = lignesResume(e)
+        if (lignes != contenuResume && (idResume == 0 || SystemClock.elapsedRealtime() - dernierResume >= INTERVALLE_RESUME_MS)) {
+            if (imageResume(lignes)) {
+                attendreLienLibre(3000)
+                Liaison.envoyerGuidage(e, false, id, idRue, idResume)
+            }
+        }
+        return ok
+    }
+
+    private fun lignesResume(e: Guidage.Etape): List<Pair<String, String>> {
+        val d = MeteoEnvoi.derniere
+        val meteo = if (d != null && System.currentTimeMillis() - MeteoEnvoi.derniereHeure < METEO_VIEILLE_MS) Meteo.resumeCourt(d.maintenant) else null
+        val batterie = appli?.let { EtatTelephone.batterie(it) }
+        return Guidage.lignesResume(Guidage.trajet(e.reste), meteo, batterie)
+    }
+
+    /** Image du nom de la prochaine rue (envoyée si besoin) : son numéro, ou 0. */
+    private fun imageRue(nom: String): Int {
+        rues[nom]?.let { return it }
+        if (refusExtras >= REFUS_EXTRAS_MAX) return 0
+        val octets = try {
+            GuidageDessin.rue(nom, pngRefuse)
+        } catch (t: Throwable) {
+            Liaison.journal("Guidage : nom de rue non dessiné (" + t.javaClass.simpleName + ").")
+            return 0
+        }
+        val places = Guidage.PLAGE_RUES.last - Guidage.PLAGE_RUES.first + 1
+        val n = Guidage.PLAGE_RUES.first + prochaineRue
+        prochaineRue = (prochaineRue + 1) % places
+        rues.entries.removeAll { it.value == n }
+        if (!envoyerExtra(n, "rue." + (if (pngRefuse) "jpg" else "png"), octets)) return 0
+        rues[nom] = n
+        return n
+    }
+
+    /** Envoie un nouvel écran « Destination » ; vrai s'il est accepté (son numéro est alors dans [idResume]). */
+    private fun imageResume(lignes: List<Pair<String, String>>): Boolean {
+        if (refusExtras >= REFUS_EXTRAS_MAX) return false
+        val octets = try {
+            GuidageDessin.resume(lignes)
+        } catch (t: Throwable) {
+            Liaison.journal("Guidage : écran Destination non dessiné (" + t.javaClass.simpleName + ").")
+            return false
+        }
+        val places = Guidage.PLAGE_RESUMES.last - Guidage.PLAGE_RESUMES.first + 1
+        val n = Guidage.PLAGE_RESUMES.first + prochainResume
+        prochainResume = (prochainResume + 1) % places
+        dernierResume = SystemClock.elapsedRealtime()
+        if (!envoyerExtra(n, "destination.jpg", octets)) return false
+        idResume = n
+        contenuResume = lignes
+        return true
+    }
+
+    private fun envoyerExtra(n: Int, nom: String, octets: ByteArray): Boolean {
+        envoiExtra = true
+        try {
+            return envoyerImage(n, nom, octets)
+        } finally {
+            envoiExtra = false
+        }
     }
 
     /** L'image de la flèche sur le scooter (envoyée si besoin) : son numéro, ou 0 si elle n'a pas pu partir. */
@@ -228,6 +312,14 @@ object GuidageScooter {
         imagesSurScooter.clear()
         refus = 0
         dernierCodeRefus = 0
+        rues.clear()
+        prochaineRue = 0
+        prochainResume = 0
+        idResume = 0
+        contenuResume = null
+        dernierResume = 0L
+        refusExtras = 0
+        relireMeteo()
         // V36 : d'abord dire au scooter que le GPS du téléphone capte et que les cartes sont disponibles.
         envoyerEtat()
         Thread.sleep(500)
@@ -249,6 +341,19 @@ object GuidageScooter {
         return true
     }
 
+    /** Météo pour l'écran Destination : relue en arrière-plan si elle a plus de 30 minutes (sans rien envoyer au scooter). */
+    private fun relireMeteo() {
+        val ctx = appli ?: return
+        if (MeteoEnvoi.derniere != null && System.currentTimeMillis() - MeteoEnvoi.derniereHeure < METEO_A_RELIRE_MS) return
+        Thread {
+            try {
+                MeteoEnvoi.actualiser(ctx, envoyer = false, positionFraiche = false)
+            } catch (t: Throwable) {
+                // sans météo, l'écran Destination affiche « – »
+            }
+        }.start()
+    }
+
     private fun fermer() {
         if (!ouverte) return
         ouverte = false
@@ -257,6 +362,11 @@ object GuidageScooter {
     }
 
     private fun refuser(message: String, code: Int = 0): Boolean {
+        if (envoiExtra) {
+            refusExtras++
+            Liaison.journal("Guidage : $message" + (if (refusExtras >= REFUS_EXTRAS_MAX) " On continue sans noms de rues ni écran Destination." else ""))
+            return false
+        }
         dernierCodeRefus = code
         refus++
         etatImages = message
@@ -312,7 +422,7 @@ object GuidageScooter {
             ?: return refuser("pas de réponse du scooter à la fin de l'image $n.")
         val code2 = Transfert.codeReponse(r2)
         if (code2 != Transfert.REPONSE_REUSSI) return refuser("image $n refusée à la fin (" + Transfert.nomReponse(code2) + ").", code2)
-        etatImages = "image $n acceptée par le scooter"
+        if (!envoiExtra) etatImages = "image $n acceptée par le scooter"
         Liaison.journal("Guidage : image $n acceptée par le scooter.")
         return true
     }

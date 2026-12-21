@@ -53,7 +53,8 @@ object EtatTelephone {
         GPS_AUCUNE
     }
 
-    private fun batterie(ctx: Context): Int = try {
+    /** Charge de la batterie du téléphone en %, ou 0xFF si inconnue. */
+    fun batterie(ctx: Context): Int = try {
         val v = ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         if (v in 0..100) v else INCONNU
     } catch (e: Exception) {
