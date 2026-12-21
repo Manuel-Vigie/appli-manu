@@ -476,7 +476,7 @@ class EnvoiCreation(
         when (etat) {
             Etat.CONTROLE -> {
                 if (statut == Transfert.REPONSE_EXISTE_DEJA) {
-                    echec("Un fichier de la page est déjà sur le scooter. Touchez d'abord « Remettre l'écran d'origine », puis recommencez.")
+                    echec("Un fichier de la page est déjà sur le scooter : une page identique est peut-être déjà installée. Rien n'a été supprimé.")
                 } else if (statut != Transfert.REPONSE_REUSSI) {
                     echec("Le scooter refuse le fichier " + (index + 1) + " (" + Transfert.nomReponse(statut) + ").")
                 } else if (r.recu < 0 || r.recu > f.octets.size) {

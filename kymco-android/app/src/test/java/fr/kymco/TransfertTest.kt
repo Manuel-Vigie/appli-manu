@@ -214,7 +214,9 @@ class TransfertTest {
         val c = Creation.creer(liste)!!
         assertEquals(22, c.fichiers.size)
         assertTrue(c.fichiers.last().estConfig)
-        assertTrue(c.tailleTotale < 600_000)
+        // la page riche (464 Ko) a été refusée par le scooter (« plus de mémoire ») ; la page d'origine de Kymco pèse environ 97 Ko
+        assertTrue("page trop lourde : " + c.tailleTotale, c.tailleTotale < 130_000)
+        assertTrue(c.fichiers.none { it.octets.size > 40_000 })
     }
 
     // ------------------------------------------------------------------------------ Déroulement

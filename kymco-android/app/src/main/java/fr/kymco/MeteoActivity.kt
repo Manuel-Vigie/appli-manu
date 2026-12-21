@@ -102,21 +102,29 @@ class MeteoActivity : Activity() {
             LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
         )
 
-        // --- page météo « maison » : EN PAUSE (voir PROTOCOLE.md). Les boutons d'envoi et de retrait sont retirés.
-        contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter"))
+        // --- page météo « maison » : version légère (≈ 100 Ko, comme celle de Kymco). Essai protégé : rien ne part sans confirmation.
+        contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter (essai)"))
         val pagePanneau = Ui.panneau(this)
         pagePanneau.addView(
             Ui.texte(
                 this,
-                "En pause. Les essais d'envoi ont échoué : le scooter répond « plus de mémoire » dès le premier fichier. " +
-                    "L'ancien bouton « Remettre l'écran d'origine » a en plus supprimé la page météo du tableau de bord : il est retiré. " +
-                    "Pour remettre la page de Kymco, utilisez l'appli KYMCO Noodoe (elle marche jusqu'au 31 décembre).",
+                "Version légère (100 Ko) : la première, trop lourde (464 Ko), avait été refusée par le scooter (« plus de mémoire »). " +
+                    "À essayer seulement à côté du scooter, à l'arrêt, avec l'appli connectée. " +
+                    "Si l'envoi réussit, elle remplace la page actuelle ; sinon, la page de Kymco peut se remettre avec l'appli KYMCO Noodoe (jusqu'au 31 décembre).",
                 13f, Palette.discret, false,
             ),
         )
         etatPage = Ui.texte(this, "", 14f, Palette.discret, true)
         etatPage.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(4f))
         pagePanneau.addView(etatPage)
+        pagePanneau.addView(
+            Ui.rangee(
+                this, 72f,
+                Ui.touche(this, "Envoyer ma page légère", Icons.PLAY, Palette.bleu, true) { confirmerEnvoiPage() },
+                Ui.touche(this, "Arrêter l'envoi", Icons.STOP, Palette.rouge, true) { Liaison.annulerEnvoiPage(); majPage() },
+            ),
+            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(6f) },
+        )
         contenu.addView(pagePanneau, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         // --- réglages
@@ -210,39 +218,16 @@ class MeteoActivity : Activity() {
             return
         }
         Ui.dialogue(this)
-            .setTitle("Envoyer ma page météo ?")
+            .setTitle("Envoyer ma page légère ?")
             .setMessage(
                 "Êtes-vous à côté du scooter, à l'arrêt, avec l'appli connectée ?\n\n" +
-                    "L'appli va envoyer ma page météo (une vingtaine de petits fichiers, environ 450 Ko) dans l'écran « météo » du tableau de bord. " +
+                    "L'appli va envoyer ma page météo légère (22 petits fichiers, environ 100 Ko). " +
                     "Cela prend environ une minute. Ne coupez pas le Bluetooth pendant l'envoi.\n\n" +
-                    "Pour revenir à l'écran d'origine : « Remettre l'écran d'origine ».",
+                    "Si l'envoi réussit, elle remplace la page météo actuelle du tableau de bord. " +
+                    "Si l'envoi échoue, la page actuelle doit rester ; au besoin, remettez celle de Kymco avec l'appli KYMCO Noodoe (avant le 31 décembre).",
             )
             .setPositiveButton("Oui, envoyer") { _, _ ->
                 val erreur = Liaison.envoyerPageMeteo()
-                if (erreur != null) {
-                    etatPage.text = erreur
-                    etatPage.setTextColor(Palette.ambre)
-                } else {
-                    majPage()
-                }
-            }
-            .setNegativeButton("Non", null)
-            .show()
-    }
-
-    private fun confirmerRetour() {
-        if (Liaison.envoiEnCours()) {
-            majPage()
-            return
-        }
-        Ui.dialogue(this)
-            .setTitle("Remettre l'écran d'origine ?")
-            .setMessage(
-                "Êtes-vous à côté du scooter, à l'arrêt, avec l'appli connectée ?\n\n" +
-                    "L'appli demande au scooter d'enlever ma page de l'écran « météo ». L'écran d'origine de Kymco revient.",
-            )
-            .setPositiveButton("Oui, remettre") { _, _ ->
-                val erreur = Liaison.retablirEcranOrigine()
                 if (erreur != null) {
                     etatPage.text = erreur
                     etatPage.setTextColor(Palette.ambre)

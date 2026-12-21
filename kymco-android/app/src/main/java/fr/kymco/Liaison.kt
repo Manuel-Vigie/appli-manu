@@ -638,7 +638,7 @@ object Liaison {
         return demarrerEnvoi(EnvoiCreation.Mode.INSTALLER, creation)
     }
 
-    /** Enlève notre page : l'écran d'origine revient. Renvoie une phrase d'erreur, ou null si c'est parti. */
+    /** ATTENTION : supprime la page météo du tableau de bord (la page de Kymco aussi : rien ne la remplace). Plus relié à aucun bouton depuis la V26. Renvoie une phrase d'erreur, ou null si c'est parti. */
     fun retablirEcranOrigine(): String? {
         val impossible = envoiImpossible()
         if (impossible != null) return impossible

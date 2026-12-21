@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V26",
+  "version": "V27",
   "date": "21/12/2026",
   "nouveautes": [
-    "Page météo maison en pause : boutons d'envoi et « Remettre l'écran d'origine » retirés (ce dernier supprimait la page météo du scooter).",
+    "Page météo légère (100 Ko au lieu de 464 Ko, même dessin) et bouton « Envoyer ma page légère » avec avertissement. Rien ne part sans confirmation.",
     "Diagnostic : le scooter répond bien ; les lignes qui ne concernent que les scooters électriques sont cachées.",
     "Entretien : deux boutons « Pneu arrière changé » et « Pneus avant changés », et seulement des kilomètres (plus de dates) pour chaque pièce.",
-    "Bouton « Lancer le diagnostic » (écran Infos et diagnostic) : le scooter fait son auto-vérification et l'appli donne un bilan simple : tout va bien, à surveiller ou problème."
+    "Bouton « Lancer le diagnostic » (écran Infos et diagnostic) : le scooter fait son auto-vérification et l'appli donne un bilan simple."
   ],
   "pastille": false,
   "fichiers": []

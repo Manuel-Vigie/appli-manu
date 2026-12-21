@@ -3,13 +3,15 @@
 
 Tout est dessiné ici (rien d'emprunté à Kymco/Noodoe). Polices libres : Anton, Fira Sans (licence OFL).
 Sortie : <dossier>/paquet/ (fichiers nommés par MD5, prêts pour l'envoi), <dossier>/maquette_4.png, maquette_9.png.
-Usage : python3 gen_creation.py [dossier_de_sortie]
+Usage : python3 gen_creation_meteo.py [dossier_de_sortie]
+Page légère (≈ 100 Ko, comme celle d'origine qui pèse 97 Ko) : la page riche de 464 Ko a été refusée par le scooter (« plus de mémoire »).
 Rien n'est envoyé au scooter par ce script.
 """
 import hashlib, json, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+LEGER = os.environ.get("LEGER", "1") == "1"   # page légère par défaut (LEGER=0 : version riche, 464 Ko, trop lourde pour le scooter)
 S = 480          # écran du scooter : 480 x 480 (affichage rond)
 SS = 4           # sur-échantillonnage pour lisser les formes
 OUT = sys.argv[1] if len(sys.argv) > 1 else "sortie"
@@ -213,7 +215,8 @@ def dessiner_icone(n):
 def dessiner_scene(n, icone):
     """Une image 480 x 480 par situation : halo + dessin réduit + mot en français."""
     sc = Scene()
-    sc.img.alpha_composite(glow(HALOS[n], 240, ICONE_CY + 4, 175, 0.30))
+    if not LEGER:
+        sc.img.alpha_composite(glow(HALOS[n], 240, ICONE_CY + 4, 175, 0.30))
     t = round(S * ICONE_ECHELLE)
     petit = icone.resize((t, t), Image.LANCZOS)
     cal = Image.new("RGBA", (S, S), (0, 0, 0, 0))
@@ -225,7 +228,8 @@ def dessiner_scene(n, icone):
     sh = Image.new("L", (S, S), 0)
     sh.paste(mi.point(lambda v: int(v * 0.6)), (pos[0], pos[1] + 2))
     ombre.putalpha(sh.filter(ImageFilter.GaussianBlur(3)))
-    sc.img.alpha_composite(ombre)
+    if not LEGER:
+        sc.img.alpha_composite(ombre)
     txt = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     col = Image.new("RGBA", mi.size, hexa("#EEF3FA") + (255,))
     col.putalpha(mi)
@@ -280,9 +284,10 @@ def dessiner_chiffres(hauteur=96):
         m = Image.new("L", (larg * k, H * k), 0)
         ImageDraw.Draw(m).text((8 * k, (8 * k) - haut), c, font=f, fill=255)
         m = m.resize((larg, H), Image.LANCZOS)
-        ombre = m.filter(ImageFilter.GaussianBlur(4)).point(lambda v: int(v * 0.55))
         im = Image.new("RGBA", (larg, H), (6, 10, 24, 0))
-        im.putalpha(ombre)
+        if not LEGER:
+            ombre = m.filter(ImageFilter.GaussianBlur(4)).point(lambda v: int(v * 0.55))
+            im.putalpha(ombre)
         col = Image.new("RGBA", (larg, H), hexa("#FFC93C" if c == "°" else "#FFFFFF") + (255,))
         col.putalpha(m)
         im.alpha_composite(col)
@@ -303,18 +308,18 @@ def ecrire(chemin_dossier, nom_base, contenu_ou_image, ext, **kw):
     return final
 
 
-def assembler(fond, scenes, chiffres, dossier):
+def assembler(fond, scenes, chiffres, dossier, centre=(240, 240)):
     os.makedirs(dossier, exist_ok=True)
     for f in os.listdir(dossier):
         os.remove(os.path.join(dossier, f))
-    n_fond = ecrire(dossier, "fond", fond, "jpg", quality=92, subsampling=0)
+    n_fond = ecrire(dossier, "fond", fond, "jpg", **({"quality": 76, "subsampling": 2} if LEGER else {"quality": 92, "subsampling": 0}))
     n_scenes = [ecrire(dossier, "scene", s, "png") for s in scenes]
     n_chiffres = [ecrire(dossier, "chiffre", c, "png") for c in chiffres]
     cfg = {
         "files": [n_fond] + n_scenes + n_chiffres,
         "configuration": {"widgets": [
             {"name": "BackgroundWidget", "images": [n_fond], "imageType": "single"},
-            {"name": "ConditionTextWidget", "images": n_scenes, "centerX": 240, "centerY": 240},
+            {"name": "ConditionTextWidget", "images": n_scenes, "centerX": centre[0], "centerY": centre[1]},
             {"name": "TemperatureWidget", "images": n_chiffres, "centerX": 240, "centerY": CY_TEMP},
             # 3 prévisions dessinées par le scooter (icônes intégrées, type 6, teinte blanche).
             # « type » = bottom si centerY > 240, sinon top (règle de l'appli d'origine).
@@ -441,8 +446,25 @@ if __name__ == "__main__":
     fond = dessiner_fond()
     icones = [dessiner_icone(n) for n in range(9)]
     scenes = [dessiner_scene(n, icones[n]) for n in range(9)]
-    chiffres = dessiner_chiffres()
-    cfg, n_cfg = assembler(fond, scenes, chiffres, os.path.join(OUT, "paquet"))
+    chiffres = dessiner_chiffres(90 if LEGER else 96)
+    centre, envoi = (240, 240), scenes
+    if LEGER:
+        # on n'envoie que le rectangle utile des scènes, quantifié (peu de couleurs) : mêmes positions à l'écran
+        boites = [sc.getchannel("A").point(lambda v: 255 if v > 6 else 0).getbbox() for sc in scenes]
+        x0, y0 = min(b[0] for b in boites), min(b[1] for b in boites)
+        x1, y1 = max(b[2] for b in boites), max(b[3] for b in boites)
+        if (x1 - x0) % 2: x1 += 1
+        if (y1 - y0) % 2: y1 += 1
+        centre = ((x0 + x1) // 2, (y0 + y1) // 2)
+        COULEURS = int(os.environ.get("COULEURS", "36"))
+        envoi = [sc.crop((x0, y0, x1, y1)).quantize(colors=COULEURS, method=Image.FASTOCTREE, dither=Image.Dither.NONE).convert("RGBA") for sc in scenes]
+        scenes = []
+        for e in envoi:
+            cal = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+            cal.paste(e, (x0, y0))
+            scenes.append(cal)
+        print("rectangle envoyé :", (x0, y0, x1, y1), "centre :", centre)
+    cfg, n_cfg = assembler(fond, envoi, chiffres, os.path.join(OUT, "paquet"), centre)
     erreurs, total, noms = verifier(cfg, n_cfg, os.path.join(OUT, "paquet"))
     print("fichiers :", len(noms), "· taille totale :", total, "octets", "· erreurs :", erreurs or "aucune")
     pied = "Les 3 petites prévisions du bas sont dessinées par le scooter lui-même : ici une approximation."
