@@ -27,7 +27,10 @@ class GuidageTest {
         assertEquals(Fleche.GAUCHE, compact.fleche)
         assertEquals(150, compact.distanceM)
         assertEquals(Fleche.DROITE, lu("Tournez a droite", "50 m").fleche)
-        assertEquals(Fleche.DROITE, lu("Serrez à droite", "400 m").fleche)
+        assertEquals(Fleche.SERRER_DROITE, lu("Serrez à droite", "400 m").fleche)
+        assertEquals(Fleche.LEGEREMENT_GAUCHE, lu("Tournez légèrement à gauche", "90 m").fleche)
+        assertEquals(Fleche.FRANCHEMENT_DROITE, lu("Tournez franchement à droite", "90 m").fleche)
+        assertEquals(Fleche.SERRER_DROITE, lu("Prenez la voie de droite", "250 m").fleche)
     }
 
     @Test
@@ -41,15 +44,18 @@ class GuidageTest {
     }
 
     @Test
-    fun rondPointSelonLaSortie() {
-        assertEquals(Fleche.DROITE, lu("Au rond-point, prenez la 1re sortie sur D 6007", "80 m").fleche)
-        assertEquals(Fleche.TOUT_DROIT, lu("Au rond-point, prenez la 2e sortie", "300 m").fleche)
+    fun rondPointAvecSonNumeroDeSortie() {
+        val un = lu("Au rond-point, prenez la 1re sortie sur D 6007", "80 m")
+        assertEquals(Fleche.ROND_POINT, un.fleche)
+        assertEquals(1, un.sortie)
+        assertEquals("Rond-point, 1re sortie, dans 80 m", un.resume())
+        assertEquals(2, lu("Au rond-point, prenez la 2e sortie", "300 m").sortie)
         val trois = lu("Au rond-point, prenez la 3ème sortie", "1,2 km")
-        assertEquals(Fleche.GAUCHE, trois.fleche)
+        assertEquals(3, trois.sortie)
         assertEquals(1200, trois.distanceM)
-        assertEquals(Fleche.DEMI_TOUR, lu("Au rond-point, prenez la 4e sortie", "90 m").fleche)
-        assertEquals(Fleche.GAUCHE, lu("Au giratoire, prenez la troisième sortie", "90 m").fleche)
-        assertEquals(Fleche.DEMI_TOUR, lu("Au rond-point, faites demi-tour", "60 m").fleche)
+        assertEquals(3, lu("Au giratoire, prenez la troisième sortie", "90 m").sortie)
+        assertEquals(Fleche.ROND_POINT, lu("Au rond-point, faites demi-tour", "60 m").fleche)
+        assertEquals("Rond-point", Guidage.Etape(Fleche.ROND_POINT, null, "x").resume())
     }
 
     @Test
@@ -58,7 +64,8 @@ class GuidageTest {
         assertEquals(Fleche.TOUT_DROIT, td.fleche)
         assertEquals(1200, td.distanceM)
         assertEquals(Fleche.DEMI_TOUR, lu("Faites demi-tour", "100 m").fleche)
-        assertEquals(Fleche.DROITE, lu("Prenez la sortie 42 vers Exempleville", "700 m").fleche)
+        assertEquals(Fleche.SORTIE_DROITE, lu("Prenez la sortie 42 vers Exempleville", "700 m").fleche)
+        assertEquals(Fleche.SORTIE_GAUCHE, lu("Prenez la bretelle à gauche", "700 m").fleche)
         val dir = lu("Prendre la direction de Rue Exemple", null, "Arrivée à 16:47")
         assertEquals(Fleche.TOUT_DROIT, dir.fleche)
         assertNull(dir.distanceM)
@@ -67,6 +74,7 @@ class GuidageTest {
         assertEquals(152, pieds.distanceM)
         val arr = lu("Vous êtes arrivé à destination", null)
         assertTrue(arr.arrivee)
+        assertEquals(Fleche.ARRIVEE, arr.fleche)
         assertEquals("Arrivée", arr.resume())
     }
 
@@ -74,8 +82,10 @@ class GuidageTest {
     fun calculsEtAnglais() {
         assertEquals(Fleche.RECALCUL, lu("Calcul du nouvel itinéraire…", null, "Arrivée à ").fleche)
         assertEquals(Fleche.DROITE, lu("Turn right onto Example Street", "300 m", "Arrive 23:59").fleche)
+        assertEquals(Fleche.SERRER_GAUCHE, lu("Use the left lane to merge onto Example Road", "300 m").fleche)
         val mi = lu("0.3 mi", "Turn left toward Example Hill")
         assertEquals(Fleche.GAUCHE, mi.fleche)
+        assertEquals(Fleche.CALCUL, lu("Démarrage de la navigation…", null).fleche)
         assertEquals(483, mi.distanceM)
         assertEquals("Turn left toward Example Hill", mi.consigne)
         assertEquals(Fleche.DEMI_TOUR, lu("Make a U-turn", "100 m").fleche)
@@ -97,7 +107,10 @@ class GuidageTest {
         assertEquals(42, b.size)
         assertEquals("2c010000", hex(b.copyOfRange(0, 4)))
         assertEquals("0000", hex(b.copyOfRange(4, 6)))
-        assertEquals(4, b[6].toInt())
+        assertEquals(23, b[6].toInt()) // right_far
+        assertEquals(24, Guidage.charge(Guidage.Etape(Fleche.DROITE, 50, "x"))[6].toInt()) // right_near
+        assertEquals(34, Guidage.charge(Guidage.Etape(Fleche.TOUT_DROIT, null, "x"))[6].toInt()) // straight_far
+        assertEquals(103, Guidage.charge(Guidage.Etape(Fleche.CALCUL, null, "x"))[6].toInt()) // inconnu
         for (i in 7 until 41) assertEquals("octet $i", 0, b[i].toInt())
         assertEquals(0xFF, b[41].toInt() and 0xFF)
         // Distance inconnue = 0 ; jamais négative.
@@ -117,11 +130,24 @@ class GuidageTest {
     }
 
     @Test
+    fun symbolesDeLaListeDOrigine() {
+        // Numéros de AnnotationTurnSymbol (appli d'origine) : loin / près.
+        assertEquals(21, Fleche.GAUCHE.symbole(300))
+        assertEquals(22, Fleche.GAUCHE.symbole(100))
+        assertEquals(40, Fleche.DEMI_TOUR.symbole(500))
+        assertEquals(25, Fleche.ROND_POINT.symbole(20))
+        assertEquals(2, Fleche.ARRIVEE.symbole(10))
+        assertFalse(Fleche.RECALCUL.montrable)
+        assertTrue(Fleche.values().filter { it.montrable }.all { it.loin in 0..62 && it.pres in 0..62 })
+    }
+
+    @Test
     fun quandRenvoyerAuScooter() {
         val a = Guidage.Etape(Fleche.DROITE, 300, "Tournez à droite")
         assertTrue(Guidage.aEnvoyer(null, a, 0))
         assertTrue(Guidage.aEnvoyer(a, a.copy(fleche = Fleche.GAUCHE), 100))
         assertFalse(Guidage.aEnvoyer(a, a.copy(distanceM = 280), 500))
+        assertTrue(Guidage.aEnvoyer(a, a.copy(distanceM = 90), 500)) // passe de « loin » à « près »
         assertTrue(Guidage.aEnvoyer(a, a.copy(distanceM = 280), 1500))
         assertFalse(Guidage.aEnvoyer(a, a, 5000))
         assertTrue(Guidage.aEnvoyer(a, a, 10_000))
@@ -130,6 +156,7 @@ class GuidageTest {
     @Test
     fun lesEssaisMontrentToutesLesFleches() {
         val vues = Guidage.etapesEssai().map { it.fleche }.toSet()
-        assertTrue(vues.containsAll(listOf(Fleche.TOUT_DROIT, Fleche.DROITE, Fleche.GAUCHE, Fleche.DEMI_TOUR)))
+        assertTrue(vues.containsAll(listOf(Fleche.TOUT_DROIT, Fleche.DROITE, Fleche.GAUCHE, Fleche.DEMI_TOUR, Fleche.ROND_POINT)))
+        assertTrue(Guidage.etapesEssai().all { it.fleche.montrable })
     }
 }

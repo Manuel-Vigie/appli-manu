@@ -193,7 +193,7 @@ Données de `08` (écriture, 42 octets, petit-boutiste, `OutputCommandProcessor`
 |---|---|
 | 0–3 | distance au prochain virage en mètres (s32) |
 | 4–5 | nombre de blocs (s16) |
-| 6 | icône (voir plus haut) |
+| 6 | **numéro de symbole de virage** (`AnnotationTurnSymbol`, voir plus bas ; pas l'énumération `NavigationIcon`) |
 | 7–30 | 12 valeurs s16 : image du virage, route actuelle, route suivante, vue d'ensemble, vue « best fit » (n°, x, y), vue 2D (n°, x, y), position du virage (x, y). 0 = pas d'image (`ID_UNSET`) |
 | 31 | conduite à gauche (0/1) |
 | 32 | mode nuit (0/1) |
@@ -203,3 +203,6 @@ Données de `08` (écriture, 42 octets, petit-boutiste, `OutputCommandProcessor`
 | 41 | icône après le virage (0xFF = aucune) |
 Avant ses mises à jour, l'appli d'origine ouvre une tâche « navigation » : négociation `0A` type **données** (1), destination 0x0100, taille 0, action début (1), identifiant = région (0 monde) · affichage du réseau (0/1) · type d'écran (0 ordinaire), ou 16 zéros quand tout vaut 0. Elle installe aussi une « création » de navigation (`installCreationWithNavType`), sans doute déjà présente sur le scooter.
 V33 : la consigne vient de la notification de navigation de **Google Maps** (titre, texte, sous-texte ; formes « 200 m » + « Tournez à droite », ou « 150 m · Tournez à gauche sur … »), lue par `Guidage.lire` ; rond-point → flèche la plus proche selon le numéro de sortie (1 droite, 2 tout droit, 3 gauche, 4 et plus demi-tour). Deux essais : `08` seul, ou `0A` début → `08` → `0A` fin. À noter au premier essai : la réponse du scooter à `08` et à `0A` (journal), et ce que montre l'écran.
+
+**Correction (21/12/2026, après l'essai V33 sur le scooter)** : l'octet 6 n'est pas l'énumération `NavigationIcon` (0 à 6). L'appli d'origine y met `ControlTask.navigationIcon` = `AnnotationTurnSymbol.getSymbolId(nom, loin)`, le numéro du symbole dans sa liste de virages : 0 bac, 1/2 arrivée (loin/près), 3 pont, 4/5 entrée de bac gauche/droite, 6/7 entrée d'autoroute gauche/droite, 8 tunnel, 9/10 sortie de bac, 11/12 sortie d'autoroute gauche/droite, 13/14 franchement à gauche, 15/16 franchement à droite, 17/18 serrez à gauche, 19/20 serrez à droite, 21/22 à gauche, 23/24 à droite, 25 rond-point, 26/27 rond-point gauche/droite, 28/29 légèrement à gauche, 30/31 légèrement à droite, 32/33 départ, 34/35 tout droit, 36/37 bretelle gauche/droite, 38 péage, 39 passage souterrain, 40/41 demi-tour à gauche, 42/43 demi-tour à droite, 44 à 57 étapes 1 à 7 (loin/près), 58 étape, 59 entrée de rond-point, 60 sortie de rond-point, 61 aire de repos, 62 ralentir, 103 inconnu (« pas de réseau »), 106 but. Le premier de chaque paire est « loin », le second « près ».
+Essai V33 (Manuel, 13:33) : `08` seul → rien sur l'écran ; `0A` début (type données, 0x0100) puis `08` → le scooter ouvre sa page navigation et montre **un point qui clignote** (les numéros envoyés, 1 à 6, voulaient dire arrivée, pont, bac…). La page navigation s'ouvre donc bien avec la négociation. V34 : vrais numéros (loin au-delà de 100 m, près en dessous), ouverture toujours faite.

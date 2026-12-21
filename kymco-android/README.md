@@ -51,7 +51,7 @@ Le numéro de version (« V9 · 0.9.0 ») est affiché en haut à droite de l'é
 ## Ce qu'elle ne fait pas (volontairement)
 - Aucune commande qui change les réglages du scooter (réglages d'usine, mise à jour du firmware, mode usine) : elles ne sont même pas dans le code d'envoi.
 - Rien du scooter ni de vos messages ne quitte le téléphone (Bluetooth seulement). Internet sert uniquement à chercher la mise à jour de l'appli. Pas de compte Kymco/Noodoe nécessaire.
-- **Guidage GPS** (V33, à essayer) : Google Maps calcule le trajet ; l'appli lit sa notification de navigation et envoie la flèche (tout droit, à droite, à gauche, demi-tour) et la distance du prochain virage à l'écran du scooter (commande `08`, sans image). Écran « Guidage GPS » avec deux boutons d'essai. Il faut l'« Accès aux notifications ».
+- **Guidage GPS** (V33, à essayer) : Google Maps calcule le trajet ; l'appli lit sa notification de navigation, ouvre la page navigation du scooter (négociation `0A`) et envoie le symbole du virage (numéros de la liste d'origine : tout droit, à droite, à gauche, légèrement, demi-tour, rond-point, sortie, arrivée) et la distance (commande `08`, sans image). Écran « Guidage GPS » avec un bouton d'essai. V34 : vrais numéros de symboles après le premier essai (V33 ne montrait qu'un point). Il faut l'« Accès aux notifications ».
 - Pas encore : photos du tableau de bord (le scooter refuse nos transferts d'images).
 
 ## Installer

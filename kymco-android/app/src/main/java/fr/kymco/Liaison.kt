@@ -556,7 +556,7 @@ object Liaison {
     /** Guidage (V33) : flèche et distance pour l'écran du scooter (commande 0x08). `journaliser` : seulement quand la consigne change. */
     fun envoyerGuidage(e: Guidage.Etape, journaliser: Boolean): Boolean {
         if (!connecte() || !pret || envoiEnCours()) return false
-        if (journaliser) journal("Guidage : " + e.resume() + ".")
+        if (journaliser) journal("Guidage : " + e.resume() + " (symbole " + e.fleche.symbole(e.distanceM) + ").")
         val mode = if (journaliser) SequenceLink.Journal.NORMAL else SequenceLink.Journal.DISCRET
         return envoyer("Guidage", Guidage.CMD_NAVIGATION, Protocol.ATTR_WRITE, Guidage.charge(e), mode, false)
     }

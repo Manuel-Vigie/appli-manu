@@ -4,15 +4,16 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Guidage GPS sur l'écran du scooter (V33, essai).
+ * Guidage GPS sur l'écran du scooter (V33, corrigé en V34).
  *
  * Le trajet est calculé par Google Maps sur le téléphone. Notre appli lit sa notification de navigation
- * (titre, texte, sous-texte), en tire la flèche et la distance, et les envoie au tableau de bord par la commande
- * 0x08 UPDATE_NAVIGATION. Le scooter n'a que des flèches intégrées (tout droit, droite, gauche, demi-tour) :
- * aucune image n'est envoyée (le scooter refuse nos transferts d'images).
+ * (titre, texte, sous-texte), en tire le symbole du virage et la distance, et les envoie au tableau de bord :
+ * négociation 0x0A qui ouvre la page navigation (seule, la commande 0x08 ne fait rien : essai du 21/12/2026), puis
+ * commande 0x08 UPDATE_NAVIGATION. Aucune image n'est envoyée (le scooter refuse nos transferts d'images).
  *
- * Format lu dans l'appli d'origine (`OutputCommandProcessor`, `BTNavApiHandler$NavigationUpdateInfo`), voir PROTOCOLE.md.
- * Rien ici ne dépend d'Android : tout est testé.
+ * Le numéro de symbole est celui de la liste des virages de l'appli d'origine (`AnnotationTurnSymbol` : 23 = à droite
+ * loin, 24 = à droite près…), pas l'énumération `NavigationIcon` (0 à 6) qui veut dire autre chose (V33 : 1 = arrivée,
+ * 3 = pont… d'où un simple point sur l'écran). Format dans PROTOCOLE.md. Rien ici ne dépend d'Android : tout est testé.
  */
 object Guidage {
     const val CMD_NAVIGATION = 0x08
@@ -22,25 +23,56 @@ object Guidage {
     /** Taille des données de la commande 0x08 (42 octets). */
     const val TAILLE_CHARGE = 42
 
+    /** En dessous de cette distance, on envoie le symbole « près » (plus pressant) au lieu de « loin ». */
+    const val PRES_M = 100
+
+    /** Symbole « inconnu » de la liste d'origine (envoyé faute de mieux). */
+    const val SYMBOLE_INCONNU = 103
+
     private const val TYPE_DONNEES = 1
 
-    /** Les icônes intégrées du scooter (`NavigationIcon`, valeur = rang). */
-    enum class Fleche(val code: Int, val mot: String) {
-        AUCUNE(0, "pas de guidage"),
-        CALCUL(1, "calcul du trajet"),
-        RECALCUL(2, "nouveau calcul"),
-        TOUT_DROIT(3, "tout droit"),
-        DROITE(4, "à droite"),
-        GAUCHE(5, "à gauche"),
-        DEMI_TOUR(6, "demi-tour"),
+    /**
+     * Les consignes, avec leurs numéros de symbole sur le scooter (`AnnotationTurnSymbol`) : loin et près.
+     * -1 : rien à montrer (calcul du trajet).
+     */
+    enum class Fleche(val loin: Int, val pres: Int, val mot: String) {
+        CALCUL(-1, -1, "calcul du trajet"),
+        RECALCUL(-1, -1, "nouveau calcul"),
+        TOUT_DROIT(34, 35, "tout droit"),
+        DROITE(23, 24, "à droite"),
+        GAUCHE(21, 22, "à gauche"),
+        LEGEREMENT_DROITE(30, 31, "légèrement à droite"),
+        LEGEREMENT_GAUCHE(28, 29, "légèrement à gauche"),
+        SERRER_DROITE(19, 20, "serrez à droite"),
+        SERRER_GAUCHE(17, 18, "serrez à gauche"),
+        FRANCHEMENT_DROITE(15, 16, "franchement à droite"),
+        FRANCHEMENT_GAUCHE(13, 14, "franchement à gauche"),
+        DEMI_TOUR(40, 41, "demi-tour"),
+        ROND_POINT(25, 25, "rond-point"),
+        SORTIE_DROITE(12, 12, "sortie à droite"),
+        SORTIE_GAUCHE(11, 11, "sortie à gauche"),
+        ARRIVEE(1, 2, "arrivée"),
+        ;
+
+        val montrable: Boolean get() = loin >= 0
+
+        /** Numéro du symbole à envoyer selon la distance. */
+        fun symbole(distanceM: Int?): Int = when {
+            !montrable -> SYMBOLE_INCONNU
+            distanceM != null && distanceM <= PRES_M -> pres
+            else -> loin
+        }
     }
 
-    /** Une consigne : la flèche, la distance jusqu'à elle (mètres, si connue), le texte de Google Maps. */
-    data class Etape(val fleche: Fleche, val distanceM: Int?, val consigne: String, val arrivee: Boolean = false) {
-        /** « À droite dans 200 m » : pour le journal et l'écran de l'appli. */
+    /** Une consigne : la flèche, la distance jusqu'à elle (mètres, si connue), le texte de Google Maps, la sortie d'un rond-point. */
+    data class Etape(val fleche: Fleche, val distanceM: Int?, val consigne: String, val sortie: Int? = null) {
+        val arrivee: Boolean get() = fleche == Fleche.ARRIVEE
+
+        /** « À droite dans 200 m », « Rond-point, 2e sortie, dans 300 m » : pour le journal et l'écran de l'appli. */
         fun resume(): String {
-            val quoi = if (arrivee) "Arrivée" else fleche.mot.replaceFirstChar { it.uppercase() }
-            val d = distanceM ?: return quoi
+            var quoi = fleche.mot.replaceFirstChar { it.uppercase() }
+            if (fleche == Fleche.ROND_POINT && sortie != null) quoi += ", " + sortie + (if (sortie == 1) "re" else "e") + " sortie,"
+            val d = distanceM ?: return quoi.trimEnd(',')
             return "$quoi dans " + distanceLisible(d)
         }
     }
@@ -50,20 +82,24 @@ object Guidage {
 
     // ------------------------------------------------------------------ lecture de la notification
 
+    // Pas de \b autour des lettres accentuées (il ne se comporte pas pareil sur Android et sur l'ordinateur des tests).
+    private fun mots(vararg m: String) = Regex("(?<!\\p{L})(?:" + m.joinToString("|") + ")(?!\\p{L})", RegexOption.IGNORE_CASE)
+
     private val DISTANCE = Regex("""(?<![\p{L}\d.,])(\d+(?:[.,]\d+)?)\s*(km|mi|m|pi|ft|yd)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
     private val RECALCUL = Regex("""^\s*(?:calcul du nouvel itinéraire|nouvel itinéraire|recalcul|rerouting)""", RegexOption.IGNORE_CASE)
     private val DEPART = Regex("""(?:démarrage|lancement) de la navigation|starting navigation|recherche (?:du gps|de votre position)|calcul de l'itinéraire""", RegexOption.IGNORE_CASE)
-    private val ROND_POINT = Regex("""rond-?point|giratoire|roundabout""", RegexOption.IGNORE_CASE)
-    private val DEMI_TOUR = Regex("""demi-tour|u-turn|make a u""", RegexOption.IGNORE_CASE)
-    // Pas de \b autour des lettres accentuées (il ne se comporte pas pareil sur Android et sur l'ordinateur des tests).
-    private val DROITE = Regex("""(?<!\p{L})(?:à|a|sur la|vers la)\s+droite(?!\p{L})|(?<!\p{L})right(?!\p{L})""", RegexOption.IGNORE_CASE)
-    private val GAUCHE = Regex("""(?<!\p{L})(?:à|a|sur la|vers la)\s+gauche(?!\p{L})|(?<!\p{L})left(?!\p{L})""", RegexOption.IGNORE_CASE)
-    private val SORTIE = Regex("""\bsortie\b|\bexit\b""", RegexOption.IGNORE_CASE)
+    private val ROND_POINT = mots("rond-?point", "giratoire", "roundabout")
+    private val DEMI_TOUR = mots("demi-tour", "u-turn", "make a u")
+    private val DROITE = mots("(?:à|a|sur la|vers la|de)\\s+droite", "right")
+    private val GAUCHE = mots("(?:à|a|sur la|vers la|de)\\s+gauche", "left")
+    private val FRANCHEMENT = mots("franchement", "serré", "serrée", "prononcé", "prononcée", "sharp", "hard")
+    private val LEGEREMENT = mots("légèrement", "legerement", "slight", "slightly")
+    private val SERRER = mots("serrez", "restez", "maintenez", "keep", "voie de droite", "voie de gauche", "lane")
+    private val SORTIE = mots("sortie", "exit", "bretelle", "ramp")
     private val NUMERO_SORTIE = Regex("""(\d+)\s*(?:e|è|ème|eme|re|ère|er|st|nd|rd|th)\s+(?:sortie|exit)""", RegexOption.IGNORE_CASE)
-    private val TOUT_DROIT = Regex(
-        """tout droit|continuez|continuer|poursuivez|dirigez-vous|direction|aller vers|allez vers|rejoignez|restez sur|""" +
-            """\bhead\b|continue|toward|straight""",
-        RegexOption.IGNORE_CASE,
+    private val TOUT_DROIT = mots(
+        "tout droit", "continuez", "continuer", "poursuivez", "dirigez-vous", "direction", "aller vers", "allez vers",
+        "rejoignez", "restez sur", "head", "continue", "toward", "towards", "straight",
     )
     private val ARRIVEE = Regex("""arriv|destination""", RegexOption.IGNORE_CASE)
     private val MOTS_SORTIE = listOf(
@@ -97,31 +133,23 @@ object Guidage {
         return null
     }
 
-    /**
-     * Flèche du scooter pour un rond-point (il n'a pas d'icône de rond-point). On roule à droite : la 1re sortie part
-     * à droite, la 2e tout droit, la 3e à gauche, au-delà c'est presque un demi-tour. La voix de Google donne le vrai numéro.
-     */
-    fun flecheRondPoint(texte: String): Fleche {
-        if (DEMI_TOUR.containsMatchIn(texte)) return Fleche.DEMI_TOUR
-        val n = numeroSortie(texte)
-        if (n != null) return when {
-            n <= 1 -> Fleche.DROITE
-            n == 2 -> Fleche.TOUT_DROIT
-            n == 3 -> Fleche.GAUCHE
-            else -> Fleche.DEMI_TOUR
-        }
-        return premiereDirection(texte) ?: Fleche.TOUT_DROIT
-    }
-
-    /** « à droite » ou « à gauche », selon ce qui vient en premier dans la phrase. */
-    private fun premiereDirection(texte: String): Fleche? {
+    /** Droite ou gauche, selon ce qui vient en premier dans la phrase, ou null. */
+    private fun cote(texte: String): Boolean? {
         val d = DROITE.find(texte)?.range?.first
         val g = GAUCHE.find(texte)?.range?.first
         return when {
-            d != null && (g == null || d < g) -> Fleche.DROITE
-            g != null -> Fleche.GAUCHE
+            d != null && (g == null || d < g) -> true
+            g != null -> false
             else -> null
         }
+    }
+
+    /** Le virage à droite ou à gauche, avec sa nuance (franchement, légèrement, serrez). */
+    private fun virage(texte: String, droite: Boolean): Fleche = when {
+        FRANCHEMENT.containsMatchIn(texte) -> if (droite) Fleche.FRANCHEMENT_DROITE else Fleche.FRANCHEMENT_GAUCHE
+        LEGEREMENT.containsMatchIn(texte) -> if (droite) Fleche.LEGEREMENT_DROITE else Fleche.LEGEREMENT_GAUCHE
+        SERRER.containsMatchIn(texte) -> if (droite) Fleche.SERRER_DROITE else Fleche.SERRER_GAUCHE
+        else -> if (droite) Fleche.DROITE else Fleche.GAUCHE
     }
 
     /**
@@ -141,15 +169,13 @@ object Guidage {
         }
         if (DEPART.containsMatchIn(tout)) return Etape(Fleche.CALCUL, null, consigne)
         val dist = distance(tout)
-        val fleche: Fleche? = when {
-            ROND_POINT.containsMatchIn(tout) -> flecheRondPoint(tout)
-            DEMI_TOUR.containsMatchIn(tout) -> Fleche.DEMI_TOUR
-            else -> premiereDirection(tout)
-                ?: if (SORTIE.containsMatchIn(tout)) Fleche.DROITE else null
-        }
-        if (fleche != null) return Etape(fleche, dist, consigne)
+        if (ROND_POINT.containsMatchIn(tout)) return Etape(Fleche.ROND_POINT, dist, consigne, numeroSortie(tout))
+        if (DEMI_TOUR.containsMatchIn(tout)) return Etape(Fleche.DEMI_TOUR, dist, consigne)
+        val c = cote(tout)
+        if (SORTIE.containsMatchIn(tout)) return Etape(if (c == false) Fleche.SORTIE_GAUCHE else Fleche.SORTIE_DROITE, dist, consigne)
+        if (c != null) return Etape(virage(tout, c), dist, consigne)
         if (TOUT_DROIT.containsMatchIn(tout)) return Etape(Fleche.TOUT_DROIT, dist, consigne)
-        if (ARRIVEE.containsMatchIn(t1)) return Etape(Fleche.TOUT_DROIT, dist, consigne, arrivee = true)
+        if (ARRIVEE.containsMatchIn(t1)) return Etape(Fleche.ARRIVEE, dist, consigne)
         if (dist != null) return Etape(Fleche.TOUT_DROIT, dist, consigne)
         return null
     }
@@ -175,15 +201,15 @@ object Guidage {
 
     /**
      * Données de la commande 0x08 (42 octets, petit-boutiste) : distance au virage (s32), nombre de blocs (u16 = 0),
-     * icône (1 octet), 12 valeurs sur 2 octets à 0 (pas d'image : numéros d'images et positions), conduite à gauche (0),
-     * mode nuit, limitation de vitesse « pas de donnée » (0 sur 2 octets + unité 0), radar (0 + distance 0 sur 2 octets),
-     * angle (0 sur 2 octets), icône après le virage (0xFF = aucune).
+     * symbole du virage (1 octet), 12 valeurs sur 2 octets à 0 (pas d'image : numéros d'images et positions),
+     * conduite à gauche (0), mode nuit, limitation de vitesse « pas de donnée » (0 sur 2 octets + unité 0),
+     * radar (0 + distance 0 sur 2 octets), angle (0 sur 2 octets), symbole après le virage (0xFF = aucun).
      */
     fun charge(e: Etape, nuit: Boolean = false): ByteArray {
         val out = ByteArray(TAILLE_CHARGE)
         put32(out, 0, (e.distanceM ?: 0).coerceIn(0, 9_999_999))
         put16(out, 4, 0)
-        out[6] = e.fleche.code.toByte()
+        out[6] = e.fleche.symbole(e.distanceM).toByte()
         // octets 7 à 30 : numéros d'images et positions, à 0 (aucune image)
         out[31] = 0
         out[32] = if (nuit) 1 else 0
@@ -211,25 +237,27 @@ object Guidage {
         return out
     }
 
-    /** Suite d'étapes du bouton d'essai : on voit chaque flèche du scooter, l'une après l'autre. */
+    /** Suite d'étapes du bouton d'essai : les principaux symboles, loin puis près. */
     fun etapesEssai(): List<Etape> = listOf(
-        Etape(Fleche.CALCUL, null, "Essai : calcul"),
-        Etape(Fleche.DROITE, 300, "Essai : à droite"),
-        Etape(Fleche.DROITE, 120, "Essai : à droite"),
-        Etape(Fleche.DROITE, 30, "Essai : à droite"),
-        Etape(Fleche.GAUCHE, 800, "Essai : à gauche"),
-        Etape(Fleche.TOUT_DROIT, 1500, "Essai : tout droit"),
-        Etape(Fleche.DEMI_TOUR, 200, "Essai : demi-tour"),
-        Etape(Fleche.RECALCUL, null, "Essai : nouveau calcul"),
+        Etape(Fleche.TOUT_DROIT, 800, "Essai"),
+        Etape(Fleche.DROITE, 300, "Essai"),
+        Etape(Fleche.DROITE, 50, "Essai"),
+        Etape(Fleche.GAUCHE, 300, "Essai"),
+        Etape(Fleche.GAUCHE, 50, "Essai"),
+        Etape(Fleche.LEGEREMENT_DROITE, 200, "Essai"),
+        Etape(Fleche.ROND_POINT, 150, "Essai", 2),
+        Etape(Fleche.DEMI_TOUR, 200, "Essai"),
+        Etape(Fleche.ARRIVEE, 80, "Essai"),
     )
 
     /**
      * Faut-il renvoyer l'étape au scooter ? Oui si la flèche ou la consigne change, ou si la distance a changé et que
-     * le dernier envoi date d'au moins `ecartMs`.
+     * le dernier envoi date d'au moins `ecartMs`, et au plus tard toutes les 10 s.
      */
     fun aEnvoyer(avant: Etape?, apres: Etape, depuisDernierEnvoiMs: Long, ecartMs: Long = 1500L): Boolean {
         if (avant == null) return true
-        if (avant.fleche != apres.fleche || avant.consigne != apres.consigne || avant.arrivee != apres.arrivee) return true
+        if (avant.fleche != apres.fleche || avant.consigne != apres.consigne) return true
+        if (avant.fleche.symbole(avant.distanceM) != apres.fleche.symbole(apres.distanceM)) return true
         if (avant.distanceM != apres.distanceM) return depuisDernierEnvoiMs >= ecartMs
         return depuisDernierEnvoiMs >= 10_000L
     }

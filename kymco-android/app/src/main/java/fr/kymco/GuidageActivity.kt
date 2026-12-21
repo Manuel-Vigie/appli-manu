@@ -24,6 +24,7 @@ class GuidageActivity : Activity() {
     private lateinit var toucheAcces: View
     private lateinit var enCeMoment: TextView
     private lateinit var resultatEssai: TextView
+    private var essaiEtape: String? = null
 
     private val suivi = object : Runnable {
         override fun run() {
@@ -46,9 +47,9 @@ class GuidageActivity : Activity() {
                 "1. Connectez le scooter (ou laissez la connexion automatique le faire).\n" +
                     "2. Dans Google Maps, choisissez la destination et touchez « Démarrer ».\n" +
                     "3. La flèche et la distance du prochain virage s'affichent sur l'écran du scooter.\n\n" +
-                    "Le scooter n'a que 4 flèches : tout droit, à droite, à gauche, demi-tour. Pour un rond-point, il montre la " +
-                    "flèche la plus proche (1re sortie à droite, 2e tout droit, 3e à gauche) : la voix de Google, dans le casque, " +
-                    "donne le vrai numéro de sortie. Pas de carte sur le scooter.",
+                    "Le scooter montre ses propres symboles (tout droit, à droite, à gauche, légèrement, demi-tour, rond-point, " +
+                    "sortie, arrivée) et la distance. Pour un rond-point, la voix de Google, dans le casque, donne le numéro " +
+                    "de sortie. Pas de carte sur le scooter.",
                 14f, Palette.texte, false,
             ),
         )
@@ -70,15 +71,6 @@ class GuidageActivity : Activity() {
         c.addView(Ui.legende(this, "Réglages"))
         val reglages = Ui.panneau(this)
         reglages.addView(interrupteur("Recopier le guidage de Google Maps sur le scooter", "guidage", Reglages.guidage(this)))
-        reglages.addView(
-            interrupteur("Ouvrir d'abord la page navigation du scooter (essai)", "guidage_ouvrir", Reglages.guidageOuvrir(this)),
-        )
-        val noteReglage = Ui.texte(
-            this,
-            "Ce 2e réglage dépend du résultat des essais ci-dessous : laissez-le éteint pour l'instant.",
-            12f, Palette.discret, false,
-        )
-        reglages.addView(noteReglage)
         c.addView(reglages, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         c.addView(Ui.legende(this, "Autorisation"))
@@ -102,15 +94,15 @@ class GuidageActivity : Activity() {
         c.addView(Ui.legende(this, "Essais (scooter connecté, à l'arrêt)"))
         c.addView(
             Ui.rangee(
-                this, 72f,
-                Ui.touche(this, "Essai simple", Icons.PLAY, Palette.cyan, true) { lancerEssai(false) },
-                Ui.touche(this, "Essai avec ouverture", Icons.PLAY, Palette.orange, true) { lancerEssai(true) },
+                this, 64f,
+                Ui.touche(this, "Essai des symboles", Icons.PLAY, Palette.cyan, false) { lancerEssai() },
             ),
         )
         resultatEssai = Ui.texte(
             this,
-            "Chaque essai envoie 8 flèches, 3 secondes chacune : calcul, à droite 300 m, 120 m, 30 m, à gauche 800 m, " +
-                "tout droit 1,5 km, demi-tour 200 m, nouveau calcul. Regardez l'écran du scooter et dites-moi ce qui s'affiche.",
+            "L'essai ouvre la page navigation du scooter et montre 9 symboles, 4 secondes chacun : tout droit 800 m, " +
+                "à droite 300 m puis 50 m, à gauche 300 m puis 50 m, légèrement à droite, rond-point, demi-tour, arrivée. " +
+                "Le symbole envoyé s'affiche ici en même temps : comparez avec l'écran du scooter.",
             12f, Palette.discret, false,
         )
         resultatEssai.setPadding(Ui.dpi(4f), Ui.dpi(6f), 0, 0)
@@ -146,7 +138,7 @@ class GuidageActivity : Activity() {
     private fun majEnCeMoment() {
         val e = GuidageScooter.derniere
         enCeMoment.text = when {
-            GuidageScooter.essaiEnCours -> "Essai en cours…"
+            GuidageScooter.essaiEnCours -> "Essai en cours : " + (essaiEtape ?: "ouverture de la page navigation…")
             !GuidageScooter.enCours || e == null -> "Pas de navigation Google Maps en cours."
             else -> {
                 val s = (SystemClock.elapsedRealtime() - GuidageScooter.derniereHeure) / 1000
@@ -156,13 +148,21 @@ class GuidageActivity : Activity() {
         }
     }
 
-    private fun lancerEssai(ouvrir: Boolean) {
-        GuidageScooter.essai(ouvrir) { msg ->
-            if (!isDestroyed) {
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                majEnCeMoment()
-            }
-        }
+    private fun lancerEssai() {
+        essaiEtape = null
+        GuidageScooter.essai(
+            { e ->
+                essaiEtape = e.resume() + " (symbole " + e.fleche.symbole(e.distanceM) + ")"
+                if (!isDestroyed) majEnCeMoment()
+            },
+            { msg ->
+                essaiEtape = null
+                if (!isDestroyed) {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    majEnCeMoment()
+                }
+            },
+        )
         majEnCeMoment()
     }
 

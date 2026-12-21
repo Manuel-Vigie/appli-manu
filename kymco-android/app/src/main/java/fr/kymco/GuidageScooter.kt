@@ -6,12 +6,19 @@ import android.os.Looper
 import android.os.SystemClock
 
 /**
- * Le lien entre Google Maps et l'écran du scooter (V33) : `NotifService` passe ici chaque notification de navigation de
- * Google Maps ; on la lit ([Guidage.lire]) et on envoie la flèche et la distance au scooter (commande 0x08).
+ * Le lien entre Google Maps et l'écran du scooter : `NotifService` passe ici chaque notification de navigation de
+ * Google Maps ; on la lit ([Guidage.lire]), on ouvre la page navigation du scooter (négociation 0x0A) puis on envoie
+ * le symbole et la distance (commande 0x08). Essai du 21/12/2026 (V33) : sans l'ouverture, le scooter ne montre rien.
  * Les textes de Google Maps (noms de rues) ne sont jamais écrits au journal : seulement « À droite dans 200 m ».
  */
 object GuidageScooter {
     private val ui = Handler(Looper.getMainLooper())
+
+    /** Délai entre l'ouverture de la page navigation et la première consigne. */
+    private const val APRES_OUVERTURE_MS = 1500L
+
+    /** Durée de chaque symbole pendant l'essai. */
+    private const val ESSAI_PAR_ETAPE_MS = 4000L
 
     /** La dernière consigne lue (pour l'écran de l'appli), même si le scooter n'est pas connecté. */
     @Volatile var derniere: Guidage.Etape? = null
@@ -68,11 +75,22 @@ object GuidageScooter {
             envoyee = null
             return
         }
-        if (!Guidage.aEnvoyer(envoyee, e, maintenant - dernierEnvoi)) return
-        if (Reglages.guidageOuvrir(ctx) && !ouverte) {
+        if (!e.fleche.montrable) return
+        if (!ouverte) {
             tacheOuverte = nouvelleTache()
             ouverte = Liaison.envoyerOuvertureGuidage(tacheOuverte, Guidage.Ouverture.DEBUT)
+            if (ouverte) {
+                // La première consigne part un peu après l'ouverture (la dernière lue à ce moment-là).
+                ui.postDelayed({ envoyer(derniere, SystemClock.elapsedRealtime()) }, APRES_OUVERTURE_MS)
+            }
+            return
         }
+        if (!Guidage.aEnvoyer(envoyee, e, maintenant - dernierEnvoi)) return
+        envoyer(e, maintenant)
+    }
+
+    private fun envoyer(e: Guidage.Etape?, maintenant: Long) {
+        if (e == null || !e.fleche.montrable || !enCours || !ouverte) return
         val avant = envoyee
         val changement = avant == null || avant.fleche != e.fleche || avant.consigne != e.consigne
         if (Liaison.envoyerGuidage(e, changement)) {
@@ -81,23 +99,23 @@ object GuidageScooter {
         }
     }
 
-    /** La notification de navigation de Google Maps a disparu : navigation finie. */
+    /** La notification de navigation de Google Maps a disparu : navigation finie, on ferme la page navigation. */
     fun finNavigation() {
         if (!enCours) return
         enCours = false
         envoyee = null
         Liaison.journal("Guidage : navigation finie dans Google Maps.")
         if (ouverte) {
-            Liaison.envoyerOuvertureGuidage(tacheOuverte, Guidage.Ouverture.FIN)
+            if (Liaison.connecte()) Liaison.envoyerOuvertureGuidage(tacheOuverte, Guidage.Ouverture.FIN)
             ouverte = false
         }
     }
 
     /**
-     * Bouton d'essai : 8 flèches, 3 s chacune, sans Google Maps. Avec `ouvrir`, on ouvre d'abord la tâche « navigation »
-     * du tableau de bord (négociation 0x0A, début) et on la ferme à la fin.
+     * Bouton d'essai : ouvre la page navigation du scooter, montre les principaux symboles (4 s chacun), puis la ferme.
+     * `etape` est appelé (sur le fil principal) à chaque symbole, `fini` à la fin.
      */
-    fun essai(ouvrir: Boolean, fini: (String) -> Unit) {
+    fun essai(etape: (Guidage.Etape) -> Unit, fini: (String) -> Unit) {
         if (essaiEnCours) {
             fini("Un essai est déjà en cours.")
             return
@@ -110,25 +128,21 @@ object GuidageScooter {
         Thread {
             var message = "Essai terminé."
             try {
-                Liaison.journal(
-                    "Guidage : essai " + (if (ouvrir) "avec ouverture de la page navigation" else "simple") +
-                        " (8 flèches, 3 s chacune).",
-                )
-                var tache = 0
-                if (ouvrir) {
-                    tache = nouvelleTache()
-                    Liaison.envoyerOuvertureGuidage(tache, Guidage.Ouverture.DEBUT)
-                    Thread.sleep(1500)
-                }
-                for (e in Guidage.etapesEssai()) {
+                val etapes = Guidage.etapesEssai()
+                Liaison.journal("Guidage : essai des symboles (" + etapes.size + " symboles, 4 s chacun).")
+                val tache = nouvelleTache()
+                Liaison.envoyerOuvertureGuidage(tache, Guidage.Ouverture.DEBUT)
+                Thread.sleep(APRES_OUVERTURE_MS)
+                for (e in etapes) {
                     if (!Liaison.connecte()) {
                         message = "Essai arrêté : le scooter s'est déconnecté."
                         break
                     }
+                    ui.post { etape(e) }
                     Liaison.envoyerGuidage(e, true)
-                    Thread.sleep(3000)
+                    Thread.sleep(ESSAI_PAR_ETAPE_MS)
                 }
-                if (ouvrir && Liaison.connecte()) Liaison.envoyerOuvertureGuidage(tache, Guidage.Ouverture.FIN)
+                if (Liaison.connecte()) Liaison.envoyerOuvertureGuidage(tache, Guidage.Ouverture.FIN)
                 Liaison.journal("Guidage : essai terminé.")
             } catch (e: InterruptedException) {
                 message = "Essai interrompu."
