@@ -38,6 +38,8 @@ class AlertesTest {
         val e = EtatScooter.depuis(moteurArrete)!!
         assertEquals(11.7, e.batterieV!!, 0.001)
         assertEquals(10, e.moteurC)
+        assertEquals(68, e.tripA)   // 6,8 km sur l'écran du scooter
+        assertEquals(68, e.tripB)
         assertEquals(listOf("2,0", "2,0", "2,3"), e.pneus.map { Fmt.un(it.kgf) })
         assertTrue(e.pneus.all { it.mesure })
         assertEquals("Arrière", e.pneus[2].nom)
@@ -48,6 +50,7 @@ class AlertesTest {
         val e = EtatScooter.depuis(moteurTourne)!!
         assertEquals(13.8, e.batterieV!!, 0.001)
         assertEquals(48, e.moteurC)
+        assertEquals(77, e.tripA)
         assertEquals(listOf("2,0", "1,9", "2,3"), e.pneus.map { Fmt.un(it.kgf) })
     }
 

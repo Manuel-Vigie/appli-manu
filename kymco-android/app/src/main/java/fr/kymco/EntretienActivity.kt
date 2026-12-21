@@ -38,11 +38,27 @@ class EntretienActivity : Activity() {
         carnet = CarnetStore.charger(this)
     }
 
-    private fun sauver() {
-        try {
-            fichier().writeText(carnet.enTexte(), Charsets.UTF_8)
-        } catch (e: IOException) {
+    /**
+     * Enregistre le carnet. Le compteur peut avoir avancé tout seul pendant que l'écran était ouvert (connexion au scooter) :
+     * on garde le plus grand, sauf si Manuel vient de le régler lui-même (`kmChoisi`).
+     */
+    private fun sauver(kmChoisi: Boolean = false) {
+        if (!kmChoisi) {
+            val surLeDisque = CarnetStore.charger(this).kmActuel
+            if (surLeDisque > carnet.kmActuel) carnet.kmActuel = surLeDisque
+        }
+        if (!CarnetStore.ecrire(this, carnet)) {
             Toast.makeText(this, "Impossible d'enregistrer le carnet.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::carnet.isInitialized || !::lectureKm.isInitialized) return
+        val k = CarnetStore.charger(this).kmActuel
+        if (k != carnet.kmActuel) {
+            carnet.kmActuel = k
+            afficher()
         }
     }
 
@@ -57,7 +73,7 @@ class EntretienActivity : Activity() {
         lectureKm.unite = "km"
         lectureKm.setOnClickListener { demanderKm() }
         contenu.addView(lectureKm, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
-        val aide = Ui.texte(this, "Touchez le compteur pour le mettre à jour (recopiez celui du tableau de bord).", 12f, Palette.discret, false)
+        val aide = Ui.texte(this, "Le compteur avance tout seul à chaque connexion au scooter (d'après ses trajets A et B). Pour le corriger, touchez-le et recopiez celui du tableau de bord.", 12f, Palette.discret, false)
         aide.setPadding(Ui.dpi(4f), Ui.dpi(6f), 0, 0)
         contenu.addView(aide, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
@@ -359,7 +375,8 @@ class EntretienActivity : Activity() {
                     Toast.makeText(this, "Nombre non valide.", Toast.LENGTH_SHORT).show()
                 } else {
                     carnet.kmActuel = v
-                    sauver()
+                    sauver(kmChoisi = true)
+                    Liaison.recalerKm(this)
                     afficher()
                 }
             }

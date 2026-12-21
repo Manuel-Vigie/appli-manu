@@ -151,7 +151,7 @@ Choix : le dessin de chaque situation est mis dans les images de `ConditionTextW
 Le « garde-liaison » (lecture toutes les 10 s) reçoit une réponse de 27 octets de données. Positions (dans les données, à partir de 0), vérifiées contre l'écran du scooter sur deux relevés (contact mis moteur arrêté, puis moteur en marche) :
 - 5-6, 7-8, 9-10 : pression des pneus avant gauche, avant droit, arrière (2 octets, petit bout d'abord). 10 bits de pression en **kPa** (`& 0x3FF`) + 4 bits d'état (`& 0x3C00 >> 10`). `FFFF` = pas de capteur. 195 kPa s'affiche 2,0 kgf/cm² (1 kgf/cm² = 98,0665 kPa). États (énumération de l'appli d'origine) : 0 normal, 1 trop haute, 2 trop basse, 3 pile du capteur faible, 4 dégonflage rapide, 5 dégonflage lent, 6 pas de données, 7 appairage, 8 non valable.
 - 11-12 : quatrième pneu (`FFFF`, il n'y en a que 3).
-- 13-14 et 15-16 : trajets A et B en dixièmes de km (0x0044 = 6,8 km ; 0x4D = 7,7 km) : lus par l'appli d'origine, pas utilisés ici.
+- 13-14 et 15-16 : trajets A et B en dixièmes de km (0x0044 = 6,8 km ; 0x4D = 7,7 km ; 0x66 = 10,2 km, comme sur l'écran), 14 bits (`& 0x3FFF`). Utilisés depuis la V21 pour faire avancer le compteur du carnet (`SuiviKm`).
 - 17 : tension de la batterie en dixièmes de volt (0x75 = 11,7 V moteur arrêté ; 0x8A = 13,8 V moteur en marche).
 - 18 : température du moteur en °C **sans décalage** (0x0A = 10 °C à froid ; 0x30 à 0x33 pendant la montée en température, 54 °C affichés ensuite). L'appli d'origine retranche 40 aux températures sur 1 octet : ça ne colle pas avec ce CV3.
 - 19-22 : `D8 D8 D8 D8` (sens inconnu), 23-24 : `FFFF`, 25-26 : `0000`. Les 5 premiers octets (consommation moyenne ?) sont nuls à l'arrêt ; le kilométrage total n'est **pas** dans ce message.

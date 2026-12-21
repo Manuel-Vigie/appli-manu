@@ -26,7 +26,16 @@ class Pneu(
     val kgf: Double get() = kpa / EtatScooter.KPA_PAR_KGF
 }
 
-class EtatScooter(val batterieV: Double?, val moteurC: Int?, val pneus: List<Pneu>) {
+/**
+ * `tripA` et `tripB` : trajets A et B du tableau de bord, en dixièmes de km (null si absents).
+ */
+class EtatScooter(
+    val batterieV: Double?,
+    val moteurC: Int?,
+    val pneus: List<Pneu>,
+    val tripA: Int? = null,
+    val tripB: Int? = null,
+) {
 
     companion object {
         const val KPA_PAR_KGF = 98.0665
@@ -53,6 +62,7 @@ class EtatScooter(val batterieV: Double?, val moteurC: Int?, val pneus: List<Pne
         /**
          * Lit les données de la réponse (27 octets en pratique). Positions constatées sur un vrai CV3 :
          * 5, 7, 9 : pression des 3 pneus (2 octets, petit bout d'abord ; 10 bits de pression + 4 bits d'état ; FFFF = rien) ;
+         * 13 et 15 : trajets A et B en dixièmes de km (14 bits) ;
          * 17 : batterie en dixièmes de volt ; 18 : température du moteur en °C.
          * Renvoie null si les données sont trop courtes.
          */
@@ -69,7 +79,11 @@ class EtatScooter(val batterieV: Double?, val moteurC: Int?, val pneus: List<Pne
                 val statut = if (w == 0xFFFF) 6 else ((w and 0x3C00) shr 10)
                 pneus.add(Pneu(NOMS[i], COURTS[i], kpa, statut, CONSEILLEES[i], BASSES[i], HAUTES[i]))
             }
-            return EtatScooter(batterie, moteur, pneus)
+            val bruteA = u16(d, 13)
+            val bruteB = u16(d, 15)
+            val tripA = if (bruteA == 0xFFFF) null else (bruteA and 0x3FFF)
+            val tripB = if (bruteB == 0xFFFF) null else (bruteB and 0x3FFF)
+            return EtatScooter(batterie, moteur, pneus, tripA, tripB)
         }
     }
 }

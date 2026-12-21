@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V20",
+  "version": "V21",
   "date": "21/12/2026",
   "nouveautes": [
+    "Le compteur du carnet avance tout seul à chaque connexion au scooter (d'après ses trajets A et B). Vous pouvez toujours le corriger en le touchant.",
     "Envoi de la page météo sur l'écran du scooter : l'appli comprend maintenant la réponse du scooter (défaut corrigé après votre essai) et lui dit d'annuler s'il ne répond pas.",
     "Nouvel écran « Infos du scooter » : batterie, température du moteur, pression des 3 pneus, ce qu'il y a à savoir et la prochaine révision, tout en même temps.",
-    "Alertes : si la batterie est basse, un pneu mal gonflé ou un entretien en retard, l'appli vous prévient sur le téléphone et envoie aussi un message sur l'écran du scooter (réglable).",
-    "Entretien : vous pouvez noter le prix de chaque entretien. L'écran affiche le total dépensé (et par année) et, pour chaque passage au garage, ce qui a été fait et combien ça a coûté."
+    "Alertes : si la batterie est basse, un pneu mal gonflé ou un entretien en retard, l'appli vous prévient sur le téléphone et envoie aussi un message sur l'écran du scooter (réglable)."
   ],
   "pastille": false,
   "fichiers": []

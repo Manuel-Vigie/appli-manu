@@ -255,6 +255,7 @@ object Liaison {
         etatScooter = e
         etatScooterHeure = System.currentTimeMillis()
         val contexte = ctx ?: return
+        suivreKm(contexte, e)
         try {
             val actives = ArrayList(Alertes.evaluer(e))
             actives.addAll(Alertes.entretien(CarnetStore.charger(contexte), java.time.LocalDate.now()))
@@ -264,6 +265,37 @@ object Liaison {
         } catch (ex: Exception) {
             journal("Alertes : lecture impossible (" + ex.javaClass.simpleName + ").")
         }
+    }
+
+    private var suiviKm: SuiviKm? = null
+
+    private fun suiviKmCharge(contexte: Context): SuiviKm = suiviKm ?: SuiviKmStore.charger(contexte).also { suiviKm = it }
+
+    /** Ajoute au compteur du carnet les km dont les trajets A et B du scooter ont avancé depuis le dernier relevé. */
+    private fun suivreKm(contexte: Context, e: EtatScooter) {
+        try {
+            val s = suiviKmCharge(contexte)
+            val ajout = s.relever(e.tripA, e.tripB)
+            SuiviKmStore.sauver(contexte, s)
+            if (ajout > 0) {
+                val km = CarnetStore.ajouterKm(contexte, ajout)
+                if (km != null) {
+                    journal("Compteur du carnet : +" + ajout + " km (trajets du scooter), maintenant " + km + " km.")
+                } else {
+                    journal("Compteur du carnet : " + ajout + " km roulés, mais le compteur n'est pas encore réglé (Entretien, touchez le compteur).")
+                }
+            }
+        } catch (ex: Exception) {
+            journal("Compteur du carnet : mise à jour impossible (" + ex.javaClass.simpleName + ").")
+        }
+    }
+
+    /** Le compteur vient d'être réglé à la main : les prochains km se comptent à partir de maintenant. */
+    fun recalerKm(contexte: Context) {
+        val s = suiviKmCharge(contexte)
+        val e = etatScooter
+        if (e != null && System.currentTimeMillis() - etatScooterHeure < 60_000L) s.recalerSur(e.tripA, e.tripB) else s.recalerAuProchainReleve()
+        SuiviKmStore.sauver(contexte, s)
     }
 
     /** Dit les alertes : notification du téléphone et, sauf pour les simples infos, message sur le tableau de bord. */
