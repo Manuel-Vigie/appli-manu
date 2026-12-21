@@ -51,7 +51,8 @@ Le numéro de version (« V9 · 0.9.0 ») est affiché en haut à droite de l'é
 ## Ce qu'elle ne fait pas (volontairement)
 - Aucune commande qui change les réglages du scooter (réglages d'usine, mise à jour du firmware, mode usine) : elles ne sont même pas dans le code d'envoi.
 - Rien du scooter ni de vos messages ne quitte le téléphone (Bluetooth seulement). Internet sert uniquement à chercher la mise à jour de l'appli. Pas de compte Kymco/Noodoe nécessaire.
-- Pas encore : navigation, photos du tableau de bord, reconnexion automatique quand le scooter s'allume.
+- **Guidage GPS** (V33, à essayer) : Google Maps calcule le trajet ; l'appli lit sa notification de navigation et envoie la flèche (tout droit, à droite, à gauche, demi-tour) et la distance du prochain virage à l'écran du scooter (commande `08`, sans image). Écran « Guidage GPS » avec deux boutons d'essai. Il faut l'« Accès aux notifications ».
+- Pas encore : photos du tableau de bord (le scooter refuse nos transferts d'images).
 
 ## Installer
 1. Sur le téléphone, ouvrir https://github.com/Manuel-Vigie/appli-manu/releases et télécharger `KymcoCV3.apk` (version `kymco-v0.17.0`).

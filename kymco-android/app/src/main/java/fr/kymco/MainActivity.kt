@@ -255,9 +255,11 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
             }),
         )
         contenu.addView(
-            rangee(64f, touche("Météo", Icons.SUN, Palette.bleu, false) {
-                startActivity(Intent(this, MeteoActivity::class.java))
-            }),
+            rangee(
+                72f,
+                touche("Météo", Icons.SUN, Palette.bleu, true) { startActivity(Intent(this, MeteoActivity::class.java)) },
+                touche("Guidage GPS", Icons.MAP, Palette.violet, true) { startActivity(Intent(this, GuidageActivity::class.java)) },
+            ),
         )
 
         // --- mise à jour de l'appli

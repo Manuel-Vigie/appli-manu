@@ -553,6 +553,21 @@ object Liaison {
         return true
     }
 
+    /** Guidage (V33) : flèche et distance pour l'écran du scooter (commande 0x08). `journaliser` : seulement quand la consigne change. */
+    fun envoyerGuidage(e: Guidage.Etape, journaliser: Boolean): Boolean {
+        if (!connecte() || !pret || envoiEnCours()) return false
+        if (journaliser) journal("Guidage : " + e.resume() + ".")
+        val mode = if (journaliser) SequenceLink.Journal.NORMAL else SequenceLink.Journal.DISCRET
+        return envoyer("Guidage", Guidage.CMD_NAVIGATION, Protocol.ATTR_WRITE, Guidage.charge(e), mode, false)
+    }
+
+    /** Guidage (V33, essai) : ouvre ou ferme la tâche « navigation » du tableau de bord (négociation 0x0A, type données, 0x0100). */
+    fun envoyerOuvertureGuidage(tache: Int, o: Guidage.Ouverture): Boolean {
+        if (!connecte() || !pret || envoiEnCours()) return false
+        journal("Guidage : page navigation, " + (if (o == Guidage.Ouverture.DEBUT) "ouverture" else "fermeture") + " (tâche " + tache + ").")
+        return envoyer("Guidage : navigation", Transfert.CMD_NEGOCIATION, Protocol.ATTR_WRITE, Guidage.negociation(tache, o), SequenceLink.Journal.NORMAL, false)
+    }
+
     /** Envois automatiques (SMS, appels, applis) : si le scooter n'est pas connecté, on le note au plus une fois par minute. */
     private fun envoyerAuto(tag: String, id: Int, data: ByteArray, mode: SequenceLink.Journal): Boolean {
         if (envoiEnCours()) {

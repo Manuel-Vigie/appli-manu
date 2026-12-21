@@ -186,3 +186,20 @@ Quatre envois de la page légère (22 fichiers, 100 535 octets) : début accept�
 - Il n'existe pas de commande pour effacer une notification (liste des commandes 1.5 de l'appli d'origine). Les notes disparaissent probablement avec la liaison (au contact coupé).
 - Choix V31 : la météo part en une note par moment (maintenant, puis 2 h, 4 h, 6 h), « maintenant » en premier, puis 6 h, 4 h, 2 h pour qu'on les lise dans l'ordre en feuilletant.
 
+### Guidage GPS : `08` UPDATE_NAVIGATION (lu dans l'appli d'origine le 21/12/2026, **pas encore essayé sur le scooter** ; V33)
+L'appli d'origine calculait le trajet avec ses propres cartes (serveurs Noodoe) et envoyait des **images** (carte 2D, noms de rues, virage) par le transfert de fichiers sur la destination navigation (0x0100), puis des mises à jour `08` qui citent ces images par leur numéro. Le scooter a aussi des **flèches intégrées** (`NavigationIcon`, valeur = rang) : 0 navigation impossible, 1 calcul, 2 nouveau calcul, 3 tout droit, 4 à droite, 5 à gauche, 6 demi-tour. Pas d'icône de rond-point.
+Données de `08` (écriture, 42 octets, petit-boutiste, `OutputCommandProcessor`) :
+| octets | contenu |
+|---|---|
+| 0–3 | distance au prochain virage en mètres (s32) |
+| 4–5 | nombre de blocs (s16) |
+| 6 | icône (voir plus haut) |
+| 7–30 | 12 valeurs s16 : image du virage, route actuelle, route suivante, vue d'ensemble, vue « best fit » (n°, x, y), vue 2D (n°, x, y), position du virage (x, y). 0 = pas d'image (`ID_UNSET`) |
+| 31 | conduite à gauche (0/1) |
+| 32 | mode nuit (0/1) |
+| 33–35 | limitation de vitesse : « pas de donnée » = 0 (s16) + unité 0 ; « limite » = valeur (s16) + unité ; « sans limite » = 0xFFFF + 0 |
+| 36–38 | radar proche (0/1) + distance du radar (s16) |
+| 39–40 | angle de la vue « best fit » (s16) |
+| 41 | icône après le virage (0xFF = aucune) |
+Avant ses mises à jour, l'appli d'origine ouvre une tâche « navigation » : négociation `0A` type **données** (1), destination 0x0100, taille 0, action début (1), identifiant = région (0 monde) · affichage du réseau (0/1) · type d'écran (0 ordinaire), ou 16 zéros quand tout vaut 0. Elle installe aussi une « création » de navigation (`installCreationWithNavType`), sans doute déjà présente sur le scooter.
+V33 : la consigne vient de la notification de navigation de **Google Maps** (titre, texte, sous-texte ; formes « 200 m » + « Tournez à droite », ou « 150 m · Tournez à gauche sur … »), lue par `Guidage.lire` ; rond-point → flèche la plus proche selon le numéro de sortie (1 droite, 2 tout droit, 3 gauche, 4 et plus demi-tour). Deux essais : `08` seul, ou `0A` début → `08` → `0A` fin. À noter au premier essai : la réponse du scooter à `08` et à `0A` (journal), et ce que montre l'écran.

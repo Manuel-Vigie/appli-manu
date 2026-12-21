@@ -43,6 +43,12 @@ object Reglages {
     /** Vrai : l'appli guette le scooter en arrière-plan et se connecte toute seule quand il est en route. */
     fun connexionAuto(ctx: Context): Boolean = p(ctx).getBoolean("connexion_auto", true)
 
+    /** Vrai : les consignes de Google Maps (flèche et distance) sont recopiées sur l'écran du scooter (V33). */
+    fun guidage(ctx: Context): Boolean = p(ctx).getBoolean("guidage", true)
+
+    /** Vrai : on ouvre d'abord la page navigation du scooter (négociation 0x0A), comme l'appli d'origine. Essai, éteint au départ. */
+    fun guidageOuvrir(ctx: Context): Boolean = p(ctx).getBoolean("guidage_ouvrir", false)
+
     fun regler(ctx: Context, cle: String, valeur: Boolean) {
         p(ctx).edit().putBoolean(cle, valeur).apply()
     }

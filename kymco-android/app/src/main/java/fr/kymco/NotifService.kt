@@ -23,10 +23,39 @@ class NotifService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         try {
+            if (guidage(sbn)) return
             traiter(sbn)
         } catch (e: Exception) {
             Liaison.journal("Notification ignorée (erreur " + e.javaClass.simpleName + ").")
         }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        try {
+            if (estNavigation(sbn)) GuidageScooter.finNavigation()
+        } catch (e: Exception) {
+            // rien : la navigation reste marquée en cours jusqu'à la prochaine
+        }
+    }
+
+    /** La notification de navigation de Google Maps (en cours, catégorie « navigation »). */
+    private fun estNavigation(sbn: StatusBarNotification): Boolean {
+        if (sbn.packageName != Guidage.PAQUET_GOOGLE_MAPS) return false
+        val n = sbn.notification ?: return false
+        return n.category == Notification.CATEGORY_NAVIGATION || (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
+    }
+
+    /** Guidage (V33) : la consigne de Google Maps part vers le scooter, pas comme une note. Vrai si c'était elle. */
+    private fun guidage(sbn: StatusBarNotification): Boolean {
+        if (!estNavigation(sbn)) return false
+        val x = sbn.notification?.extras ?: return true
+        GuidageScooter.surNotification(
+            applicationContext,
+            x.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            x.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+            x.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString(),
+        )
+        return true
     }
 
     @Suppress("DEPRECATION")
