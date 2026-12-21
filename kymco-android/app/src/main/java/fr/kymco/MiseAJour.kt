@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import org.json.JSONArray
 import java.io.File
@@ -35,7 +36,15 @@ object MiseAJour {
     private const val PREFIXE = "kymco-v"
     private const val NOM_APK = "KymcoCV3.apk"
     private const val ACTION_RESULTAT = "fr.kymco.RESULTAT_INSTALLATION"
-    private const val INTERVALLE_MS = 6L * 60L * 60L * 1000L
+    /**
+     * Depuis la V30, l'appli reste ouverte en arrière-plan (veille du scooter) : son « lancement » n'arrive presque plus.
+     * On cherche donc à chaque ouverture de l'écran principal, au plus toutes les 2 minutes (V37 ; avant : une fois par
+     * lancement puis toutes les 6 h, d'où l'obligation de forcer l'arrêt pour voir une nouvelle version).
+     */
+    private const val RECHERCHE_MIN_MS = 2L * 60L * 1000L
+
+    /** Au-delà, une installation restée « en cours » est considérée comme abandonnée. */
+    private const val INSTALLATION_MAX_MS = 2L * 60L * 1000L
 
     private val ui = Handler(Looper.getMainLooper())
 
@@ -51,7 +60,12 @@ object MiseAJour {
     /** Version pour laquelle l'installation automatique a déjà été lancée : on ne la relance pas (annulation, échec). */
     @Volatile var autoTentee: String = ""
     @Volatile private var fichierPret: File? = null
+    /** Étiquette GitHub de la version téléchargée (« kymco-v0.36.0 »). */
+    @Volatile private var etiquettePrete: String = ""
     @Volatile private var occupe = false
+    /** Heure (horloge depuis le démarrage) de la dernière recherche, 0 = jamais. */
+    @Volatile private var derniereRecherche = 0L
+    @Volatile private var debutInstallation = 0L
 
     private fun changer(e: Etat, msg: String = "") {
         etat = e
@@ -75,40 +89,46 @@ object MiseAJour {
         "?"
     }
 
-    /** À l'ouverture de l'appli : cherche seulement si la dernière recherche date de plus de 6 h. */
+    /** À chaque ouverture de l'écran principal : cherche si la dernière recherche date de plus de 2 minutes. */
     fun verifierSiBesoin(ctx: Context) {
         val c = ctx.applicationContext
-        val p = c.getSharedPreferences("kymco", Context.MODE_PRIVATE)
-        val derniere = p.getLong("maj_derniere", 0L)
-        val recente = System.currentTimeMillis() - derniere < INTERVALLE_MS
-        // Une fois par lancement de l'appli, puis seulement toutes les 6 h.
-        if (recente && etat != Etat.INCONNU) return
+        val maintenant = SystemClock.elapsedRealtime()
+        if (etat == Etat.INSTALLATION && maintenant - debutInstallation > INSTALLATION_MAX_MS) {
+            changer(Etat.PRET, "L'installation n'a pas abouti : touchez « Installer » pour réessayer.")
+        }
+        if (derniereRecherche != 0L && maintenant - derniereRecherche < RECHERCHE_MIN_MS) return
         verifier(c, false)
     }
 
     /** Cherche une nouvelle version ; si elle existe, la télécharge tout de suite (prête à installer d'un appui). */
     fun verifier(ctx: Context, manuel: Boolean) {
         if (occupe) return
-        if (etat == Etat.PRET || etat == Etat.INSTALLATION) return
+        if (etat == Etat.INSTALLATION || etat == Etat.TELECHARGEMENT) return
         val c = ctx.applicationContext
         occupe = true
-        changer(Etat.VERIFICATION)
+        derniereRecherche = SystemClock.elapsedRealtime()
+        // Une version déjà prête reste affichée pendant qu'on regarde s'il y en a une plus récente encore.
+        val dejaPrete = etat == Etat.PRET && fichierPret?.isFile == true
+        if (!dejaPrete) changer(Etat.VERIFICATION)
         Thread {
             try {
                 val installee = versionInstallee(c)
                 val derniere = chercherDerniere()
                 c.getSharedPreferences("kymco", Context.MODE_PRIVATE).edit().putLong("maj_derniere", System.currentTimeMillis()).apply()
                 if (derniere == null) {
-                    changer(Etat.A_JOUR, "Aucune version trouvée sur GitHub.")
+                    if (dejaPrete) changer(Etat.PRET) else changer(Etat.A_JOUR, "Aucune version trouvée sur GitHub.")
                 } else if (!Versions.plusRecente(derniere.etiquette, installee)) {
                     changer(Etat.A_JOUR)
+                } else if (dejaPrete && !Versions.plusRecente(derniere.etiquette, etiquettePrete)) {
+                    changer(Etat.PRET)
                 } else {
                     versionDispo = Versions.affichable(derniere.etiquette)
                     telecharger(c, derniere)
                 }
             } catch (e: IOException) {
                 // Pas de réseau : on le dit seulement si on a demandé la recherche nous-mêmes.
-                if (manuel) changer(Etat.ERREUR, "Pas de réseau, ou GitHub ne répond pas. Réessayez plus tard.")
+                if (dejaPrete) changer(Etat.PRET)
+                else if (manuel) changer(Etat.ERREUR, "Pas de réseau, ou GitHub ne répond pas. Réessayez plus tard.")
                 else changer(Etat.INCONNU)
             } catch (e: Exception) {
                 changer(Etat.ERREUR, "Recherche impossible (" + e.javaClass.simpleName + ").")
@@ -202,6 +222,7 @@ object MiseAJour {
             return
         }
         fichierPret = fichier
+        etiquettePrete = p.etiquette
         changer(Etat.PRET)
     }
 
@@ -224,6 +245,7 @@ object MiseAJour {
         }
         Thread {
             try {
+                debutInstallation = SystemClock.elapsedRealtime()
                 changer(Etat.INSTALLATION)
                 val pi = c.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)

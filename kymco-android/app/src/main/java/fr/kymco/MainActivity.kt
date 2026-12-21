@@ -164,10 +164,16 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         }
     }
 
-    private fun installerMiseAJour() {
+    private fun installerMiseAJour(essai: Int = 0) {
         if (MiseAJour.etat != MiseAJour.Etat.PRET) return
         if (Liaison.enCours()) {
-            Toast.makeText(this, "Déconnectez d'abord le scooter : l'appli se ferme pendant la mise à jour.", Toast.LENGTH_LONG).show()
+            // V37 : plus besoin de déconnecter à la main (ni de forcer l'arrêt) : l'appli le fait, puis installe.
+            // La veille ne reconnecte pas avant 10 minutes après une déconnexion voulue.
+            if (essai == 0) {
+                Toast.makeText(this, "Je déconnecte le scooter le temps de la mise à jour.", Toast.LENGTH_LONG).show()
+                Liaison.deconnecter()
+            }
+            if (essai < 10) ui.postDelayed({ installerMiseAJour(essai + 1) }, 500)
             return
         }
         if (!MiseAJour.autorisationInstaller(this)) {
