@@ -60,6 +60,7 @@
         <activity android:name=".ScooterActivity" android:exported="false" />
         <activity android:name=".NotificationsActivity" android:exported="false" />
         <activity android:name=".MeteoActivity" android:exported="false" />
+        <activity android:name=".InfosActivity" android:exported="false" />
 
         <!-- Reçoit la réponse de l'installateur d'Android (confirmation, réussite, échec) pour la mise à jour. -->
         <receiver android:name=".ResultatInstallation" android:exported="false" />

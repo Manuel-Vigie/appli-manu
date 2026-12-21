@@ -234,6 +234,11 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
                 touche("Où est-il ?", Icons.PIN, Palette.rose, true) { startActivity(Intent(this, ScooterActivity::class.java)) },
             ),
         )
+        contenu.addView(
+            rangee(64f, touche("Infos du scooter", Icons.INFO, Palette.cyan, false) {
+                startActivity(Intent(this, InfosActivity::class.java))
+            }),
+        )
 
         // --- ce que le téléphone envoie au tableau de bord
         contenu.addView(legende("Sur le tableau de bord"))

@@ -35,16 +35,7 @@ class EntretienActivity : Activity() {
     private fun fichier(): File = File(filesDir, "entretien.txt")
 
     private fun charger() {
-        val f = fichier()
-        carnet = if (f.isFile) {
-            try {
-                Carnet.depuisTexte(f.readText(Charsets.UTF_8))
-            } catch (e: IOException) {
-                Carnet.parDefaut()
-            }
-        } else {
-            Carnet.parDefaut()
-        }
+        carnet = CarnetStore.charger(this)
     }
 
     private fun sauver() {

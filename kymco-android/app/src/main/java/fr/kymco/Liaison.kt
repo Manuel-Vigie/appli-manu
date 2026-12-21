@@ -68,6 +68,15 @@ object Liaison {
     @Volatile private var meteoEnCours = false
     @Volatile private var messageMeteoEnvoye = false
     @Volatile private var envoi: EnvoiCreation? = null
+    private val suiviAlertes = SuiviAlertes()
+
+    /** Dernier état lu sur le scooter (batterie, moteur, pneus), l'heure (horloge du téléphone) et les alertes qui en découlent. */
+    @Volatile var etatScooter: EtatScooter? = null
+        private set
+    @Volatile var etatScooterHeure: Long = 0L
+        private set
+    @Volatile var alertesActives: List<Alerte> = emptyList()
+        private set
 
     /** Dernier envoi de page (ou retour à l'écran d'origine) : résultat et phrase simple, pour l'écran « Météo ». */
     @Volatile var envoiMessage: String = ""
@@ -236,6 +245,38 @@ object Liaison {
         }.start()
     }
 
+    /**
+     * Le scooter répond à chaque message de garde (toutes les 10 s) avec son état : batterie, moteur, pneus.
+     * On le garde pour l'écran « Infos du scooter » et on regarde s'il y a quelque chose à signaler.
+     */
+    private fun traiterEtat(c: Protocol.Command) {
+        if (c.statut != 0) return
+        val e = EtatScooter.depuis(c.data) ?: return
+        etatScooter = e
+        etatScooterHeure = System.currentTimeMillis()
+        val contexte = ctx ?: return
+        try {
+            val actives = ArrayList(Alertes.evaluer(e))
+            actives.addAll(Alertes.entretien(CarnetStore.charger(contexte), java.time.LocalDate.now()))
+            alertesActives = actives
+            val aDire = suiviAlertes.mettreAJour(actives, SystemClock.elapsedRealtime())
+            if (aDire.isNotEmpty()) ui.post { annoncer(contexte, aDire) }
+        } catch (ex: Exception) {
+            journal("Alertes : lecture impossible (" + ex.javaClass.simpleName + ").")
+        }
+    }
+
+    /** Dit les alertes : notification du téléphone et, sauf pour les simples infos, message sur le tableau de bord. */
+    private fun annoncer(c: Context, liste: List<Alerte>) {
+        for (a in liste) {
+            journal("Alerte : " + a.titre)
+            if (Reglages.alertesTel(c)) NotifAlertes.montrer(c, a)
+            if (a.gravite != Gravite.INFO && Reglages.alertesScooter(c)) {
+                envoyerNotificationAppli("fr.kymco.alerte", "Alerte scooter", Messages.couper(a.tableau, Messages.MAX_TEXTE))
+            }
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun lancerConnexion(dev: BluetoothDevice) {
         var s: BluetoothSocket? = null
@@ -285,6 +326,7 @@ object Liaison {
                             prochaineMeteo = SystemClock.elapsedRealtime() + DELAI_METEO_MS
                             messageMeteoEnvoye = false
                         }
+                        if (c.id == Protocol.CMD_GET_LATEST_STATUS) traiterEtat(c)
                         if (c.id == Transfert.CMD_NEGOCIATION || c.id == Transfert.CMD_CONTROLE || c.id == Transfert.CMD_DONNEES) {
                             // Réponse d'envoi de page : traitée sur le fil principal (jamais sous le verrou de la liaison).
                             ui.post { envoi?.surReponse(c, SystemClock.elapsedRealtime()) }

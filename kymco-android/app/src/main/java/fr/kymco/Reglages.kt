@@ -28,6 +28,12 @@ object Reglages {
     /** Vrai : une notification discrète (sans son) du téléphone dit à chaque mise à jour si la météo est bien partie. */
     fun meteoNotifTel(ctx: Context): Boolean = p(ctx).getBoolean("meteo_notif_tel", true)
 
+    /** Vrai : une notification du téléphone prévient quand quelque chose est à savoir (batterie, pneus, entretien). */
+    fun alertesTel(ctx: Context): Boolean = p(ctx).getBoolean("alertes_tel", true)
+
+    /** Vrai : la même alerte s'affiche aussi sur le tableau de bord du scooter (messages « Alerte scooter »). */
+    fun alertesScooter(ctx: Context): Boolean = p(ctx).getBoolean("alertes_scooter", true)
+
     fun regler(ctx: Context, cle: String, valeur: Boolean) {
         p(ctx).edit().putBoolean(cle, valeur).apply()
     }

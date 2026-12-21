@@ -47,6 +47,9 @@ object Fmt {
         }
     }
 
+    /** Un chiffre après la virgule, à la française : 11,8 */
+    fun un(x: Double): String = String.format(Locale.FRANCE, "%.1f", x)
+
     /** 850 m, puis 12,4 km. */
     fun distance(m: Double): String =
         if (m < 1000.0) m.toInt().toString() + " m" else String.format(Locale.FRANCE, "%.1f km", m / 1000.0)
