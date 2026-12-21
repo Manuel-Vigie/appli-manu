@@ -131,15 +131,36 @@ class TransfertTest {
 
     @Test
     fun reponsesSontLuesEtCourtesIgnorees() {
-        val n = Transfert.lireNegociation(byteArrayOf(5, 0, 2))!!
-        assertEquals(5, n.tache)
-        assertEquals(2, n.attribut)
-        assertNull(Transfert.lireNegociation(byteArrayOf(5, 0)))
-        val c = Transfert.lireControle(byteArrayOf(5, 0, 3, 0, 0x10, 0x27, 0, 0))!!
+        // La vraie réponse du CV3 à « début » de la tâche 2 (journal du 21/12/2026) : 0000 0200 01
+        val vraie = byteArrayOf(0, 0, 2, 0, 1)
+        val n = Transfert.lireNegociation(vraie)!!
+        assertEquals(2, n.tache)
+        assertEquals(1, n.attribut)
+        assertNull(Transfert.lireNegociation(byteArrayOf(0, 0, 2, 0)))
+        val c = Transfert.lireControle(byteArrayOf(0, 0, 5, 0, 3, 0, 0x10, 0x27, 0, 0))!!
         assertEquals(5, c.tache)
         assertEquals(3, c.idFichier)
         assertEquals(10_000, c.recu)
-        assertNull(Transfert.lireControle(ByteArray(7)))
+        assertNull(Transfert.lireControle(ByteArray(9)))
+    }
+
+    @Test
+    fun codeDeReponseVientDeLEnteteOuDesDonnees() {
+        assertEquals(0, Transfert.codeReponse(Protocol.Command(0x0A, 0x08, byteArrayOf(0, 0, 2, 0, 1), 0)))
+        assertEquals(25, Transfert.codeReponse(Protocol.Command(0x0A, 0x08, byteArrayOf(0, 0, 2, 0, 1), 25)))
+        assertEquals(21, Transfert.codeReponse(Protocol.Command(0x0A, 0x08, byteArrayOf(21, 0, 2, 0, 1), 0)))
+        assertEquals(0, Transfert.codeReponse(Protocol.Command(0x0A, 0x08, ByteArray(1), 0)))
+    }
+
+    @Test
+    fun laVraieReponseDuScooterFaitAvancerLEnvoi() {
+        val b = Banc(petiteCreation(), EnvoiCreation.Mode.INSTALLER)
+        b.demarrer(0)
+        // même octets que le journal réel : réponse à « début » = 0000 0200 01 (tâche 2)
+        val d = byteArrayOf(0, 0, (b.tache and 0xFF).toByte(), ((b.tache shr 8) and 0xFF).toByte(), 1)
+        b.envoi.surReponse(Protocol.Command(Transfert.CMD_NEGOCIATION, 0x0A, d, 0), 100)
+        assertTrue(b.envoi.enCours())
+        assertEquals(Transfert.CMD_CONTROLE, b.messages.last().id)
     }
 
     // ------------------------------------------------------------------------------ Création
@@ -229,21 +250,26 @@ class TransfertTest {
 
         fun derniers(n: Int): List<Message> = messages.takeLast(n)
 
+        /** Réponse comme celle d'un vrai CV3 : 2 octets de code, la tâche (2 octets), l'attribut (1 octet). */
         fun repondreNegociation(attribut: Int, statut: Int, t: Long, tacheRep: Int = tache) {
-            val d = byteArrayOf((tacheRep and 0xFF).toByte(), ((tacheRep shr 8) and 0xFF).toByte(), attribut.toByte())
+            val d = byteArrayOf(
+                (statut and 0xFF).toByte(), 0,
+                (tacheRep and 0xFF).toByte(), ((tacheRep shr 8) and 0xFF).toByte(), attribut.toByte(),
+            )
             envoi.surReponse(Protocol.Command(Transfert.CMD_NEGOCIATION, 0x08, d, statut), t)
         }
 
         fun repondreControle(id: Int, recu: Int, statut: Int, t: Long) {
-            val d = ByteArray(8)
-            d[0] = (tache and 0xFF).toByte()
-            d[1] = ((tache shr 8) and 0xFF).toByte()
-            d[2] = (id and 0xFF).toByte()
-            d[3] = ((id shr 8) and 0xFF).toByte()
-            d[4] = (recu and 0xFF).toByte()
-            d[5] = ((recu shr 8) and 0xFF).toByte()
-            d[6] = ((recu shr 16) and 0xFF).toByte()
-            d[7] = ((recu shr 24) and 0xFF).toByte()
+            val d = ByteArray(10)
+            d[0] = (statut and 0xFF).toByte()
+            d[2] = (tache and 0xFF).toByte()
+            d[3] = ((tache shr 8) and 0xFF).toByte()
+            d[4] = (id and 0xFF).toByte()
+            d[5] = ((id shr 8) and 0xFF).toByte()
+            d[6] = (recu and 0xFF).toByte()
+            d[7] = ((recu shr 8) and 0xFF).toByte()
+            d[8] = ((recu shr 16) and 0xFF).toByte()
+            d[9] = ((recu shr 24) and 0xFF).toByte()
             envoi.surReponse(Protocol.Command(Transfert.CMD_CONTROLE, 0x08, d, statut), t)
         }
 
@@ -410,6 +436,10 @@ class TransfertTest {
         assertTrue(b.envoi.enCours())
         b.envoi.pomper(20_500)
         assertEquals(EnvoiCreation.Resultat.ECHEC, b.resultat)
+        // le scooter a peut-être accepté sans qu'on l'ait compris : on lui dit d'annuler
+        assertEquals(2, b.messages.size)
+        assertEquals(Transfert.CMD_NEGOCIATION, b.messages.last().id)
+        assertEquals(6, b.messages.last().data[10].toInt())
     }
 
     @Test

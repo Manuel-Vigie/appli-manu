@@ -135,17 +135,29 @@ object Transfert {
         return out
     }
 
-    /** Réponse à une négociation : tâche, attribut auquel le scooter répond. null si trop courte. */
+    /**
+     * Réponse à une négociation. Les données commencent par 2 octets de code (0 = réussi), puis la tâche (2 octets),
+     * puis l'attribut auquel le scooter répond (1 octet). Vérifié sur un vrai CV3 le 21/12/2026 : `0000 0200 01`
+     * = code 0, tâche 2, attribut 1 (début). null si trop courte.
+     */
     class ReponseNegociation(val tache: Int, val attribut: Int)
 
     fun lireNegociation(data: ByteArray): ReponseNegociation? =
-        if (data.size < 3) null else ReponseNegociation(get16(data, 0), data[2].toInt() and 0xFF)
+        if (data.size < 5) null else ReponseNegociation(get16(data, 2), data[4].toInt() and 0xFF)
 
-    /** Réponse à un contrôle : tâche, numéro de transfert, nombre d'octets déjà reçus par le scooter. null si trop courte. */
+    /**
+     * Réponse à un contrôle : 2 octets de code, puis tâche, numéro de transfert (2 octets chacun) et nombre d'octets
+     * déjà reçus par le scooter (4 octets). Même habillage que la négociation (lu dans l'appli d'origine : tâche en 2,
+     * numéro en 4, octets reçus en 6 ; pas encore vu sur le scooter). null si trop courte.
+     */
     class ReponseControle(val tache: Int, val idFichier: Int, val recu: Int)
 
     fun lireControle(data: ByteArray): ReponseControle? =
-        if (data.size < 8) null else ReponseControle(get16(data, 0), get16(data, 2), get32(data, 4))
+        if (data.size < 10) null else ReponseControle(get16(data, 2), get16(data, 4), get32(data, 6))
+
+    /** Code de la réponse : celui de l'en-tête s'il n'est pas nul, sinon celui qui ouvre les données. */
+    fun codeReponse(c: Protocol.Command): Int =
+        if (c.statut != 0) c.statut else if (c.data.size >= 2) get16(c.data, 0) else 0
 }
 
 /** Un fichier de la création : nom `<MD5>.<extension>` et contenu. */
@@ -318,7 +330,8 @@ class EnvoiCreation(
             if (etat == Etat.ANNULATION) {
                 terminer(Resultat.ANNULE, "Arrêté.")
             } else {
-                echec("Le scooter ne répond plus (délai dépassé).")
+                // Au tout début aussi : le scooter a peut-être accepté l'envoi sans que nous l'ayons compris.
+                echec("Le scooter ne répond plus (délai dépassé).", annulerAussiAuDebut = true)
             }
             return
         }
@@ -386,7 +399,7 @@ class EnvoiCreation(
     /** Une réponse du scooter (commande 0x0A, 0x0B ou 0x0D). */
     fun surReponse(c: Protocol.Command, maintenant: Long) {
         if (!enCours()) return
-        val statut = c.statut
+        val statut = Transfert.codeReponse(c)
         when (c.id) {
             Transfert.CMD_NEGOCIATION -> {
                 val r = Transfert.lireNegociation(c.data)
@@ -507,10 +520,10 @@ class EnvoiCreation(
     }
 
     /** Arrêt sur erreur : on prévient le scooter (annulation) puis on termine. */
-    private fun echec(message: String) {
+    private fun echec(message: String, annulerAussiAuDebut: Boolean = false) {
         if (!enCours()) return
         journal("Envoi arrêté : " + message)
-        if (mode == Mode.INSTALLER && etat != Etat.DEMARRAGE && etat != Etat.ANNULATION) {
+        if (mode == Mode.INSTALLER && (etat != Etat.DEMARRAGE || annulerAussiAuDebut) && etat != Etat.ANNULATION) {
             envoyer(Transfert.CMD_NEGOCIATION, Protocol.SESSION_CONTROL,
                 Transfert.negociation(tache, Transfert.Attribut.ANNULER, total, contenuId), "Page météo : annuler")
         }
