@@ -500,6 +500,11 @@ object Liaison {
         }
     }
 
+    /** Met la veille en pause 10 minutes (pendant l'installation d'une mise à jour), sans rien couper. */
+    fun pauseVeille() {
+        derniereDeconnexionVoulue = SystemClock.elapsedRealtime()
+    }
+
     fun deconnecter() {
         val s = socket
         if (s != null) {

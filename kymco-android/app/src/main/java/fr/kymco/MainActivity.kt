@@ -9,7 +9,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.SystemClock
 import android.content.pm.PackageManager
 import android.graphics.LinearGradient
 import android.graphics.Shader
@@ -190,7 +189,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         if (MiseAJour.etat != MiseAJour.Etat.PRET) return
         // La veille ne tente plus de joindre le scooter pendant 10 minutes (avant : un essai de connexion en cours,
         // scooter éteint, bloquait l'installation sans rien dire).
-        if (essai == 0) Liaison.derniereDeconnexionVoulue = SystemClock.elapsedRealtime()
+        if (essai == 0) Liaison.pauseVeille()
         if (Liaison.enCours() && essai < 12) {
             // V37 : plus besoin de déconnecter à la main (ni de forcer l'arrêt) : l'appli le fait, puis installe.
             if (essai == 0) Toast.makeText(this, "Je déconnecte le scooter le temps de la mise à jour.", Toast.LENGTH_LONG).show()
