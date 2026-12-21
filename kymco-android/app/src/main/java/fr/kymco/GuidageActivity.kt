@@ -47,9 +47,9 @@ class GuidageActivity : Activity() {
                 "1. Connectez le scooter (ou laissez la connexion automatique le faire).\n" +
                     "2. Dans Google Maps, choisissez la destination et touchez « Démarrer ».\n" +
                     "3. La flèche et la distance du prochain virage s'affichent sur l'écran du scooter.\n\n" +
-                    "Le scooter montre ses propres symboles (tout droit, à droite, à gauche, légèrement, demi-tour, rond-point, " +
-                    "sortie, arrivée) et la distance. Pour un rond-point, la voix de Google, dans le casque, donne le numéro " +
-                    "de sortie. Pas de carte sur le scooter.",
+                    "L'appli envoie au scooter une flèche dessinée (tout droit, à droite, à gauche, légèrement, franchement, " +
+                    "demi-tour, rond-point avec sa sortie, sortie d'autoroute, arrivée) et la distance. La voix de Google, " +
+                    "dans le casque, complète. Pas de carte sur le scooter.",
                 14f, Palette.texte, false,
             ),
         )
@@ -95,14 +95,15 @@ class GuidageActivity : Activity() {
         c.addView(
             Ui.rangee(
                 this, 64f,
-                Ui.touche(this, "Essai des symboles", Icons.PLAY, Palette.cyan, false) { lancerEssai() },
+                Ui.touche(this, "Essai des flèches", Icons.PLAY, Palette.cyan, false) { lancerEssai() },
             ),
         )
         resultatEssai = Ui.texte(
             this,
-            "L'essai ouvre la page navigation du scooter et montre 9 symboles, 4 secondes chacun : tout droit 800 m, " +
-                "à droite 300 m puis 50 m, à gauche 300 m puis 50 m, légèrement à droite, rond-point, demi-tour, arrivée. " +
-                "Le symbole envoyé s'affiche ici en même temps : comparez avec l'écran du scooter.",
+            "L'essai ouvre la page navigation du scooter (le scooter met jusqu'à 10 secondes à répondre), puis envoie 9 " +
+                "flèches en petites images, 5 secondes chacune : tout droit, à droite (loin puis près), à gauche, légèrement à " +
+                "droite, rond-point 2e et 3e sortie, demi-tour, arrivée. La flèche envoyée s'affiche ici en même temps, avec la " +
+                "réponse du scooter : comparez avec son écran.",
             12f, Palette.discret, false,
         )
         resultatEssai.setPadding(Ui.dpi(4f), Ui.dpi(6f), 0, 0)
@@ -138,7 +139,8 @@ class GuidageActivity : Activity() {
     private fun majEnCeMoment() {
         val e = GuidageScooter.derniere
         enCeMoment.text = when {
-            GuidageScooter.essaiEnCours -> "Essai en cours : " + (essaiEtape ?: "ouverture de la page navigation…")
+            GuidageScooter.essaiEnCours -> "Essai en cours : " + (essaiEtape ?: "ouverture de la page navigation…") +
+                (if (GuidageScooter.etatImages.isNotEmpty()) "\n" + GuidageScooter.etatImages else "")
             !GuidageScooter.enCours || e == null -> "Pas de navigation Google Maps en cours."
             else -> {
                 val s = (SystemClock.elapsedRealtime() - GuidageScooter.derniereHeure) / 1000
@@ -151,14 +153,16 @@ class GuidageActivity : Activity() {
     private fun lancerEssai() {
         essaiEtape = null
         GuidageScooter.essai(
+            this,
             { e ->
-                essaiEtape = e.resume() + " (symbole " + e.fleche.symbole(e.distanceM) + ")"
+                essaiEtape = e.resume()
                 if (!isDestroyed) majEnCeMoment()
             },
             { msg ->
                 essaiEtape = null
                 if (!isDestroyed) {
-                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    val bilan = GuidageScooter.etatImages
+                    Toast.makeText(this, msg + (if (bilan.isNotEmpty()) " Dernière image : $bilan." else ""), Toast.LENGTH_LONG).show()
                     majEnCeMoment()
                 }
             },

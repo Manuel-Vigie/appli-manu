@@ -1,6 +1,7 @@
 package fr.kymco
 
 import java.util.Locale
+import java.util.zip.CRC32
 import kotlin.math.roundToInt
 
 /**
@@ -14,6 +15,10 @@ import kotlin.math.roundToInt
  * Le numéro de symbole est celui de la liste des virages de l'appli d'origine (`AnnotationTurnSymbol` : 23 = à droite
  * loin, 24 = à droite près…), pas l'énumération `NavigationIcon` (0 à 6) qui veut dire autre chose (V33 : 1 = arrivée,
  * 3 = pont… d'où un simple point sur l'écran). Format dans PROTOCOLE.md. Rien ici ne dépend d'Android : tout est testé.
+ *
+ * V35 : la page navigation du scooter ne dessine pas les symboles toute seule (essai V34 : une cible qui clignote) ;
+ * l'appli d'origine lui envoyait l'image du virage (265 x 265) dans la tâche navigation, avec un numéro (1 à 72), puis
+ * citait ce numéro dans 0x08 (« image du prochain virage »). On fait pareil avec nos flèches (assets/guidage/<nom>.jpg).
  */
 object Guidage {
     const val CMD_NAVIGATION = 0x08
@@ -23,8 +28,18 @@ object Guidage {
     /** Taille des données de la commande 0x08 (42 octets). */
     const val TAILLE_CHARGE = 42
 
-    /** En dessous de cette distance, on envoie le symbole « près » (plus pressant) au lieu de « loin ». */
-    const val PRES_M = 100
+    /** En dessous de cette distance, on envoie le symbole « près » au lieu de « loin » (NEAR_SYMBOL_METER d'origine). */
+    const val PRES_M = 500
+
+    /** Nombre de places d'images sur le scooter pendant une navigation (DEVICE_CACHE_SIZE d'origine). */
+    const val PLACES_IMAGES = 72
+
+    /** Nos images de flèches, dans l'ordre de leur numéro sur le scooter (1, 2, 3…) : assets/guidage/<nom>.jpg. */
+    val NOMS_IMAGES = listOf(
+        "tout_droit", "droite", "gauche", "legerement_droite", "legerement_gauche", "franchement_droite",
+        "franchement_gauche", "demi_tour", "rond_point", "rond_point_1", "rond_point_2", "rond_point_3", "rond_point_4",
+        "sortie_droite", "sortie_gauche", "arrivee",
+    )
 
     /** Symbole « inconnu » de la liste d'origine (envoyé faute de mieux). */
     const val SYMBOLE_INCONNU = 103
@@ -201,16 +216,18 @@ object Guidage {
 
     /**
      * Données de la commande 0x08 (42 octets, petit-boutiste) : distance au virage (s32), nombre de blocs (u16 = 0),
-     * symbole du virage (1 octet), 12 valeurs sur 2 octets à 0 (pas d'image : numéros d'images et positions),
+     * symbole du virage (1 octet), numéro de l'image du virage (2 octets, 0 = aucune), 11 valeurs sur 2 octets à 0
+     * (autres images et positions),
      * conduite à gauche (0), mode nuit, limitation de vitesse « pas de donnée » (0 sur 2 octets + unité 0),
      * radar (0 + distance 0 sur 2 octets), angle (0 sur 2 octets), symbole après le virage (0xFF = aucun).
      */
-    fun charge(e: Etape, nuit: Boolean = false): ByteArray {
+    fun charge(e: Etape, nuit: Boolean = false, idImage: Int = 0): ByteArray {
         val out = ByteArray(TAILLE_CHARGE)
         put32(out, 0, (e.distanceM ?: 0).coerceIn(0, 9_999_999))
         put16(out, 4, 0)
         out[6] = e.fleche.symbole(e.distanceM).toByte()
-        // octets 7 à 30 : numéros d'images et positions, à 0 (aucune image)
+        // octets 7-8 : image du prochain virage (0 = aucune) ; 9 à 30 : autres images et positions, à 0
+        put16(out, 7, idImage.coerceIn(0, PLACES_IMAGES))
         out[31] = 0
         out[32] = if (nuit) 1 else 0
         // 33-34 limitation, 35 unité, 36 radar, 37-38 distance radar, 39-40 angle : 0
@@ -237,18 +254,83 @@ object Guidage {
         return out
     }
 
-    /** Suite d'étapes du bouton d'essai : les principaux symboles, loin puis près. */
+    /** Suite d'étapes du bouton d'essai : les principales flèches. */
     fun etapesEssai(): List<Etape> = listOf(
-        Etape(Fleche.TOUT_DROIT, 800, "Essai"),
-        Etape(Fleche.DROITE, 300, "Essai"),
+        Etape(Fleche.TOUT_DROIT, 1200, "Essai"),
+        Etape(Fleche.DROITE, 800, "Essai"),
         Etape(Fleche.DROITE, 50, "Essai"),
         Etape(Fleche.GAUCHE, 300, "Essai"),
-        Etape(Fleche.GAUCHE, 50, "Essai"),
         Etape(Fleche.LEGEREMENT_DROITE, 200, "Essai"),
         Etape(Fleche.ROND_POINT, 150, "Essai", 2),
+        Etape(Fleche.ROND_POINT, 150, "Essai", 3),
         Etape(Fleche.DEMI_TOUR, 200, "Essai"),
         Etape(Fleche.ARRIVEE, 80, "Essai"),
     )
+
+    // ------------------------------------------------------------------ images des flèches
+
+    /** Nom de l'image de la flèche (sans « .jpg »), ou null s'il n'y a rien à montrer (calcul du trajet). */
+    fun nomImage(e: Etape): String? = when (e.fleche) {
+        Fleche.CALCUL, Fleche.RECALCUL -> null
+        Fleche.TOUT_DROIT -> "tout_droit"
+        Fleche.DROITE -> "droite"
+        Fleche.GAUCHE -> "gauche"
+        Fleche.LEGEREMENT_DROITE, Fleche.SERRER_DROITE -> "legerement_droite"
+        Fleche.LEGEREMENT_GAUCHE, Fleche.SERRER_GAUCHE -> "legerement_gauche"
+        Fleche.FRANCHEMENT_DROITE -> "franchement_droite"
+        Fleche.FRANCHEMENT_GAUCHE -> "franchement_gauche"
+        Fleche.DEMI_TOUR -> "demi_tour"
+        Fleche.ROND_POINT -> when (val n = e.sortie) {
+            null -> "rond_point"
+            in 1..3 -> "rond_point_$n"
+            else -> if (n >= 4) "rond_point_4" else "rond_point"
+        }
+        Fleche.SORTIE_DROITE -> "sortie_droite"
+        Fleche.SORTIE_GAUCHE -> "sortie_gauche"
+        Fleche.ARRIVEE -> "arrivee"
+    }
+
+    /** Numéro de l'image sur le scooter (1 à [PLACES_IMAGES]) ; 0 si le nom est inconnu. */
+    fun idImage(nom: String): Int = NOMS_IMAGES.indexOf(nom) + 1
+
+    /** Opérations du message 0x0B : envoyer un fichier, le terminer, le supprimer. */
+    const val IMAGE_ENVOYER = 1
+    const val IMAGE_TERMINER = 2
+
+    /**
+     * Message 0x0B pour une image de navigation (32 octets) : tâche, opération, numéro de transfert, numéro de l'image
+     * (2 octets) suivi de 14 zéros à la place de la somme MD5 (comme l'appli d'origine, `mFileId` sans `mMd5`),
+     * CRC32 du fichier, taille, pas de nom (longueur 0).
+     */
+    fun controleImage(tache: Int, operation: Int, transfert: Int, idImage: Int, octets: ByteArray): ByteArray {
+        require(tache in 1..0xFFFF) { "numéro de tâche incorrect" }
+        require(transfert in 1..0xFFFF) { "numéro de transfert incorrect" }
+        require(idImage in 1..PLACES_IMAGES) { "numéro d'image incorrect" }
+        require(operation == IMAGE_ENVOYER || operation == IMAGE_TERMINER) { "opération non prévue" }
+        val out = ByteArray(32)
+        put16(out, 0, tache)
+        put16(out, 2, operation)
+        put16(out, 4, transfert)
+        put16(out, 6, idImage)
+        // 8-21 : zéros
+        val crc = CRC32()
+        crc.update(octets)
+        put32(out, 22, crc.value.toInt())
+        put32(out, 26, octets.size)
+        // 30-31 : pas de nom de fichier
+        return out
+    }
+
+    /** Message 0x0D : tâche, numéro de transfert, 1, puis un morceau de l'image. */
+    fun donneesImage(tache: Int, transfert: Int, octets: ByteArray, debut: Int, fin: Int): ByteArray {
+        require(debut in 0..fin && fin <= octets.size) { "morceau incorrect" }
+        val out = ByteArray(6 + fin - debut)
+        put16(out, 0, tache)
+        put16(out, 2, transfert)
+        put16(out, 4, 1)
+        System.arraycopy(octets, debut, out, 6, fin - debut)
+        return out
+    }
 
     /**
      * Faut-il renvoyer l'étape au scooter ? Oui si la flèche ou la consigne change, ou si la distance a changé et que

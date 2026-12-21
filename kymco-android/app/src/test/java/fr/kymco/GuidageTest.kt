@@ -103,12 +103,12 @@ class GuidageTest {
 
     @Test
     fun messageDuScooter() {
-        val b = Guidage.charge(Guidage.Etape(Fleche.DROITE, 300, "x"))
+        val b = Guidage.charge(Guidage.Etape(Fleche.DROITE, 800, "x"))
         assertEquals(42, b.size)
-        assertEquals("2c010000", hex(b.copyOfRange(0, 4)))
+        assertEquals("20030000", hex(b.copyOfRange(0, 4)))
         assertEquals("0000", hex(b.copyOfRange(4, 6)))
         assertEquals(23, b[6].toInt()) // right_far
-        assertEquals(24, Guidage.charge(Guidage.Etape(Fleche.DROITE, 50, "x"))[6].toInt()) // right_near
+        assertEquals(24, Guidage.charge(Guidage.Etape(Fleche.DROITE, 300, "x"))[6].toInt()) // right_near (500 m et moins)
         assertEquals(34, Guidage.charge(Guidage.Etape(Fleche.TOUT_DROIT, null, "x"))[6].toInt()) // straight_far
         assertEquals(103, Guidage.charge(Guidage.Etape(Fleche.CALCUL, null, "x"))[6].toInt()) // inconnu
         for (i in 7 until 41) assertEquals("octet $i", 0, b[i].toInt())
@@ -132,9 +132,9 @@ class GuidageTest {
     @Test
     fun symbolesDeLaListeDOrigine() {
         // Numéros de AnnotationTurnSymbol (appli d'origine) : loin / près.
-        assertEquals(21, Fleche.GAUCHE.symbole(300))
-        assertEquals(22, Fleche.GAUCHE.symbole(100))
-        assertEquals(40, Fleche.DEMI_TOUR.symbole(500))
+        assertEquals(21, Fleche.GAUCHE.symbole(800))
+        assertEquals(22, Fleche.GAUCHE.symbole(500))
+        assertEquals(40, Fleche.DEMI_TOUR.symbole(501))
         assertEquals(25, Fleche.ROND_POINT.symbole(20))
         assertEquals(2, Fleche.ARRIVEE.symbole(10))
         assertFalse(Fleche.RECALCUL.montrable)
@@ -143,14 +143,49 @@ class GuidageTest {
 
     @Test
     fun quandRenvoyerAuScooter() {
-        val a = Guidage.Etape(Fleche.DROITE, 300, "Tournez à droite")
+        val a = Guidage.Etape(Fleche.DROITE, 700, "Tournez à droite")
         assertTrue(Guidage.aEnvoyer(null, a, 0))
         assertTrue(Guidage.aEnvoyer(a, a.copy(fleche = Fleche.GAUCHE), 100))
-        assertFalse(Guidage.aEnvoyer(a, a.copy(distanceM = 280), 500))
-        assertTrue(Guidage.aEnvoyer(a, a.copy(distanceM = 90), 500)) // passe de « loin » à « près »
-        assertTrue(Guidage.aEnvoyer(a, a.copy(distanceM = 280), 1500))
+        assertFalse(Guidage.aEnvoyer(a, a.copy(distanceM = 680), 500))
+        assertTrue(Guidage.aEnvoyer(a, a.copy(distanceM = 450), 500)) // passe de « loin » à « près »
+        assertTrue(Guidage.aEnvoyer(a, a.copy(distanceM = 680), 1500))
         assertFalse(Guidage.aEnvoyer(a, a, 5000))
         assertTrue(Guidage.aEnvoyer(a, a, 10_000))
+    }
+
+    @Test
+    fun imagesDesFleches() {
+        assertEquals(16, Guidage.NOMS_IMAGES.size)
+        assertEquals(Guidage.NOMS_IMAGES.size, Guidage.NOMS_IMAGES.toSet().size)
+        assertEquals("droite", Guidage.nomImage(Guidage.Etape(Fleche.DROITE, 10, "x")))
+        assertEquals("legerement_gauche", Guidage.nomImage(Guidage.Etape(Fleche.SERRER_GAUCHE, 10, "x")))
+        assertEquals("rond_point_2", Guidage.nomImage(Guidage.Etape(Fleche.ROND_POINT, 10, "x", 2)))
+        assertEquals("rond_point_4", Guidage.nomImage(Guidage.Etape(Fleche.ROND_POINT, 10, "x", 6)))
+        assertEquals("rond_point", Guidage.nomImage(Guidage.Etape(Fleche.ROND_POINT, 10, "x")))
+        assertNull(Guidage.nomImage(Guidage.Etape(Fleche.RECALCUL, null, "x")))
+        // Chaque flèche montrable a une image, et chaque image a un numéro de 1 à 72.
+        for (f in Fleche.values().filter { it.montrable }) {
+            val n = Guidage.nomImage(Guidage.Etape(f, 100, "x")) ?: throw AssertionError("pas d'image pour $f")
+            assertTrue(n, Guidage.idImage(n) in 1..Guidage.PLACES_IMAGES)
+        }
+        assertEquals(2, Guidage.idImage("droite"))
+        assertEquals(0, Guidage.idImage("inconnue"))
+        // La consigne cite le numéro de l'image du virage (octets 7-8).
+        val b = Guidage.charge(Guidage.Etape(Fleche.DROITE, 800, "x"), idImage = 2)
+        assertEquals("0200", hex(b.copyOfRange(7, 9)))
+        for (i in 9 until 41) assertEquals("octet $i", 0, b[i].toInt())
+    }
+
+    @Test
+    fun messagesDEnvoiDUneImage() {
+        val octets = "abc".toByteArray()
+        val c = Guidage.controleImage(0x4001, Guidage.IMAGE_ENVOYER, 7, 2, octets)
+        assertEquals(32, c.size)
+        // tâche, opération 1, transfert 7, image 2 puis 14 zéros, CRC32 de « abc » (352441c2), taille 3, pas de nom.
+        assertEquals("0140" + "0100" + "0700" + "0200" + "00".repeat(14) + "c2412435" + "03000000" + "0000", hex(c))
+        assertEquals(2, Guidage.controleImage(0x4001, Guidage.IMAGE_TERMINER, 7, 2, octets)[2].toInt())
+        val d = Guidage.donneesImage(0x4001, 7, octets, 1, 3)
+        assertEquals("0140" + "0700" + "0100" + "6263", hex(d))
     }
 
     @Test

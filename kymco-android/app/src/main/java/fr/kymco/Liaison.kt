@@ -415,6 +415,8 @@ object Liaison {
                         if (c.id == Transfert.CMD_NEGOCIATION || c.id == Transfert.CMD_CONTROLE || c.id == Transfert.CMD_DONNEES) {
                             // Réponse d'envoi de page : traitée sur le fil principal (jamais sous le verrou de la liaison).
                             ui.post { envoi?.surReponse(c, SystemClock.elapsedRealtime()) }
+                            // Guidage (V35) : la réponse est aussi déposée pour le fil du guidage (sans attendre).
+                            ecouteTransfert?.invoke(c)
                         }
                         rx++
                         majCompteurs()
@@ -553,12 +555,34 @@ object Liaison {
         return true
     }
 
-    /** Guidage (V33) : flèche et distance pour l'écran du scooter (commande 0x08). `journaliser` : seulement quand la consigne change. */
-    fun envoyerGuidage(e: Guidage.Etape, journaliser: Boolean): Boolean {
+    /**
+     * Guidage : flèche et distance pour l'écran du scooter (commande 0x08), avec le numéro de l'image du virage déjà
+     * envoyée (0 = aucune). `journaliser` : seulement quand la consigne change.
+     */
+    fun envoyerGuidage(e: Guidage.Etape, journaliser: Boolean, idImage: Int = 0): Boolean {
         if (!connecte() || !pret || envoiEnCours()) return false
-        if (journaliser) journal("Guidage : " + e.resume() + " (symbole " + e.fleche.symbole(e.distanceM) + ").")
+        if (journaliser) {
+            journal(
+                "Guidage : " + e.resume() + " (symbole " + e.fleche.symbole(e.distanceM) +
+                    (if (idImage > 0) ", image $idImage" else ", sans image") + ").",
+            )
+        }
         val mode = if (journaliser) SequenceLink.Journal.NORMAL else SequenceLink.Journal.DISCRET
-        return envoyer("Guidage", Guidage.CMD_NAVIGATION, Protocol.ATTR_WRITE, Guidage.charge(e), mode, false)
+        return envoyer("Guidage", Guidage.CMD_NAVIGATION, Protocol.ATTR_WRITE, Guidage.charge(e, idImage = idImage), mode, false)
+    }
+
+    /** Guidage (V35) : reçoit aussi les réponses 0x0A, 0x0B, 0x0D (appelé sous le verrou : ne doit rien attendre). */
+    @Volatile var ecouteTransfert: ((Protocol.Command) -> Unit)? = null
+
+    /** Vrai si plus rien n'attend son accusé de réception. */
+    fun lienLibre(): Boolean = link?.occupe() == false
+
+    /** Guidage (V35) : un message d'image (0x0B ou 0x0D) sur le canal des fichiers, rien d'autre. */
+    fun envoyerImageGuidage(id: Int, data: ByteArray, etiquette: String): Boolean {
+        if (!connecte() || !pret || envoiEnCours()) return false
+        if (id != Transfert.CMD_CONTROLE && id != Transfert.CMD_DONNEES) return false
+        envoyerTransfert(id, Protocol.SESSION_FILE, data, etiquette)
+        return true
     }
 
     /** Guidage (V33, essai) : ouvre ou ferme la tâche « navigation » du tableau de bord (négociation 0x0A, type données, 0x0100). */
