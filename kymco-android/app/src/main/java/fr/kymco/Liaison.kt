@@ -406,6 +406,8 @@ object Liaison {
                         if (c.id == Protocol.CMD_IS_VERSION_MATCHED) {
                             journal("Le tableau de bord a accepté l'appli : les autres boutons peuvent servir.")
                             pret = true
+                            // Comme l'appli d'origine au démarrage : l'heure et l'état réel du téléphone (GPS, Internet, cartes).
+                            ui.post { envoyerEtatTelephone() }
                             prochaineGarde = SystemClock.elapsedRealtime() + INTERVALLE_GARDE_MS
                             prochaineMeteo = SystemClock.elapsedRealtime() + DELAI_METEO_MS
                             messageMeteoEnvoye = false
@@ -569,6 +571,18 @@ object Liaison {
         }
         val mode = if (journaliser) SequenceLink.Journal.NORMAL else SequenceLink.Journal.DISCRET
         return envoyer("Guidage", Guidage.CMD_NAVIGATION, Protocol.ATTR_WRITE, Guidage.charge(e, idImage = idImage), mode, false)
+    }
+
+    /**
+     * « État du téléphone » (0x02) : l'heure, GPS, Internet, précision du GPS, batterie, cartes disponibles (V36, voir
+     * [EtatTelephone]). `precisionM` : précision à annoncer (null = celle de la dernière position récente).
+     */
+    fun envoyerEtatTelephone(precisionM: Float? = null): Boolean {
+        val c = ctx ?: return false
+        if (!connecte() || !pret) return false
+        val d = EtatTelephone.donnees(c, precisionM)
+        journal("État du téléphone envoyé : " + EtatTelephone.resume(d) + ".")
+        return envoyer("État du téléphone", Protocol.CMD_MOBILE_STATUS, Protocol.ATTR_WRITE, d, SequenceLink.Journal.NORMAL, false)
     }
 
     /** Guidage (V35) : reçoit aussi les réponses 0x0A, 0x0B, 0x0D (appelé sous le verrou : ne doit rien attendre). */

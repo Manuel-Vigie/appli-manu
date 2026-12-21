@@ -144,12 +144,25 @@ object GuidageScooter {
 
     // ------------------------------------------------------------------ sur le fil du guidage
 
+    /** Précision du GPS annoncée au scooter : celle du téléphone pendant une vraie navigation, 10 m pendant l'essai. */
+    @Volatile private var precisionEssai: Float? = null
+    private var dernierEtat = 0L
+    private const val INTERVALLE_ETAT_MS = 15_000L
+
+    private fun envoyerEtat() {
+        val ctx = appli
+        val p = precisionEssai ?: (ctx?.let { EtatTelephone.precisionRecente(it) } ?: EtatTelephone.PRECISION_DEMO.toFloat())
+        Liaison.envoyerEtatTelephone(p)
+        dernierEtat = SystemClock.elapsedRealtime()
+    }
+
     private fun montrer(e: Guidage.Etape, journaliser: Boolean): Boolean {
         if (!Liaison.connecte()) {
             ouverte = false
             return false
         }
         if (!ouverte && !ouvrir()) return false
+        if (SystemClock.elapsedRealtime() - dernierEtat >= INTERVALLE_ETAT_MS) envoyerEtat()
         var id = 0
         val nom = Guidage.nomImage(e)
         if (nom != null) {
@@ -199,6 +212,9 @@ object GuidageScooter {
         reponses.clear()
         imagesSurScooter.clear()
         refus = 0
+        // V36 : d'abord dire au scooter que le GPS du téléphone capte et que les cartes sont disponibles.
+        envoyerEtat()
+        Thread.sleep(500)
         tacheOuverte = nouvelleTache()
         if (!Liaison.envoyerOuvertureGuidage(tacheOuverte, Guidage.Ouverture.DEBUT)) return false
         val t = tacheOuverte
@@ -306,6 +322,7 @@ object GuidageScooter {
         }
         essaiEnCours = true
         etatImages = ""
+        precisionEssai = EtatTelephone.PRECISION_DEMO.toFloat()
         fil.execute {
             var message = "Essai terminé."
             try {
@@ -334,6 +351,7 @@ object GuidageScooter {
                 Liaison.journal("Guidage : $message")
             } finally {
                 essaiEnCours = false
+                precisionEssai = null
                 val m = message
                 ui.post { fini(m) }
             }

@@ -736,7 +736,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
     }
 
     private fun envoyerHeure() {
-        val data = Protocol.mobileStatus(GregorianCalendar(), 0, 0, 0xFF, batterie(), 0)
+        val data = EtatTelephone.donnees(this)
         envoyer("Envoyer l'heure", Protocol.CMD_MOBILE_STATUS, Protocol.ATTR_WRITE, data)
     }
 
