@@ -102,35 +102,21 @@ class MeteoActivity : Activity() {
             LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
         )
 
-        // --- page météo « maison » (essai protégé : rien ne part sans confirmation)
-        contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter (essai)"))
+        // --- page météo « maison » : EN PAUSE (voir PROTOCOLE.md). Les boutons d'envoi et de retrait sont retirés.
+        contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter"))
         val pagePanneau = Ui.panneau(this)
         pagePanneau.addView(
             Ui.texte(
                 this,
-                "À essayer seulement quand vous êtes à côté du scooter, à l'arrêt, avec l'appli connectée. Rien ne part tout seul : " +
-                    "il faut toucher le bouton puis confirmer. « Remettre l'écran d'origine » enlève la page et ramène l'écran de Kymco.",
+                "En pause. Les essais d'envoi ont échoué : le scooter répond « plus de mémoire » dès le premier fichier. " +
+                    "L'ancien bouton « Remettre l'écran d'origine » a en plus supprimé la page météo du tableau de bord : il est retiré. " +
+                    "Pour remettre la page de Kymco, utilisez l'appli KYMCO Noodoe (elle marche jusqu'au 31 décembre).",
                 13f, Palette.discret, false,
             ),
         )
         etatPage = Ui.texte(this, "", 14f, Palette.discret, true)
         etatPage.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(4f))
         pagePanneau.addView(etatPage)
-        pagePanneau.addView(
-            Ui.rangee(
-                this, 72f,
-                Ui.touche(this, "Envoyer ma page météo", Icons.PLAY, Palette.bleu, true) { confirmerEnvoiPage() },
-                Ui.touche(this, "Remettre l'écran d'origine", Icons.REFRESH, Palette.ambre, true) { confirmerRetour() },
-            ),
-            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(6f) },
-        )
-        pagePanneau.addView(
-            Ui.rangee(
-                this, 64f,
-                Ui.touche(this, "Arrêter l'envoi", Icons.STOP, Palette.rouge, true) { Liaison.annulerEnvoiPage(); majPage() },
-            ),
-            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
-        )
         contenu.addView(pagePanneau, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         // --- réglages
