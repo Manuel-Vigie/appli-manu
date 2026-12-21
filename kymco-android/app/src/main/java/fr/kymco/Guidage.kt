@@ -300,7 +300,7 @@ object Guidage {
     /**
      * Message 0x0B pour une image de navigation (32 octets) : tâche, opération, numéro de transfert, numéro de l'image
      * (2 octets) suivi de 14 zéros à la place de la somme MD5 (comme l'appli d'origine, `mFileId` sans `mMd5`),
-     * CRC32 du fichier, taille, pas de nom (longueur 0).
+     * CRC32 du fichier complété à un multiple de 4 ([crcScooter]), taille réelle, pas de nom (longueur 0).
      */
     fun controleImage(tache: Int, operation: Int, transfert: Int, idImage: Int, octets: ByteArray): ByteArray {
         require(tache in 1..0xFFFF) { "numéro de tâche incorrect" }
@@ -313,12 +313,23 @@ object Guidage {
         put16(out, 4, transfert)
         put16(out, 6, idImage)
         // 8-21 : zéros
-        val crc = CRC32()
-        crc.update(octets)
-        put32(out, 22, crc.value.toInt())
+        put32(out, 22, crcScooter(octets).toInt())
         put32(out, 26, octets.size)
         // 30-31 : pas de nom de fichier
         return out
+    }
+
+    /**
+     * Somme de contrôle CRC32 telle que l'appli d'origine la calcule (`SunrayTransferFileTaskHandler$1`) : le fichier est
+     * complété par des zéros jusqu'à un multiple de 4 octets avant le calcul (le scooter compte par mots de 4 octets).
+     * Sans ce complément, le scooter refuse l'image à la fin avec le code 8 « données incorrectes » (essai V37, 15:46).
+     */
+    fun crcScooter(octets: ByteArray): Long {
+        val crc = CRC32()
+        crc.update(octets)
+        val reste = octets.size % 4
+        if (reste != 0) crc.update(ByteArray(4 - reste))
+        return crc.value
     }
 
     /** Message 0x0D : tâche, numéro de transfert, 1, puis un morceau de l'image. */

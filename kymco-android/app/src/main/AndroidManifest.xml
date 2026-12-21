@@ -29,6 +29,8 @@
     <!-- Mise à jour de l'appli : Internet SEULEMENT pour chercher et télécharger la nouvelle version sur GitHub (dépôt public),
          puis la donner à l'installateur d'Android (qui demande confirmation). Rien du scooter ni des messages n'est envoyé. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- V38 : savoir si le téléphone a Internet, pour l'« état du téléphone » envoyé au scooter (sans elle : toujours 0). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Pour lister les applis du téléphone dans « Notifications » (choisir lesquelles s'affichent sur le scooter). -->

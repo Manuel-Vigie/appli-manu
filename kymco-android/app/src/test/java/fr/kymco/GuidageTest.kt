@@ -181,11 +181,20 @@ class GuidageTest {
         val octets = "abc".toByteArray()
         val c = Guidage.controleImage(0x4001, Guidage.IMAGE_ENVOYER, 7, 2, octets)
         assertEquals(32, c.size)
-        // tâche, opération 1, transfert 7, image 2 puis 14 zéros, CRC32 de « abc » (352441c2), taille 3, pas de nom.
-        assertEquals("0140" + "0100" + "0700" + "0200" + "00".repeat(14) + "c2412435" + "03000000" + "0000", hex(c))
+        // tâche, opération 1, transfert 7, image 2 puis 14 zéros, CRC32 de « abc » complété d'un zéro (a75d6850),
+        // taille réelle 3, pas de nom.
+        assertEquals("0140" + "0100" + "0700" + "0200" + "00".repeat(14) + "50685da7" + "03000000" + "0000", hex(c))
         assertEquals(2, Guidage.controleImage(0x4001, Guidage.IMAGE_TERMINER, 7, 2, octets)[2].toInt())
         val d = Guidage.donneesImage(0x4001, 7, octets, 1, 3)
         assertEquals("0140" + "0700" + "0100" + "6263", hex(d))
+    }
+
+    @Test
+    fun sommeDeControleCommeLAppliDOrigine() {
+        // Fichier complété par des zéros jusqu'à un multiple de 4 octets avant le CRC32.
+        assertEquals(0xa75d6850L, Guidage.crcScooter("abc".toByteArray()))
+        assertEquals(0xed82cd11L, Guidage.crcScooter("abcd".toByteArray()))
+        assertEquals(Guidage.crcScooter("abc".toByteArray()), Guidage.crcScooter(byteArrayOf(97, 98, 99, 0)))
     }
 
     @Test
