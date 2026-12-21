@@ -371,13 +371,15 @@ class TransfertTest {
     }
 
     @Test
-    fun fichierDejaPresentDemandeDeRemettreLEcranD_Origine() {
+    fun fichierDejaPresentEstSignaleSansRienSupprimer() {
         val b = Banc(petiteCreation(), EnvoiCreation.Mode.INSTALLER)
         b.demarrer(0)
         b.repondreNegociation(1, 0, 100)
         b.repondreControle(1, 0, 21, 200)
         assertEquals(EnvoiCreation.Resultat.ECHEC, b.resultat)
-        assertTrue(b.phrase.contains("Remettre"))
+        assertTrue(b.phrase.contains("déjà"))
+        assertTrue(b.phrase.contains("Rien n'a été supprimé"))
+        assertFalse(b.phrase.contains("Remettre"))
         // une annulation est envoyée au scooter
         val dernier = b.messages.last()
         assertEquals(Transfert.CMD_NEGOCIATION, dernier.id)
