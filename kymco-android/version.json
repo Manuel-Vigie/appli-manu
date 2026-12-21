@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V17",
-  "date": "18/12/2026",
+  "version": "V18",
+  "date": "21/12/2026",
   "nouveautes": [
-    "Nouveau dans l'écran Météo : deux boutons d'essai pour ma page météo sur le scooter (« Envoyer ma page météo » et « Remettre l'écran d'origine »). Rien ne part sans votre confirmation, scooter à côté de vous. Ne les touchez pas avant l'essai prévu.",
-    "Les 3 prévisions du tableau de bord sont maintenant dans 2 h, 4 h et 6 h (au lieu de 1 h, 2 h, 3 h). Le message écrit donne l'heure de chacune, et l'écran Météo met ces heures en gras.",
-    "La météo suit l'endroit où vous êtes (position redemandée à chaque mise à jour, même écran éteint) et se met à jour toutes les 20 minutes.",
-    "À chaque mise à jour : un message « Météo à jour 18:40 » sur le tableau de bord et une notification discrète sur le téléphone (réglables dans l'écran Météo)."
+    "Entretien : vous pouvez noter le prix de chaque entretien. L'écran affiche le total dépensé (et par année) et, pour chaque passage au garage, ce qui a été fait et combien ça a coûté.",
+    "Entretien : un cadre « Prochaine révision » en haut dit dans combien de km et avant quelle date faire la prochaine vidange (le premier des deux atteint compte).",
+    "Entretien : nouveau bouton « Importer un fichier » pour ajouter d'un coup les pièces et l'historique d'un fichier (rien n'est effacé, rien n'est compté deux fois).",
+    "Nouveau dans l'écran Météo : deux boutons d'essai pour ma page météo sur le scooter. Ne les touchez pas avant l'essai prévu."
   ],
   "pastille": false,
   "fichiers": []

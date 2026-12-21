@@ -20,6 +20,33 @@ object Fmt {
         return (if (negatif) "-" else "") + sb.toString()
     }
 
+    /** 259870 centimes -> « 2 598,70 € » (espaces insécables). */
+    fun euros(cents: Long): String {
+        val negatif = cents < 0
+        val abs = Math.abs(cents)
+        val entiers = (abs / 100).toString()
+        val reste = (abs % 100).toInt()
+        val sb = StringBuilder()
+        for (i in entiers.indices) {
+            if (i > 0 && (entiers.length - i) % 3 == 0) sb.append('\u00A0')
+            sb.append(entiers[i])
+        }
+        return (if (negatif) "-" else "") + sb.toString() + "," + (if (reste < 10) "0" else "") + reste + "\u00A0€"
+    }
+
+    /** « 66,50 », « 66.5 » ou « 66 » -> 6650 centimes ; null si ce n'est pas un prix. */
+    fun lireEuros(texte: String): Int? {
+        val t = texte.trim().replace("€", "").replace("\u00A0", "").replace(" ", "").replace(',', '.')
+        if (t.isEmpty()) return null
+        return try {
+            val v = java.math.BigDecimal(t)
+            if (v.signum() < 0 || v.compareTo(java.math.BigDecimal(1_000_000)) > 0) null
+            else v.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).toInt()
+        } catch (e: NumberFormatException) {
+            null
+        }
+    }
+
     /** 850 m, puis 12,4 km. */
     fun distance(m: Double): String =
         if (m < 1000.0) m.toInt().toString() + " m" else String.format(Locale.FRANCE, "%.1f km", m / 1000.0)

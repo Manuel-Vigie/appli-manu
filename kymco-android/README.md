@@ -9,7 +9,7 @@ Fond de tableau de bord sombre, grand compteur animé (l'aiguille balaie le cadr
 
 ## Mon scooter (V3) : fonctions du téléphone
 Trois tuiles sous le compteur, qui marchent sans être connecté au scooter :
-- **Entretien** : carnet des pièces (huile, filtres, courroie, freins, pneus…) avec rappel par kilométrage et/ou par durée, « Fait aujourd'hui » et historique. Les intervalles sont à régler d'après le carnet d'entretien du scooter (rien n'est inventé). Le kilométrage se recopie du tableau de bord.
+- **Entretien** : carnet des pièces (huile, filtres, courroie, freins, pneus…) avec rappel par kilométrage et/ou par durée, « Fait aujourd'hui » (avec le prix, facultatif) et historique groupé par passage au garage avec son total. Cadre « Prochaine révision » (la vidange : km et date limite, le premier atteint compte), total dépensé par année, et bouton « Importer un fichier » (fichier texte `KM;` / `P;` / `H;` / `S;`, fusion sans rien effacer ni doubler ; les vraies données de Manuel ne vont **jamais** dans le dépôt public). Les intervalles sont à régler d'après le carnet d'entretien du scooter (rien n'est inventé). Le kilométrage se recopie du tableau de bord.
 - **Trajets GPS** : enregistre la route avec le GPS du téléphone, même écran éteint (une notification reste affichée). Vitesse, distance et durée en direct ; trace dessinée et colorée selon la vitesse ; partage en fichier GPX (Komoot, Strava, Google Earth…).
 - **Où est-il ?** : la place du scooter est notée à la fin d'un trajet, quand le Bluetooth se coupe, ou à la main (« Je me gare ici »). Affiche la distance et une boussole ; ouvre Maps ou l'itinéraire à pied.
 
