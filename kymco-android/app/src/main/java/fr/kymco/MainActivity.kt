@@ -9,6 +9,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.content.pm.PackageManager
 import android.graphics.LinearGradient
 import android.graphics.Shader
@@ -103,6 +104,15 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         installerSiPret()
     }
 
+    /** V42 : la fenêtre « Installer ? » d'Android est ouverte par cet écran (une appli en arrière-plan peut en être empêchée). */
+    override fun ouvrirConfirmation(i: Intent) {
+        try {
+            startActivity(i)
+        } catch (e: Exception) {
+            MiseAJour.echec("Android n'a pas pu ouvrir sa fenêtre d'installation (" + e.javaClass.simpleName + ") : touchez « Installer » (autre méthode).", true)
+        }
+    }
+
     /**
      * Version téléchargée : l'installation démarre toute seule (une seule fois par version), sauf si le scooter est connecté
      * ou si Android n'a pas encore l'autorisation « Installer des applis inconnues » (alors c'est le bouton qui la demande).
@@ -128,7 +138,9 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
             MiseAJour.Etat.TELECHARGEMENT -> "Version installée : $etiquette. Téléchargement de la " + MiseAJour.versionDispo + "… " + MiseAJour.pourcent + " %"
             MiseAJour.Etat.PRET -> "Version installée : $etiquette. La " + MiseAJour.versionDispo + " est prête : touchez « Installer » si l'installation ne démarre pas." +
                 (if (m.isEmpty()) "" else " $m")
-            MiseAJour.Etat.INSTALLATION -> "Installation en cours. Si Android demande de confirmer, touchez « Installer » dans sa fenêtre."
+            MiseAJour.Etat.INSTALLATION ->
+                if (MiseAJour.confirmation != null) "Android attend votre accord : touchez « Confirmer l'installation », puis « Installer » dans sa fenêtre."
+                else "Installation en cours : Android prépare sa fenêtre (15 secondes au plus)."
             MiseAJour.Etat.ERREUR -> "Version installée : $etiquette. $m"
         }
         statutMaj.text = texte
@@ -144,10 +156,11 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
             MiseAJour.Etat.VERIFICATION -> "Recherche…"
             MiseAJour.Etat.TELECHARGEMENT -> "Téléchargement " + MiseAJour.pourcent + " %"
             MiseAJour.Etat.PRET -> "Installer la " + MiseAJour.versionDispo
-            MiseAJour.Etat.INSTALLATION -> "Installation…"
+            MiseAJour.Etat.INSTALLATION -> if (MiseAJour.confirmation != null) "Confirmer l'installation" else "Installation…"
             else -> "Mettre à jour"
         }
-        toucheMaj.estompe = e == MiseAJour.Etat.VERIFICATION || e == MiseAJour.Etat.TELECHARGEMENT || e == MiseAJour.Etat.INSTALLATION
+        toucheMaj.estompe = e == MiseAJour.Etat.VERIFICATION || e == MiseAJour.Etat.TELECHARGEMENT ||
+            (e == MiseAJour.Etat.INSTALLATION && MiseAJour.confirmation == null)
         // La pastille en haut à droite.
         val pret = e == MiseAJour.Etat.PRET
         pastilleVersion.text = if (pret) "↻ " + MiseAJour.versionDispo + " prête" else "↻ $etiquette"
@@ -159,23 +172,33 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
     private fun actionMiseAJour() {
         when (MiseAJour.etat) {
             MiseAJour.Etat.PRET -> installerMiseAJour()
-            MiseAJour.Etat.VERIFICATION, MiseAJour.Etat.TELECHARGEMENT, MiseAJour.Etat.INSTALLATION -> {}
+            MiseAJour.Etat.INSTALLATION -> {
+                // V42 : jamais de bouton mort : on rouvre la fenêtre d'Android si on l'a, sinon on dit d'attendre.
+                val i = MiseAJour.confirmation
+                if (i != null) {
+                    ouvrirConfirmation(i)
+                } else {
+                    Toast.makeText(this, "Android prépare l'installation : patientez quelques secondes.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            MiseAJour.Etat.VERIFICATION, MiseAJour.Etat.TELECHARGEMENT -> {}
             else -> MiseAJour.verifier(this, true)
         }
     }
 
     private fun installerMiseAJour(essai: Int = 0) {
         if (MiseAJour.etat != MiseAJour.Etat.PRET) return
-        if (Liaison.enCours()) {
+        // La veille ne tente plus de joindre le scooter pendant 10 minutes (avant : un essai de connexion en cours,
+        // scooter éteint, bloquait l'installation sans rien dire).
+        if (essai == 0) Liaison.derniereDeconnexionVoulue = SystemClock.elapsedRealtime()
+        if (Liaison.enCours() && essai < 12) {
             // V37 : plus besoin de déconnecter à la main (ni de forcer l'arrêt) : l'appli le fait, puis installe.
-            // La veille ne reconnecte pas avant 10 minutes après une déconnexion voulue.
-            if (essai == 0) {
-                Toast.makeText(this, "Je déconnecte le scooter le temps de la mise à jour.", Toast.LENGTH_LONG).show()
-                Liaison.deconnecter()
-            }
-            if (essai < 10) ui.postDelayed({ installerMiseAJour(essai + 1) }, 500)
+            if (essai == 0) Toast.makeText(this, "Je déconnecte le scooter le temps de la mise à jour.", Toast.LENGTH_LONG).show()
+            if (essai % 4 == 0) Liaison.deconnecter()
+            ui.postDelayed({ installerMiseAJour(essai + 1) }, 500)
             return
         }
+        // V42 : au bout de 6 s on installe quand même (Android fermera la liaison en remplaçant l'appli).
         if (!MiseAJour.autorisationInstaller(this)) {
             Toast.makeText(
                 this,

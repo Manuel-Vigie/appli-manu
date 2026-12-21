@@ -1,5 +1,6 @@
 package fr.kymco
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -23,6 +24,11 @@ import java.net.URL
  * vérifie que c'est bien cette appli et qu'elle est plus récente, puis la confie à l'installateur d'Android.
  * Android demande en général un appui sur « Installer » : une appli installée à la main ne peut pas se mettre à jour en cachette.
  * Internet ne sert qu'à ça (rien du scooter ni du téléphone n'est envoyé).
+ *
+ * V42 (Manuel : « l'appli reste bloquée sur Installer, assez souvent ») : la fenêtre de confirmation d'Android était ouverte
+ * depuis un récepteur en arrière-plan, ce que le téléphone (ColorOS) peut refuser sans rien dire ; l'appli restait alors
+ * 2 minutes sur « Installation… » sans rien pouvoir faire. Maintenant : la fenêtre est ouverte par l'écran visible, le bouton
+ * permet de la rouvrir, et si Android ne répond pas en 15 s, on lui donne le fichier directement (autre méthode).
  */
 object MiseAJour {
     enum class Etat { INCONNU, VERIFICATION, A_JOUR, TELECHARGEMENT, PRET, INSTALLATION, ERREUR }
@@ -30,6 +36,9 @@ object MiseAJour {
     interface Ecoute {
         /** Appelé sur le fil principal. */
         fun miseAJourChangee()
+
+        /** Android demande de confirmer : l'écran visible ouvre sa fenêtre (fil principal). */
+        fun ouvrirConfirmation(i: Intent)
     }
 
     private const val DEPOT = "Manuel-Vigie/appli-manu"
@@ -41,10 +50,13 @@ object MiseAJour {
      * On cherche donc à chaque ouverture de l'écran principal, au plus toutes les 2 minutes (V37 ; avant : une fois par
      * lancement puis toutes les 6 h, d'où l'obligation de forcer l'arrêt pour voir une nouvelle version).
      */
-    private const val RECHERCHE_MIN_MS = 2L * 60L * 1000L
+    private const val RECHERCHE_MIN_MS = 60L * 1000L
 
     /** Au-delà, une installation restée « en cours » est considérée comme abandonnée. */
     private const val INSTALLATION_MAX_MS = 2L * 60L * 1000L
+
+    /** Sans nouvelle de l'installateur d'Android au bout de ce délai, on passe à l'autre méthode. */
+    private const val ATTENTE_ANDROID_MS = 15_000L
 
     private val ui = Handler(Looper.getMainLooper())
 
@@ -67,7 +79,16 @@ object MiseAJour {
     @Volatile private var derniereRecherche = 0L
     @Volatile private var debutInstallation = 0L
 
+    /** La fenêtre « Installer ? » d'Android, en attente d'être ouverte ou rouverte par l'écran. */
+    @Volatile var confirmation: Intent? = null
+        private set
+
+    /** Vrai si l'installateur d'Android n'a pas répondu ou a échoué : on lui donne alors le fichier directement. */
+    @Volatile private var secours = false
+    @Volatile private var sessionEnCours = -1
+
     private fun changer(e: Etat, msg: String = "") {
+        if (e != Etat.INSTALLATION) confirmation = null
         etat = e
         message = msg
         ui.post { ecoute?.miseAJourChangee() }
@@ -89,7 +110,7 @@ object MiseAJour {
         "?"
     }
 
-    /** À chaque ouverture de l'écran principal : cherche si la dernière recherche date de plus de 2 minutes. */
+    /** À chaque ouverture de l'écran principal : cherche si la dernière recherche date de plus d'une minute (V42 ; 2 avant). */
     fun verifierSiBesoin(ctx: Context) {
         val c = ctx.applicationContext
         val maintenant = SystemClock.elapsedRealtime()
@@ -235,18 +256,31 @@ object MiseAJour {
         ctx.startActivity(i)
     }
 
-    /** Donne le fichier téléchargé à l'installateur d'Android. Android demande de confirmer (un appui sur « Installer »). */
-    fun installer(ctx: Context) {
-        val c = ctx.applicationContext
+    /**
+     * Donne le fichier téléchargé à l'installateur d'Android, depuis l'écran visible `a`. Android demande en général de confirmer
+     * (sa fenêtre est ouverte par [Ecoute.ouvrirConfirmation]). Après un silence ou un échec d'Android : autre méthode.
+     */
+    fun installer(a: Activity) {
+        val c = a.applicationContext
         val f = fichierPret
+        if (etat == Etat.INSTALLATION) return // double appui : l'installation est déjà demandée
         if (etat != Etat.PRET || f == null || !f.isFile) {
             changer(Etat.ERREUR, "Rien à installer : cherchez d'abord une mise à jour.")
             return
         }
+        if (secours) {
+            installerParFichier(a, f)
+            return
+        }
+        abandonnerSession(c)
+        confirmation = null
+        val debut = SystemClock.elapsedRealtime()
+        debutInstallation = debut
+        changer(Etat.INSTALLATION)
+        Liaison.journal("Mise à jour : installation de la $versionDispo demandée à Android.")
+        ui.postDelayed({ surveiller(debut) }, ATTENTE_ANDROID_MS)
         Thread {
             try {
-                debutInstallation = SystemClock.elapsedRealtime()
-                changer(Etat.INSTALLATION)
                 val pi = c.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(c.packageName)
@@ -255,6 +289,7 @@ object MiseAJour {
                     params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 }
                 val id = pi.createSession(params)
+                sessionEnCours = id
                 pi.openSession(id).use { session ->
                     f.inputStream().use { entree ->
                         session.openWrite(NOM_APK, 0, f.length()).use { sortie ->
@@ -268,14 +303,83 @@ object MiseAJour {
                     session.commit(attente.intentSender)
                 }
             } catch (e: Exception) {
-                changer(Etat.ERREUR, "Installation impossible (" + e.javaClass.simpleName + " " + (e.message ?: "") + ").")
+                secours = true
+                Liaison.journal("Mise à jour : l'installateur d'Android refuse (" + e.javaClass.simpleName + ") ; autre méthode au prochain appui.")
+                changer(Etat.PRET, "Android a refusé (" + e.javaClass.simpleName + ") : touchez de nouveau « Installer » (autre méthode).")
             }
         }.start()
     }
 
-    /** Appelé par [ResultatInstallation] quand l'installation échoue ou est annulée. */
-    fun echec(msg: String) {
+    /** Quinze secondes après la demande : si Android n'a toujours rien dit, on passe à l'autre méthode. */
+    private fun surveiller(debut: Long) {
+        if (etat != Etat.INSTALLATION || debutInstallation != debut || confirmation != null) return
+        secours = true
+        Liaison.journal("Mise à jour : pas de réponse de l'installateur d'Android en 15 s ; autre méthode.")
+        changer(Etat.PRET, "Android n'a pas répondu : touchez « Installer » pour essayer l'autre méthode.")
+        val e = ecoute
+        if (e is Activity) installer(e)
+    }
+
+    /**
+     * Autre méthode : ouvre la fenêtre d'installation d'Android avec le fichier (comme quand on touche un fichier .apk dans
+     * « Mes fichiers »). Le fichier est prêté en lecture par [FichiersProvider], le temps de l'installation.
+     */
+    private fun installerParFichier(a: Activity, f: File) {
+        try {
+            val dossier = File(a.cacheDir, "partage")
+            dossier.mkdirs()
+            f.copyTo(File(dossier, NOM_APK), overwrite = true)
+            val uri = Uri.parse("content://" + FichiersProvider.AUTORITE + "/" + NOM_APK)
+            val i = Intent(Intent.ACTION_VIEW)
+            i.setDataAndType(uri, FichiersProvider.TYPE_APK)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            a.startActivity(i)
+            Liaison.journal("Mise à jour : fenêtre d'installation d'Android ouverte avec le fichier de la $versionDispo (autre méthode).")
+            changer(Etat.PRET, "Fenêtre d'installation d'Android ouverte : touchez « Installer » ou « Mettre à jour » dedans.")
+        } catch (e: Exception) {
+            secours = false
+            changer(Etat.ERREUR, "Installation impossible (" + e.javaClass.simpleName + " " + (e.message ?: "") + ").")
+        }
+    }
+
+    private fun abandonnerSession(c: Context) {
+        val id = sessionEnCours
+        if (id < 0) return
+        sessionEnCours = -1
+        try {
+            c.packageManager.packageInstaller.abandonSession(id)
+        } catch (e: Exception) {
+            // déjà terminée ou envoyée : rien à faire
+        }
+    }
+
+    /** Android demande de confirmer : on garde sa fenêtre (le bouton peut la rouvrir) et l'écran visible l'ouvre. */
+    fun demanderConfirmation(c: Context, i: Intent) {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ui.post {
+            if (etat != Etat.INSTALLATION) return@post
+            confirmation = i
+            Liaison.journal("Mise à jour : Android demande de confirmer l'installation.")
+            ecoute?.miseAJourChangee()
+            val e = ecoute
+            if (e != null) {
+                e.ouvrirConfirmation(i)
+            } else {
+                try {
+                    c.startActivity(i)
+                } catch (x: Exception) {
+                    // l'écran principal la rouvrira (bouton « Confirmer l'installation »)
+                }
+            }
+        }
+    }
+
+    /** Appelé par [ResultatInstallation] quand l'installation échoue ou est annulée. `secoursEnsuite` : essayer l'autre méthode. */
+    fun echec(msg: String, secoursEnsuite: Boolean = false) {
         // On garde le fichier : on peut réessayer d'un appui.
+        if (secoursEnsuite) secours = true
+        sessionEnCours = -1
+        Liaison.journal("Mise à jour : $msg")
         changer(Etat.PRET, msg)
     }
 }
@@ -288,12 +392,9 @@ class ResultatInstallation : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirmer = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 if (confirmer != null) {
-                    confirmer.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    try {
-                        c.startActivity(confirmer)
-                    } catch (e: Exception) {
-                        MiseAJour.echec("Android n'a pas pu ouvrir la fenêtre d'installation (" + e.javaClass.simpleName + ").")
-                    }
+                    MiseAJour.demanderConfirmation(c, confirmer)
+                } else {
+                    MiseAJour.echec("Android n'a pas donné sa fenêtre d'installation : touchez « Installer » (autre méthode).", true)
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
@@ -302,7 +403,7 @@ class ResultatInstallation : BroadcastReceiver() {
             PackageInstaller.STATUS_FAILURE_ABORTED -> MiseAJour.echec("Installation annulée. Touchez « Installer » pour réessayer.")
             else -> {
                 val m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
-                MiseAJour.echec("Installation refusée par Android : $m")
+                MiseAJour.echec("Installation refusée par Android : $m. Touchez « Installer » pour essayer l'autre méthode.", true)
             }
         }
     }

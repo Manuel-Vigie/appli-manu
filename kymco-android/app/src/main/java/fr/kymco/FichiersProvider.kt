@@ -11,13 +11,16 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Permet de partager un fichier (le GPX d'un trajet) avec une autre appli, sans bibliothèque :
- * seuls les fichiers du dossier « partage » du cache de l'appli sont accessibles, en lecture.
+ * Permet de prêter un fichier à une autre appli, sans bibliothèque : le GPX d'un trajet (partage), ou le fichier d'une
+ * mise à jour de l'appli pour l'installateur d'Android (V42, autre méthode d'installation).
+ * Seuls les fichiers du dossier « partage » du cache de l'appli sont accessibles, en lecture, et seulement par l'appli
+ * à qui on les prête (le fournisseur n'est pas ouvert aux autres).
  */
 class FichiersProvider : ContentProvider() {
 
     companion object {
         const val AUTORITE = "fr.kymco.cv3.fichiers"
+        const val TYPE_APK = "application/vnd.android.package-archive"
     }
 
     private fun fichier(uri: Uri): File? {
@@ -42,7 +45,8 @@ class FichiersProvider : ContentProvider() {
         return c
     }
 
-    override fun getType(uri: Uri): String? = "application/gpx+xml"
+    override fun getType(uri: Uri): String? =
+        if (uri.lastPathSegment?.endsWith(".apk") == true) TYPE_APK else "application/gpx+xml"
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val f = fichier(uri) ?: throw FileNotFoundException(uri.toString())
