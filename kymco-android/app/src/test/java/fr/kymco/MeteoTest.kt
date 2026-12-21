@@ -192,9 +192,10 @@ class MeteoTest {
         val d = Meteo.Donnees("Aix-en-Provence", 50, Meteo.Prevision(13.0, Meteo.CIEL_PLUIE_LEGERE), suivantes.take(3), suivantes)
         val m = Meteo.messageTableau(d)
         assertEquals(
-            "Aix-en-Provence : 13° pluie légère. À 16 h : 11° pluie. À 18 h : 10° nuageux. À 20 h : 9° nuageux.",
+            "Aix-en-Provence : 13° pluie légère.\nÀ 16 h : 11° pluie.\nÀ 18 h : 10° nuageux.\nÀ 20 h : 9° nuageux.",
             m,
         )
+        assertEquals(4, m.lines().size)
         assertEquals(true, m.length <= Messages.MAX_TEXTE)
         // sans lieu ni prévisions : juste le temps actuel
         val seul = Meteo.messageTableau(Meteo.Donnees("", 255, Meteo.Prevision(6.4, Meteo.CIEL_CLAIR), emptyList()))

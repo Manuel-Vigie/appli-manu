@@ -43,6 +43,9 @@ class MessagesTest {
         assertEquals("abc", Messages.couper("  abc \n", 10))
         assertEquals("abcd…", Messages.couper("abcdefghij", 5))
         assertEquals("a b", Messages.couper("a\nb", 10))
+        // les lignes sont gardées, les lignes vides et les espaces autour sont retirés
+        assertEquals("a\nb", Messages.couperLignes(" a \r\n\n b ", 10))
+        assertEquals("ab\ncd…", Messages.couperLignes("ab\ncdefgh", 6))
         // Un caractère « double » (émoji) n'est pas coupé en deux.
         val coupe = Messages.couper("ab\uD83D\uDE00cd", 4)
         assertTrue(coupe.endsWith("…"))

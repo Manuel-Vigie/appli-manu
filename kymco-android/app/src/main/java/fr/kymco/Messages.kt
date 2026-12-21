@@ -26,6 +26,15 @@ object Messages {
         return t.substring(0, fin).trimEnd() + "…"
     }
 
+    /** Comme `couper`, mais garde les retours à la ligne (une ligne par information) ; les lignes vides sont retirées. */
+    fun couperLignes(texte: String, max: Int): String {
+        val t = texte.replace('\r', ' ').split('\n').map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+        if (t.length <= max) return t
+        var fin = max - 1
+        if (fin > 0 && Character.isHighSurrogate(t[fin - 1])) fin -= 1
+        return t.substring(0, fin).trimEnd() + "…"
+    }
+
     /**
      * Texte d'une notification : « titre: texte », ou « titre: ligne1 ligne2 » si le texte est vide
      * (comme l'appli d'origine). Vide si rien d'affichable.

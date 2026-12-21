@@ -226,20 +226,23 @@ object Meteo {
     fun resumeCourt(p: Prevision): String = p.tempC.roundToInt().toString() + "° " + nomCiel(p.ciel).lowercase()
 
     /**
-     * Le petit message pour l'écran du scooter : lieu, temps actuel, puis les heures des 3 prévisions du scooter (2 h, 4 h, 6 h).
-     * Exemple : « Aix-en-Provence : 13° pluie légère. À 16 h : 12° pluie. À 18 h : 10° nuageux. À 20 h : 9° nuageux. »
+     * Le petit message pour l'écran du scooter, une ligne par moment : lieu et temps actuel, puis les heures des 3 prévisions
+     * du scooter (2 h, 4 h, 6 h). Chaque ligne finit par un point : si l'écran ignorait les retours à la ligne, le texte
+     * resterait lisible comme avant.
+     * Exemple : « Aix-en-Provence : 13° pluie légère. » puis « À 16 h : 12° pluie. » puis « À 18 h : 10° nuageux. »…
      */
     fun messageTableau(d: Donnees): String {
-        val sb = StringBuilder()
-        if (d.lieu.isNotBlank()) sb.append(d.lieu.trim()).append(" : ")
-        sb.append(resumeCourt(d.maintenant))
+        val lignes = ArrayList<String>()
+        val actuel = StringBuilder()
+        if (d.lieu.isNotBlank()) actuel.append(d.lieu.trim()).append(" : ")
+        actuel.append(resumeCourt(d.maintenant)).append('.')
+        lignes.add(actuel.toString())
         for (n in HEURES_PREVISIONS) {
             val p = d.heures.getOrNull(n - 1) ?: continue
             val h = heureCourte(p.heure)
-            sb.append(". ").append(if (h.isEmpty()) "Dans $n h" else "À $h").append(" : ").append(resumeCourt(p))
+            lignes.add((if (h.isEmpty()) "Dans $n h" else "À $h") + " : " + resumeCourt(p) + ".")
         }
-        sb.append('.')
-        return sb.toString()
+        return lignes.joinToString("\n")
     }
 
     /** Le message court de contrôle : « Météo à jour 18:40 · Cannes : 12° pluie légère ». */

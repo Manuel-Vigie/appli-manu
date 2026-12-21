@@ -102,29 +102,20 @@ class MeteoActivity : Activity() {
             LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
         )
 
-        // --- page météo « maison » : version légère (≈ 100 Ko, comme celle de Kymco). Essai protégé : rien ne part sans confirmation.
-        contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter (essai)"))
+        // --- page météo « maison » : EN PAUSE (le scooter refuse toute nouvelle page, même légère : « plus de mémoire »)
+        contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter"))
         val pagePanneau = Ui.panneau(this)
         pagePanneau.addView(
             Ui.texte(
                 this,
-                "Version légère (100 Ko) : la première, trop lourde (464 Ko), avait été refusée par le scooter (« plus de mémoire »). " +
-                    "À essayer seulement à côté du scooter, à l'arrêt, avec l'appli connectée. " +
-                    "Si l'envoi réussit, elle remplace la page actuelle ; sinon, la page de Kymco peut se remettre avec l'appli KYMCO Noodoe (jusqu'au 31 décembre).",
+                "En pause : le scooter refuse d'enregistrer une nouvelle page, même très légère (essai du 21/12/2026). " +
+                    "La page actuelle du tableau de bord reste en place et affiche la météo envoyée par l'appli.",
                 13f, Palette.discret, false,
             ),
         )
         etatPage = Ui.texte(this, "", 14f, Palette.discret, true)
         etatPage.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(4f))
         pagePanneau.addView(etatPage)
-        pagePanneau.addView(
-            Ui.rangee(
-                this, 72f,
-                Ui.touche(this, "Envoyer ma page légère", Icons.PLAY, Palette.bleu, true) { confirmerEnvoiPage() },
-                Ui.touche(this, "Arrêter l'envoi", Icons.STOP, Palette.rouge, true) { Liaison.annulerEnvoiPage(); majPage() },
-            ),
-            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(6f) },
-        )
         contenu.addView(pagePanneau, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         // --- réglages
@@ -210,33 +201,6 @@ class MeteoActivity : Activity() {
         etatPage.text = Liaison.envoiMessage
         val bien = r == EnvoiCreation.Resultat.REUSSI || r == EnvoiCreation.Resultat.RIEN_A_SUPPRIMER
         etatPage.setTextColor(if (bien) Palette.vert else Palette.ambre)
-    }
-
-    private fun confirmerEnvoiPage() {
-        if (Liaison.envoiEnCours()) {
-            majPage()
-            return
-        }
-        Ui.dialogue(this)
-            .setTitle("Envoyer ma page légère ?")
-            .setMessage(
-                "Êtes-vous à côté du scooter, à l'arrêt, avec l'appli connectée ?\n\n" +
-                    "L'appli va envoyer ma page météo légère (22 petits fichiers, environ 100 Ko). " +
-                    "Cela prend environ une minute. Ne coupez pas le Bluetooth pendant l'envoi.\n\n" +
-                    "Si l'envoi réussit, elle remplace la page météo actuelle du tableau de bord. " +
-                    "Si l'envoi échoue, la page actuelle doit rester ; au besoin, remettez celle de Kymco avec l'appli KYMCO Noodoe (avant le 31 décembre).",
-            )
-            .setPositiveButton("Oui, envoyer") { _, _ ->
-                val erreur = Liaison.envoyerPageMeteo()
-                if (erreur != null) {
-                    etatPage.text = erreur
-                    etatPage.setTextColor(Palette.ambre)
-                } else {
-                    majPage()
-                }
-            }
-            .setNegativeButton("Non", null)
-            .show()
     }
 
     private fun majPosition() {

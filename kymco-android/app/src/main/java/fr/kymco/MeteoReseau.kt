@@ -260,7 +260,7 @@ object MeteoEnvoi {
     fun envoyerMessage(d: Meteo.Donnees): Boolean = envoyerTexte(Meteo.messageTableau(d))
 
     fun envoyerTexte(texte: String): Boolean =
-        Liaison.envoyerNotificationAppli("fr.kymco.meteo", "Météo", Messages.couper(texte, Messages.MAX_TEXTE))
+        Liaison.envoyerNotificationAppli("fr.kymco.meteo", "Météo", Messages.couperLignes(texte, Messages.MAX_TEXTE))
 
     private fun fin(ok: Boolean, msg: String, d: Meteo.Donnees?, messageEnvoye: Boolean = false): Resultat {
         dernierMessage = msg
