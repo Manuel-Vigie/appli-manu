@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V29",
+  "version": "V30",
   "date": "21/12/2026",
   "nouveautes": [
+    "Connexion automatique : l'appli guette le scooter en arrière-plan et se connecte toute seule quand vous le mettez en route (interrupteur dans l'écran principal).",
+    "« Où est-il ? » : nouveau bouton « Envoyer la dernière place » (message avec lien de carte, pour un proche ou la police).",
     "Bouton d'essai « retours à la ligne » (écran Météo) : pour trouver comment couper les lignes du message météo sur l'écran du scooter.",
-    "Message météo sur le scooter écrit sur plusieurs lignes (lieu et maintenant, puis 14 h, 16 h, 18 h) pour être plus lisible. Bouton d'envoi de page retiré : le scooter la refuse.",
-    "Diagnostic : le scooter répond bien ; les lignes qui ne concernent que les scooters électriques sont cachées.",
-    "Entretien : deux boutons « Pneu arrière changé » et « Pneus avant changés », et seulement des kilomètres (plus de dates) pour chaque pièce."
+    "Message météo sur le scooter écrit sur plusieurs lignes (lieu et maintenant, puis 14 h, 16 h, 18 h) pour être plus lisible. Bouton d'envoi de page retiré : le scooter la refuse."
   ],
   "pastille": false,
   "fichiers": []

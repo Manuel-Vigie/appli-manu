@@ -22,6 +22,9 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -106,10 +109,12 @@ class ScooterActivity : Activity(), SensorEventListener {
         val pied = Ui.touche(this, "Y aller à pied", Icons.ROUTE, Palette.cyan, false) { yAllerAPied() }
         val effacer = Ui.touche(this, "Effacer", Icons.TRASH, Palette.rouge, false) { confirmerEffacer() }
         contenu.addView(Ui.rangee(this, 64f, pied, effacer), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(6f) })
+        val partager = Ui.touche(this, "Envoyer la dernière place", Icons.SHARE, Palette.violet, false) { partagerPosition() }
+        contenu.addView(Ui.rangee(this, 64f, partager), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(6f) })
 
         val note = Ui.texte(
             this,
-            "La place est notée à la fin d'un trajet GPS, ou quand le Bluetooth du scooter se coupe. Elle reste sur ce téléphone.",
+            "La place est notée à la fin d'un trajet GPS, ou quand le Bluetooth du scooter se coupe. Elle reste sur ce téléphone. Le scooter n'a pas de GPS : en cas de vol, c'est la dernière place connue (à envoyer à la police ou à un proche).",
             11f, Palette.discret, false,
         )
         note.gravity = Gravity.CENTER
@@ -300,6 +305,23 @@ class ScooterActivity : Activity(), SensorEventListener {
         }
         val c = Trajet.coord(g.lat, g.lon)
         ouvrir(Uri.parse("geo:" + c + "?q=" + c + "(" + Uri.encode("Mon scooter") + ")"))
+    }
+
+    /** Envoie la dernière place connue (texte + lien de carte) par la messagerie de votre choix. */
+    private fun partagerPosition() {
+        val g = garage
+        if (g == null) {
+            Toast.makeText(this, "Aucune place notée.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val quand = SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE).format(Date(g.t))
+        val texte = Messages.textePartagePosition(Trajet.coord(g.lat, g.lon), quand)
+        val envoi = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texte)
+        try {
+            startActivity(Intent.createChooser(envoi, "Envoyer la dernière place"))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "Aucune appli pour envoyer ce message.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun yAllerAPied() {

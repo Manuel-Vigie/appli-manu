@@ -22,6 +22,10 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Veille : redémarre toute seule avec le téléphone, et peut demander à ne pas être endormie par l'économie de batterie. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Mise à jour de l'appli : Internet SEULEMENT pour chercher et télécharger la nouvelle version sur GitHub (dépôt public),
          puis la donner à l'installateur d'Android (qui demande confirmation). Rien du scooter ni des messages n'est envoyé. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -69,6 +73,22 @@
             android:name=".LiaisonService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
+
+        <!-- Veille : guette le scooter en arrière-plan et connecte l'appli toute seule (interrupteur « Connexion automatique »). -->
+        <service
+            android:name=".VeilleService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Relance la veille au démarrage du téléphone, après une mise à jour, ou quand le tableau de bord se lie au téléphone. -->
+        <receiver android:name=".VeilleReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Écoute des notifications du téléphone (l'utilisateur doit donner « Accès aux notifications »). -->
         <service

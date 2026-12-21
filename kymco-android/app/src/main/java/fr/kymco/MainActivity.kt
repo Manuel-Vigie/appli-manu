@@ -18,7 +18,10 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.net.Uri
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -32,6 +35,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.util.GregorianCalendar
@@ -55,6 +59,9 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
     private lateinit var toucheDeconnecter: Button3D
     private val touchesCommande = ArrayList<Button3D>()
     private lateinit var statutMaj: TextView
+    private lateinit var interrupteurAuto: Switch
+    private lateinit var texteAuto: TextView
+    private var rafraichissementAuto = false
     private lateinit var toucheMaj: Button3D
     private lateinit var pastilleVersion: TextView
 
@@ -273,6 +280,34 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         toucheDeconnecter = touche("Déconnecter", Icons.POWER, Palette.rouge, false) { deconnecter() }
         contenu.addView(rangee(64f, toucheConnecter, toucheDeconnecter))
 
+        // --- connexion automatique (la veille)
+        contenu.addView(legende("Connexion automatique"))
+        val panneauAuto = Ui.panneau(this)
+        interrupteurAuto = Switch(this)
+        interrupteurAuto.text = "Se connecter tout seul au scooter"
+        interrupteurAuto.textSize = 15f
+        interrupteurAuto.setTextColor(Palette.texte)
+        interrupteurAuto.setPadding(0, dpi(8f), 0, dpi(8f))
+        interrupteurAuto.isChecked = Reglages.connexionAuto(this)
+        interrupteurAuto.setOnCheckedChangeListener { _, actif -> if (!rafraichissementAuto) changerConnexionAuto(actif) }
+        panneauAuto.addView(interrupteurAuto)
+        panneauAuto.addView(
+            Ui.texte(
+                this,
+                "L'appli guette le scooter en arrière-plan (petite notification discrète) et se connecte dès qu'il est en route. " +
+                    "Si vous touchez « Déconnecter », elle attend 10 minutes avant de se reconnecter.",
+                12.5f, Palette.discret, false,
+            ),
+        )
+        texteAuto = Ui.texte(this, "", 12.5f, Palette.ambre, false)
+        texteAuto.setPadding(0, dpi(6f), 0, 0)
+        panneauAuto.addView(texteAuto)
+        contenu.addView(panneauAuto, LinearLayout.LayoutParams(MATCH, WRAP))
+        contenu.addView(
+            rangee(64f, touche("Autoriser en arrière-plan", Icons.CHECK, Palette.vert, false) { autoriserArrierePlan() }),
+            LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dpi(8f) },
+        )
+
         contenu.addView(legende("Essais"))
         val toucheDemarrage = touche("Démarrage complet", Icons.PLAY, Palette.ambre, false) { demarrageComplet() }
         touchesCommande.add(toucheDemarrage)
@@ -356,6 +391,8 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         appliquerEtat(Liaison.etat)
         cockpit.setCompteurs(Liaison.tx, Liaison.rx)
         refresher.run()
+        VeilleService.demarrerSiVoulu(this)
+        majTexteAuto()
     }
 
     override fun onStop() {
@@ -368,6 +405,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         super.onResume()
         // le journal s'ouvre sur ses dernières lignes
         logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
+        majTexteAuto()
     }
 
     override fun onDestroy() {
@@ -597,9 +635,83 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         val dev = devices[index]
         getSharedPreferences("kymco", MODE_PRIVATE).edit().putString("appareil", dev.address).apply()
         Liaison.connecter(dev)
+        VeilleService.demarrerSiVoulu(this)
+        majTexteAuto()
     }
 
     private fun deconnecter() = Liaison.deconnecter()
+
+    // ------------------------------------------------------------------------------ Connexion automatique
+
+    private fun changerConnexionAuto(actif: Boolean) {
+        Reglages.regler(this, "connexion_auto", actif)
+        if (actif) {
+            // Si aucun scooter n'a encore été retenu, on retient celui qui est affiché dans la liste.
+            val prefs = getSharedPreferences("kymco", MODE_PRIVATE)
+            val index = spinner.selectedItemPosition
+            if (prefs.getString("appareil", null) == null && index >= 0 && index < devices.size) {
+                prefs.edit().putString("appareil", devices[index].address).apply()
+            }
+            if (!hasPermission()) demanderPermission()
+            if (VeilleService.demarrerSiVoulu(this)) {
+                journal("Connexion automatique allumée : l'appli guette le scooter.")
+            } else {
+                journal("Connexion automatique : pas encore possible (choisissez le tableau de bord et autorisez le Bluetooth).")
+            }
+        } else {
+            VeilleService.arreter(this)
+            journal("Connexion automatique éteinte.")
+        }
+        majTexteAuto()
+    }
+
+    private fun batterieLibre(): Boolean =
+        try {
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        } catch (e: Exception) {
+            false
+        }
+
+    private fun majTexteAuto() {
+        if (!::interrupteurAuto.isInitialized) return
+        rafraichissementAuto = true
+        interrupteurAuto.isChecked = Reglages.connexionAuto(this)
+        rafraichissementAuto = false
+        val t: String
+        val c: Int
+        if (!Reglages.connexionAuto(this)) {
+            t = "Éteinte : il faut toucher « Se connecter » à chaque fois."
+            c = Palette.discret
+        } else if (VeilleService.adresseScooter(this) == null) {
+            t = "Choisissez le tableau de bord dans la liste, puis touchez « Se connecter » une fois."
+            c = Palette.ambre
+        } else if (!batterieLibre()) {
+            t = "Touchez « Autoriser en arrière-plan », sinon le téléphone peut endormir l'appli et la connexion ne se fera plus toute seule."
+            c = Palette.ambre
+        } else {
+            t = "Prête. Autorisée en arrière-plan."
+            c = Palette.vert
+        }
+        texteAuto.text = t
+        texteAuto.setTextColor(c)
+    }
+
+    /** Demande à Android de ne pas endormir l'appli (sinon la veille peut être coupée par l'économie de batterie). */
+    private fun autoriserArrierePlan() {
+        if (batterieLibre()) {
+            Toast.makeText(this, "C'est déjà autorisé.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + packageName)))
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (e2: Exception) {
+                Toast.makeText(this, "Ouvrez les réglages du téléphone > Batterie > cette appli, et autorisez l'activité en arrière-plan.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     // ------------------------------------------------------------------------------ Commandes sûres
 

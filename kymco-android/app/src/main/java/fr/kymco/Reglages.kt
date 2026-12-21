@@ -34,6 +34,9 @@ object Reglages {
     /** Vrai : la même alerte s'affiche aussi sur le tableau de bord du scooter (messages « Alerte scooter »). */
     fun alertesScooter(ctx: Context): Boolean = p(ctx).getBoolean("alertes_scooter", true)
 
+    /** Vrai : l'appli guette le scooter en arrière-plan et se connecte toute seule quand il est en route. */
+    fun connexionAuto(ctx: Context): Boolean = p(ctx).getBoolean("connexion_auto", true)
+
     fun regler(ctx: Context, cle: String, valeur: Boolean) {
         p(ctx).edit().putBoolean(cle, valeur).apply()
     }

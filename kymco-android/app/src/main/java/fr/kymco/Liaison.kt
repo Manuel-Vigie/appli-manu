@@ -59,6 +59,13 @@ object Liaison {
     @Volatile private var accueil: Accueil? = null
     @Volatile private var busy = false
     @Volatile private var voulu = false
+
+    /** Vrai pendant un essai de la veille (connexion automatique) : on n'écrit rien au journal et on ne montre rien tant que ça échoue. */
+    @Volatile private var silencieux = false
+
+    /** Dernière fois (SystemClock.elapsedRealtime) où quelqu'un a demandé la déconnexion : la veille attend un peu avant de reconnecter. -1 = jamais. */
+    @Volatile var derniereDeconnexionVoulue = -1L
+        private set
     @Volatile private var compatible = false
     @Volatile private var pret = false
     @Volatile private var gardeCompte = 0
@@ -137,21 +144,28 @@ object Liaison {
 
     // ------------------------------------------------------------------------------ Connexion
 
-    fun connecter(dev: BluetoothDevice): Boolean {
+    /**
+     * `discret` : essai de la veille (connexion automatique). Rien n'est écrit ni montré tant que le scooter ne répond pas ;
+     * le service de liaison ne démarre qu'une fois la connexion faite.
+     */
+    fun connecter(dev: BluetoothDevice, discret: Boolean = false): Boolean {
         if (busy) {
-            journal("Déjà connecté ou connexion en cours.")
+            if (!discret) journal("Déjà connecté ou connexion en cours.")
             return false
         }
         busy = true
         voulu = false
+        silencieux = discret
         compatible = false
         pret = false
         gardeCompte = 0
         tx = 0
         rx = 0
         majCompteurs()
-        changerEtat(EtatCockpit.CONNEXION)
-        demarrerService()
+        if (!discret) {
+            changerEtat(EtatCockpit.CONNEXION)
+            demarrerService()
+        }
         ui.removeCallbacks(ticker)
         ui.postDelayed(ticker, 500)
         Thread { lancerConnexion(dev) }.start()
@@ -348,13 +362,18 @@ object Liaison {
         var debutLiaison = 0L
         val writer = Executors.newSingleThreadExecutor()
         try {
-            journal("Connexion à « " + dev.name + " »… (jusqu'à 15 secondes)")
+            if (!silencieux) journal("Connexion à « " + dev.name + " »… (jusqu'à 15 secondes)")
             val sock = dev.createRfcommSocketToServiceRecord(spp)
             s = sock
             socket = sock
             sock.connect()
             connecte = true
             debutLiaison = SystemClock.elapsedRealtime()
+            if (silencieux) {
+                journal("Connexion automatique : le scooter est là.")
+                silencieux = false
+                ui.post { demarrerService() }
+            }
 
             val out = sock.outputStream
             val commandes = Protocol.CommandStream()
@@ -439,10 +458,11 @@ object Liaison {
             }
             journal("Le tableau de bord a fermé la connexion.")
         } catch (e: IOException) {
-            journal("Connexion impossible ou coupée : " + e.message)
+            if (!silencieux) journal("Connexion impossible ou coupée : " + e.message)
         } catch (e: SecurityException) {
             journal("Autorisation Bluetooth refusée : " + e.message)
         } finally {
+            silencieux = false
             try {
                 s?.close()
             } catch (e: IOException) {
@@ -479,6 +499,7 @@ object Liaison {
         val s = socket
         if (s != null) {
             voulu = true
+            derniereDeconnexionVoulue = SystemClock.elapsedRealtime()
             journal("Déconnexion.")
             try {
                 s.close()

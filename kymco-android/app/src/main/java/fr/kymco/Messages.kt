@@ -26,6 +26,10 @@ object Messages {
         return t.substring(0, fin).trimEnd() + "…"
     }
 
+    /** Texte à envoyer à un proche ou à la police : la dernière place connue du scooter, avec un lien de carte. */
+    fun textePartagePosition(coord: String, quand: String): String =
+        "Dernière place connue de mon scooter (" + quand + ") : https://maps.google.com/?q=" + coord
+
     /** Séparateurs essayés pour couper une ligne sur l'écran du scooter (le simple « \n » est avalé par son affichage). */
     val SEPARATEURS_ESSAI: List<String> = listOf("\n", "\r\n", "\r", "\u2028", "\u2029")
 
