@@ -251,8 +251,12 @@ object Meteo {
     fun ordreEnvoi(notes: List<String>): List<String> =
         if (notes.size <= 2) notes else listOf(notes[0]) + notes.drop(1).asReversed()
 
-    /** Le même message en une seule note, pour qui préfère : les moments sont séparés par des points au milieu. */
-    fun messageUneNote(d: Donnees): String = notesScooter(d).joinToString("  ·  ")
+    /**
+     * Tout en une seule note (choix par défaut depuis la V41) : le scooter ne sait pas passer à la ligne, les moments sont
+     * donc séparés par des points au milieu, et écrits court (« 16 h : 11° pluie ») pour tenir en peu de place.
+     */
+    fun messageUneNote(d: Donnees): String =
+        notesScooter(d).mapIndexed { i, n -> if (i > 0) n.removePrefix("À ") else n }.joinToString(" · ")
 
     /** Le message court de contrôle : « Météo à jour 18:40 · Aix-en-Provence : 12° pluie légère ». */
     fun messageMiseAJour(d: Donnees, heure: String): String =

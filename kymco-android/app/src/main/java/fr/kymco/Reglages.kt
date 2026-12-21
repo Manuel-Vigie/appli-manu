@@ -29,7 +29,8 @@ object Reglages {
      * Vrai : le message météo part en plusieurs notes (une pour maintenant, une par heure suivante) que le scooter empile en
      * « 1/4, 2/4… » ; faux : une seule note, avec des points au milieu. Le scooter ne sait pas couper une ligne (essai du 21/12/2026).
      */
-    fun meteoNotes(ctx: Context): Boolean = p(ctx).getBoolean("meteo_notes", true)
+    /** Vrai : une note par moment ; faux (par défaut depuis la V41, demande de Manuel) : tout dans une seule note. */
+    fun meteoNotes(ctx: Context): Boolean = p(ctx).getBoolean("meteo_notes2", false)
 
     /** Vrai : une notification discrète (sans son) du téléphone dit à chaque mise à jour si la météo est bien partie. */
     fun meteoNotifTel(ctx: Context): Boolean = p(ctx).getBoolean("meteo_notif_tel", true)

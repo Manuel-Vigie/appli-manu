@@ -116,6 +116,18 @@ class TransfertTest {
     }
 
     @Test
+    fun laSommeDeControleDesPagesEstCelleDuScooter() {
+        // Taille non multiple de 4 : CRC32 du fichier complété par des zéros (comme les flèches du guidage, V38).
+        val f = fichier(octets(101, 3), "png")
+        val m = Transfert.controle(9, Transfert.Operation.TERMINER, 4, f)
+        val crc = CRC32()
+        crc.update(f.octets + ByteArray(3))
+        assertEquals(crc.value.toInt(), s32(m, 22))
+        assertEquals(101, s32(m, 26))
+        assertEquals(Guidage.crcScooter(f.octets), f.crc32)
+    }
+
+    @Test
     fun donneesALeBonFormatEtTientDansUnPaquet() {
         val f = fichier(octets(20_000, 7), "png")
         val m = Transfert.donnees(5, 2, f, 100, 400)

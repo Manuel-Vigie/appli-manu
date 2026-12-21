@@ -1,7 +1,6 @@
 package fr.kymco
 
 import java.security.MessageDigest
-import java.util.zip.CRC32
 
 /**
  * Envoi d'une « création » (une page d'écran) au tableau de bord, et retour à l'écran d'origine.
@@ -171,11 +170,12 @@ object Transfert {
 class FichierCreation(val nom: String, val octets: ByteArray) {
     val md5: String = if (nom.length >= 32) nom.substring(0, 32) else ""
 
-    val crc32: Long by lazy {
-        val c = CRC32()
-        c.update(octets, 0, octets.size)
-        c.value
-    }
+    /**
+     * CRC32 tel que le scooter l'attend : sur le fichier complété par des zéros jusqu'à un multiple de 4 octets
+     * (trouvé pour les flèches du guidage en V38, [Guidage.crcScooter]). Jusqu'à la V40, la page météo partait avec le
+     * CRC du fichier seul : refusée à la fin du premier fichier (« plus de mémoire »).
+     */
+    val crc32: Long by lazy { Guidage.crcScooter(octets) }
 
     val estConfig: Boolean get() = nom.endsWith(".cfg")
 }

@@ -223,7 +223,7 @@ class MeteoTest {
         val d = Meteo.Donnees("Aix-en-Provence", 50, Meteo.Prevision(13.0, Meteo.CIEL_PLUIE_LEGERE), suivantes.take(3), suivantes)
         val m = Meteo.messageUneNote(d)
         assertEquals(
-            "Aix-en-Provence : 13° pluie légère  ·  À 16 h : 11° pluie  ·  À 18 h : 10° nuageux  ·  À 20 h : 9° nuageux",
+            "Aix-en-Provence : 13° pluie légère · 16 h : 11° pluie · 18 h : 10° nuageux · 20 h : 9° nuageux",
             m,
         )
         assertEquals(false, m.contains('\n'))

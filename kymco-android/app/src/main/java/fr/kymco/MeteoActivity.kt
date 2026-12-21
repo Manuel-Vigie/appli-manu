@@ -102,20 +102,28 @@ class MeteoActivity : Activity() {
             LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
         )
 
-        // --- page météo « maison » : EN PAUSE (le scooter refuse toute nouvelle page, même légère : « plus de mémoire »)
+        // --- page météo « maison » : de nouveau essayable en V41 (somme de contrôle corrigée, comme pour les flèches)
         contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter"))
         val pagePanneau = Ui.panneau(this)
         pagePanneau.addView(
             Ui.texte(
                 this,
-                "En pause : le scooter refuse d'enregistrer une nouvelle page, même très légère (essai du 21/12/2026). " +
-                    "La page actuelle du tableau de bord reste en place et affiche la météo envoyée par l'appli.",
+                "Nouvel essai : le scooter refusait la page (« plus de mémoire ») à cause de la même erreur de calcul que pour " +
+                    "les flèches du guidage, corrigée. Scooter à l'arrêt, contact mis. S'il refuse encore, rien ne change sur son écran.",
                 13f, Palette.discret, false,
             ),
         )
         etatPage = Ui.texte(this, "", 14f, Palette.discret, true)
         etatPage.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(4f))
         pagePanneau.addView(etatPage)
+        pagePanneau.addView(
+            Ui.rangee(
+                this, 72f,
+                Ui.touche(this, "Envoyer ma page météo", Icons.SUN, Palette.vert, true) { confirmerPage() },
+                Ui.touche(this, "Arrêter l'envoi", Icons.STOP, Palette.ambre, true) { Liaison.annulerEnvoiPage() },
+            ),
+            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(4f) },
+        )
         contenu.addView(pagePanneau, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         // --- réglages
@@ -138,12 +146,12 @@ class MeteoActivity : Activity() {
         m.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_message", c) }
         reglage.addView(m)
         val notes = Switch(this)
-        notes.text = "Une note par moment sur le scooter (maintenant, 2 h, 4 h, 6 h), à feuilleter. Éteint : une seule note"
+        notes.text = "Une note par moment sur le scooter (maintenant, 2 h, 4 h, 6 h), à feuilleter. Éteint : tout dans une seule note"
         notes.textSize = 15f
         notes.setTextColor(Palette.texte)
         notes.isChecked = Reglages.meteoNotes(this)
         notes.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(8f))
-        notes.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_notes", c) }
+        notes.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_notes2", c) }
         reglage.addView(notes)
         val n = Switch(this)
         n.text = "Notification discrète sur le téléphone à chaque mise à jour (envoyée ou non)"
@@ -160,8 +168,8 @@ class MeteoActivity : Activity() {
             "La météo vient d'Open-Meteo, un service gratuit et sans compte. Seule votre position, arrondie à environ 1 km, " +
                 "est envoyée sur Internet pour la demander. Le tableau de bord dessine lui-même ses icônes : il reçoit le type de temps, " +
                 "la température et 3 prévisions (dans 2 h, 4 h et 6 h). Il n'a pas de place pour écrire le lieu : le message écrit sert à ça " +
-                "(il s'affiche comme une notification ; le scooter ne sait pas passer à la ligne, donc chaque moment est une note à part, " +
-                "qu'on feuillette). La météo suit votre position : à chaque mise à jour, le téléphone la redemande " +
+                "(il s'affiche comme une notification, en une seule note ; le scooter ne sait pas passer à la ligne, les moments sont " +
+                "donc séparés par des points). La météo suit votre position : à chaque mise à jour, le téléphone la redemande " +
                 "(écran éteint aussi, tant que la liaison avec le scooter est active et la position autorisée).",
             12f, Palette.discret, false,
         )
@@ -290,7 +298,7 @@ class MeteoActivity : Activity() {
             etatEnvoi.setTextColor(Palette.ambre)
             return
         }
-        val apercu = Meteo.notesScooter(d).joinToString("\n")
+        val apercu = if (Reglages.meteoNotes(this)) Meteo.notesScooter(d).joinToString("\n") else Meteo.messageUneNote(d)
         etatEnvoi.text = apercu
         etatEnvoi.setTextColor(Palette.discret)
         val contexte = applicationContext
@@ -306,6 +314,33 @@ class MeteoActivity : Activity() {
                 etatEnvoi.setTextColor(if (ok) Palette.vert else Palette.ambre)
             }
         }.start()
+    }
+
+    /** Envoi de la page météo maison, après confirmation (elle remplace la page météo actuelle du scooter, s'il en a une). */
+    private fun confirmerPage() {
+        if (GuidageScooter.enCours || GuidageScooter.essaiEnCours) {
+            etatPage.text = "Un guidage est en cours : attendez qu'il soit fini."
+            etatPage.setTextColor(Palette.ambre)
+            return
+        }
+        Ui.dialogue(this)
+            .setTitle("Envoyer ma page météo ?")
+            .setMessage(
+                "La page de l'appli (environ 100 Ko) part vers l'écran météo du scooter, en 1 à 2 minutes. " +
+                    "Si le scooter l'accepte, elle remplace la page météo qu'il a peut-être encore. " +
+                    "Scooter à l'arrêt, contact mis, téléphone tout près.",
+            )
+            .setPositiveButton("Envoyer") { _, _ ->
+                val erreur = Liaison.envoyerPageMeteo()
+                if (erreur != null) {
+                    etatPage.text = erreur
+                    etatPage.setTextColor(Palette.ambre)
+                } else {
+                    majPage()
+                }
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
     }
 
     private fun afficher() {
