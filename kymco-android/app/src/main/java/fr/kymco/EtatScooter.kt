@@ -101,6 +101,8 @@ private fun rappelPourGravite(g: Gravite): Long = when (g) {
 /**
  * Une chose à savoir. `cle` identifie le sujet (la batterie, le pneu arrière…), `detail` est lu sur le téléphone,
  * `tableau` est la phrase courte envoyée au tableau de bord. `rappelMs` : au bout de ce temps, si c'est toujours vrai, on le redit.
+ * `surScooter` : la phrase part aussi sur l'écran du scooter (par défaut tout sauf les simples infos ; les rappels d'entretien
+ * « bientôt » y vont aussi depuis la V32).
  */
 class Alerte(
     val cle: String,
@@ -109,6 +111,7 @@ class Alerte(
     val detail: String,
     val tableau: String,
     val rappelMs: Long = rappelPourGravite(gravite),
+    val surScooter: Boolean = gravite != Gravite.INFO,
 )
 
 object Alertes {
@@ -118,6 +121,20 @@ object Alertes {
 
     /** Écart sous la pression conseillée à partir duquel on dit de gonfler (kgf/cm²). */
     const val ECART_GONFLAGE = 0.3
+
+    /** Début de la clé des rappels d'entretien (« entretien:Huile moteur »). */
+    const val PREFIXE_ENTRETIEN = "entretien:"
+
+    /** La clé 🔧 devant les rappels d'entretien sur l'écran du scooter (essai V32 : le scooter sait-il dessiner ce symbole ?). */
+    const val SYMBOLE_ENTRETIEN = "\uD83D\uDD27"
+
+    /** Identifiant et nom d'appli sous lesquels la phrase part sur l'écran du scooter. */
+    fun appliPourTableau(a: Alerte): Pair<String, String> =
+        if (a.cle.startsWith(PREFIXE_ENTRETIEN)) "fr.kymco.entretien" to "Entretien" else "fr.kymco.alerte" to "Alerte scooter"
+
+    /** Phrase d'entretien pour l'écran du scooter : « 🔧 Huile moteur : dans 400 km », espaces insécables remplacées. */
+    fun tableauEntretien(nom: String, phrase: String): String =
+        (SYMBOLE_ENTRETIEN + " " + nom + " : " + phrase).replace('\u00A0', ' ').replace('\u202F', ' ')
 
     fun evaluer(e: EtatScooter): List<Alerte> {
         val r = ArrayList<Alerte>()
@@ -205,7 +222,10 @@ object Alertes {
         return parts.joinToString(" · ")
     }
 
-    /** Les entretiens « bientôt » (à savoir) ou « en retard » (urgent pour le portefeuille, pas pour la sécurité : attention). */
+    /**
+     * Les entretiens « bientôt » (à savoir) ou « en retard » (urgent pour le portefeuille, pas pour la sécurité : attention).
+     * Les deux partent aussi sur l'écran du scooter, une fois par jour au plus, sous le nom « Entretien ».
+     */
     fun entretien(c: Carnet, auj: LocalDate): List<Alerte> {
         val r = ArrayList<Alerte>()
         for (p in c.pieces) {
@@ -214,18 +234,20 @@ object Alertes {
             when (e.niveau) {
                 Niveau.RETARD -> r.add(
                     Alerte(
-                        "entretien:" + p.nom, Gravite.ATTENTION, "Entretien en retard : " + p.nom,
+                        PREFIXE_ENTRETIEN + p.nom, Gravite.ATTENTION, "Entretien en retard : " + p.nom,
                         p.nom + " : " + phrase + ". Pensez à prendre rendez-vous au garage.",
-                        "Entretien en retard : " + p.nom,
+                        tableauEntretien(p.nom, phrase),
                         24 * HEURE_MS,
+                        surScooter = true,
                     ),
                 )
                 Niveau.BIENTOT -> r.add(
                     Alerte(
-                        "entretien:" + p.nom, Gravite.INFO, "Entretien bientôt : " + p.nom,
+                        PREFIXE_ENTRETIEN + p.nom, Gravite.INFO, "Entretien bientôt : " + p.nom,
                         p.nom + " : " + phrase + ".",
-                        "Entretien bientôt : " + p.nom,
+                        tableauEntretien(p.nom, phrase),
                         24 * HEURE_MS,
+                        surScooter = true,
                     ),
                 )
                 else -> {}

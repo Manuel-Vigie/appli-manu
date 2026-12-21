@@ -344,13 +344,14 @@ object Liaison {
         SuiviKmStore.sauver(contexte, s)
     }
 
-    /** Dit les alertes : notification du téléphone et, sauf pour les simples infos, message sur le tableau de bord. */
+    /** Dit les alertes : notification du téléphone et, si l'alerte le demande (pas les simples infos, sauf l'entretien), message sur le tableau de bord. */
     private fun annoncer(c: Context, liste: List<Alerte>) {
         for (a in liste) {
             journal("Alerte : " + a.titre)
             if (Reglages.alertesTel(c)) NotifAlertes.montrer(c, a)
-            if (a.gravite != Gravite.INFO && Reglages.alertesScooter(c)) {
-                envoyerNotificationAppli("fr.kymco.alerte", "Alerte scooter", Messages.couper(a.tableau, Messages.MAX_TEXTE))
+            if (a.surScooter && Reglages.alertesScooter(c)) {
+                val (idAppli, nomAppli) = Alertes.appliPourTableau(a)
+                envoyerNotificationAppli(idAppli, nomAppli, Messages.couper(a.tableau, Messages.MAX_TEXTE))
             }
         }
     }

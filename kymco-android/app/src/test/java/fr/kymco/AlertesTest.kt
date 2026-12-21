@@ -140,6 +140,35 @@ class AlertesTest {
     }
 
     @Test
+    fun lesRappelsDEntretienVontAussiSurLeScooter() {
+        val auj = LocalDate.of(2026, 12, 21)
+        val c = Carnet()
+        c.kmActuel = 24800
+        c.pieces.add(Piece("Huile moteur", intervalleKm = 5000, dernierKm = 20000))
+        c.pieces.add(Piece("Courroie", intervalleKm = 6000, dernierKm = 10000))
+        val a = Alertes.entretien(c, auj)
+        val huile = a.first { it.cle == "entretien:Huile moteur" }
+        val courroie = a.first { it.cle == "entretien:Courroie" }
+        assertTrue(huile.surScooter)
+        assertTrue(courroie.surScooter)
+        assertTrue(huile.tableau, huile.tableau.startsWith("\uD83D\uDD27 Huile moteur : dans "))
+        assertTrue(huile.tableau, huile.tableau.contains("200 km"))
+        assertTrue(courroie.tableau, courroie.tableau.startsWith("\uD83D\uDD27 Courroie : en retard de "))
+        for (x in a) {
+            assertFalse(x.tableau, x.tableau.contains('\u00A0'))
+            assertTrue(x.tableau.length < Messages.MAX_TEXTE)
+            assertEquals("fr.kymco.entretien" to "Entretien", Alertes.appliPourTableau(x))
+        }
+    }
+
+    @Test
+    fun lesSimplesInfosRestentSurLeTelephone() {
+        assertFalse(Alerte("pneu:avant", Gravite.INFO, "t", "d", "c").surScooter)
+        assertTrue(Alerte("batterie", Gravite.ATTENTION, "t", "d", "c").surScooter)
+        assertEquals("fr.kymco.alerte" to "Alerte scooter", Alertes.appliPourTableau(Alerte("batterie", Gravite.URGENT, "t", "d", "c")))
+    }
+
+    @Test
     fun phraseEtatEnFrancais() {
         assertEquals("dans 1\u00A0200 km · dans 25 jours", Alertes.phraseEtat(EtatPiece(Niveau.OK, 1200, 25L, 0.2f)))
         assertEquals("en retard de 200 km", Alertes.phraseEtat(EtatPiece(Niveau.RETARD, -200, null, 1f)))

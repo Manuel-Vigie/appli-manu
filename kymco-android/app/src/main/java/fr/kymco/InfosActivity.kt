@@ -48,7 +48,7 @@ class InfosActivity : Activity() {
         reglage.addView(interrupteur("Notification sur le téléphone quand il y a quelque chose à savoir", Reglages.alertesTel(this)) {
             Reglages.regler(this, "alertes_tel", it)
         })
-        reglage.addView(interrupteur("Message aussi sur l'écran du scooter (pas pour les simples rappels d'entretien)", Reglages.alertesScooter(this)) {
+        reglage.addView(interrupteur("Message aussi sur l'écran du scooter (rappels d'entretien compris, avec \uD83D\uDD27 devant)", Reglages.alertesScooter(this)) {
             Reglages.regler(this, "alertes_scooter", it)
         })
         contenu.addView(reglage, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
