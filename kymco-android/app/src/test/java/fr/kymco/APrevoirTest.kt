@@ -53,9 +53,21 @@ class APrevoirTest {
         val r = c.aPrevoir(auj)
         assertTrue(r.aDemander.isEmpty())
         val frein = r.pieces.first { it.piece.nom == "Liquide de frein" }
-        assertEquals(Niveau.RETARD, frein.niveau)
+        // des km sont connus : on juge sur les km seulement (21 767 sur 25 000), la date de 2026 n'entre plus en compte
+        assertEquals(Niveau.OK, frein.niveau)
         assertEquals(25_000, frein.kmEcheance)
-        assertEquals(LocalDate.of(2026, 5, 1), frein.jourEcheance)
+        assertEquals(null, frein.jourEcheance)
+    }
+
+    @Test
+    fun sansKmOnGardeLaDate() {
+        val c = Carnet()
+        c.kmActuel = 21_767
+        c.pieces.add(Piece("Liquide", 0, 24, -1, LocalDate.of(2024, 5, 1)))
+        val r = c.aPrevoir(auj)
+        assertEquals(Niveau.RETARD, r.pieces[0].niveau)
+        assertEquals(null, r.pieces[0].kmEcheance)
+        assertEquals(LocalDate.of(2026, 5, 1), r.pieces[0].jourEcheance)
     }
 
     @Test

@@ -103,6 +103,11 @@ class EntretienActivity : Activity() {
             zone.addView(boiteAPrevoir(r), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         }
 
+        zone.addView(Ui.legende(this, "Pneus changés"))
+        val arriere = Ui.touche(this, "Pneu arrière changé", Icons.WRENCH, Palette.orange, false) { pneuChange(Carnet.PNEU_ARRIERE, Carnet.KM_PNEU_ARRIERE) }
+        val avant = Ui.touche(this, "Pneus avant changés", Icons.WRENCH, Palette.orange, false) { pneuChange(Carnet.PNEUS_AVANT, Carnet.KM_PNEUS_AVANT) }
+        zone.addView(Ui.rangee(this, 64f, arriere, avant), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+
         zone.addView(Ui.legende(this, "Pièces à surveiller"))
         for (p in carnet.triees(auj)) {
             zone.addView(carte(p, auj), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.bottomMargin = Ui.dpi(8f) })
@@ -242,7 +247,7 @@ class EntretienActivity : Activity() {
             c.addView(Ui.texte(this, "Pas encore réglée", 16f, Palette.texte, true))
             val d = Ui.texte(
                 this,
-                "Touchez « Huile moteur » plus bas et notez : tous les 5 000 km ou 12 mois, avec la date et le kilométrage du dernier entretien.",
+                "Touchez « Huile moteur » plus bas et notez : tous les 5 000 km, avec le kilométrage du dernier entretien.",
                 12.5f, Palette.discret, false,
             )
             d.setPadding(0, Ui.dpi(6f), 0, 0)
@@ -282,8 +287,9 @@ class EntretienActivity : Activity() {
             c.addView(l, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         }
         val dernier = p.dernierJour
-        if (dernier != null && p.dernierKm >= 0) {
-            val l = Ui.texte(this, "Dernière fois : " + Fmt.jour(dernier) + ", à " + Fmt.entier(p.dernierKm) + " km.", 12f, Palette.discret, false)
+        if (p.dernierKm >= 0 || dernier != null) {
+            val dernierTexte = if (p.dernierKm >= 0) "à " + Fmt.entier(p.dernierKm) + " km" else "le " + (dernier?.let { Fmt.jour(it) } ?: "")
+            val l = Ui.texte(this, "Dernière fois : " + dernierTexte + ".", 12f, Palette.discret, false)
             l.setPadding(0, Ui.dpi(4f), 0, 0)
             c.addView(l, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         }
@@ -388,7 +394,8 @@ class EntretienActivity : Activity() {
             barre.progression = e.avancement
             c.addView(barre, LinearLayout.LayoutParams(Ui.MATCH, Ui.dpi(8f)).also { it.topMargin = Ui.dpi(8f) })
         }
-        val cible = phraseCible(carnet.kmEcheance(p), carnet.jourEcheance(p))
+        val kmCible = carnet.kmEcheance(p)
+        val cible = phraseCible(kmCible, if (kmCible == null) carnet.jourEcheance(p) else null)
         if (e.niveau != Niveau.A_REGLER && cible.isNotEmpty()) {
             val t = Ui.texte(this, "À faire " + cible, 13f, Palette.texte, true)
             t.setPadding(0, Ui.dpi(7f), 0, 0)
@@ -446,7 +453,7 @@ class EntretienActivity : Activity() {
         boite.setPadding(Ui.dpi(20f), Ui.dpi(4f), Ui.dpi(20f), 0)
         boite.addView(Ui.champEtiquete(this, "Nom de la pièce", nom))
         boite.addView(Ui.champEtiquete(this, "À refaire tous les … km (vide = pas de rappel km)", km))
-        boite.addView(Ui.champEtiquete(this, "À refaire tous les … mois (vide = pas de rappel date)", mois))
+        boite.addView(Ui.champEtiquete(this, "À refaire tous les … mois (seulement si pas de km)", mois))
         boite.addView(Ui.champEtiquete(this, "Dernier entretien : kilométrage", dernierKm))
         boite.addView(Ui.champEtiquete(this, "Dernier entretien : date", jour))
 
@@ -508,13 +515,23 @@ class EntretienActivity : Activity() {
         }
     }
 
+    /** Bouton « pneu changé » : remet la pièce à zéro (aujourd'hui, au compteur actuel) après confirmation. */
+    private fun pneuChange(nom: String, kmParDefaut: Int) {
+        if (carnet.kmActuel <= 0) {
+            Toast.makeText(this, "Réglez d'abord les kilomètres du scooter (en haut).", Toast.LENGTH_LONG).show()
+            return
+        }
+        demanderPrixEtNoter(carnet.pieceNommee(nom, kmParDefaut), null)
+    }
+
     /** « Fait aujourd'hui » : demande le prix (facultatif), puis note l'entretien. */
-    private fun demanderPrixEtNoter(piece: Piece, fenetre: AlertDialog) {
+    private fun demanderPrixEtNoter(piece: Piece, fenetre: AlertDialog?) {
         val prix = Ui.champ(this, "ex. 66,50 (vide = je ne sais pas)", "", false)
         prix.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         val boite = LinearLayout(this)
         boite.orientation = LinearLayout.VERTICAL
         boite.setPadding(Ui.dpi(20f), Ui.dpi(8f), Ui.dpi(20f), 0)
+        boite.addView(Ui.texte(this, "Noté à " + Fmt.entier(carnet.kmActuel) + " km (le compteur de l'appli), aujourd'hui.", 13f, Palette.texte, false))
         boite.addView(Ui.champEtiquete(this, "Prix payé, en euros (facultatif)", prix))
         val d = Ui.dialogue(this)
             .setTitle(piece.nom + " : fait aujourd'hui")
@@ -538,7 +555,7 @@ class EntretienActivity : Activity() {
             sauver()
             afficher()
             d.dismiss()
-            fenetre.dismiss()
+            fenetre?.dismiss()
             Toast.makeText(this, piece.nom + " : noté, bravo !", Toast.LENGTH_SHORT).show()
         }
     }

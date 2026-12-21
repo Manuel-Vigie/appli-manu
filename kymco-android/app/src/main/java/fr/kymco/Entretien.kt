@@ -46,7 +46,8 @@ class Carnet {
     fun etat(p: Piece, aujourdhui: LocalDate): EtatPiece {
         val dernierJour = p.dernierJour
         val aKm = p.intervalleKm > 0 && p.dernierKm >= 0
-        val aTemps = p.intervalleMois > 0 && dernierJour != null
+        // Les kilomètres priment : une pièce qui a un intervalle en km n'est jugée que sur les km (pas de date à l'écran).
+        val aTemps = !aKm && p.intervalleMois > 0 && dernierJour != null
         if (!aKm && !aTemps) return EtatPiece(Niveau.A_REGLER, null, null, 0f)
 
         var resteKm: Int? = null
@@ -72,6 +73,18 @@ class Carnet {
             else -> Niveau.OK
         }
         return EtatPiece(niveau, resteKm, resteJours, max(ratioKm, ratioTemps).coerceIn(0f, 1f))
+    }
+
+    /** La pièce de ce nom ; si elle n'existe pas (ou plus), elle est créée avec l'intervalle donné. */
+    fun pieceNommee(nom: String, intervalleKm: Int): Piece {
+        val p = pieces.firstOrNull { it.nom.equals(nom, ignoreCase = true) }
+        if (p != null) {
+            if (p.intervalleKm <= 0) p.intervalleKm = intervalleKm
+            return p
+        }
+        val n = Piece(nom, intervalleKm)
+        pieces.add(n)
+        return n
     }
 
     /** Note qu'un entretien vient d'être fait. */
@@ -130,7 +143,7 @@ class Carnet {
                 continue
             }
             val km = kmEcheance(p)
-            val jour = jourEcheance(p)
+            val jour = if (km == null) jourEcheance(p) else null
             val ceTour = e.niveau == Niveau.RETARD || e.niveau == Niveau.BIENTOT ||
                 (kmLimite != null && km != null && km <= kmLimite) ||
                 (jourLimite != null && jour != null && !jour.isAfter(jourLimite))
@@ -148,7 +161,7 @@ class Carnet {
             ?: return null
         val kmLimite = if (p.intervalleKm > 0 && p.dernierKm >= 0) p.dernierKm + p.intervalleKm else null
         val dernier = p.dernierJour
-        val jourLimite = if (dernier != null && p.intervalleMois > 0) dernier.plusMonths(p.intervalleMois.toLong()) else null
+        val jourLimite = if (kmLimite == null && dernier != null && p.intervalleMois > 0) dernier.plusMonths(p.intervalleMois.toLong()) else null
         return Echeance(p, kmLimite, jourLimite, etat(p, aujourdhui))
     }
 
@@ -250,6 +263,12 @@ class Carnet {
 
         /** La pièce dont l'échéance donne « la prochaine révision » (la vidange, faite à chaque révision). */
         const val PIECE_REVISION = "Huile moteur"
+
+        /** Les deux boutons « pneu changé » : un par train, car on ne les change pas en même temps. */
+        const val PNEU_ARRIERE = "Pneu arrière"
+        const val PNEUS_AVANT = "Pneus avant"
+        const val KM_PNEU_ARRIERE = 10_000
+        const val KM_PNEUS_AVANT = 15_000
 
         val piecesParDefaut = listOf(
             "Huile moteur", "Filtre à huile", "Huile de boîte", "Filtre à air", "Courroie de transmission",

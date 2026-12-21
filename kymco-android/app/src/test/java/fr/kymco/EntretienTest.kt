@@ -63,11 +63,34 @@ class EntretienTest {
     }
 
     @Test
-    fun leTempsEtLesKmSeCombinent() {
-        val p = Piece("Pneus", intervalleKm = 20000, intervalleMois = 24, dernierKm = 1000, dernierJour = LocalDate.of(2025, 1, 1))
+    fun lesKmPrimentSurLesMois() {
+        // intervalle en km ET en mois : seuls les km comptent (pas de date à l'écran)
+        val p = Piece("Pneus", intervalleKm = 20000, intervalleMois = 24, dernierKm = 1000, dernierJour = LocalDate.of(2024, 1, 1))
         val e = carnet(2000, p).etat(p, auj)
-        assertEquals(Niveau.BIENTOT, e.niveau)
-        assertTrue(e.resteKm != null && e.resteJours != null)
+        assertEquals(Niveau.OK, e.niveau)
+        assertEquals(19000, e.resteKm)
+        assertNull(e.resteJours)
+    }
+
+    @Test
+    fun boutonPneuChangeRemetLaPieceAZero() {
+        val c = Carnet()
+        c.kmActuel = 21767
+        c.pieces.add(Piece(Carnet.PNEU_ARRIERE, 12000, 0, 9991, LocalDate.of(2025, 4, 4)))
+        val arriere = c.pieceNommee(Carnet.PNEU_ARRIERE, Carnet.KM_PNEU_ARRIERE)
+        assertEquals(12000, arriere.intervalleKm) // l'intervalle déjà réglé n'est pas écrasé
+        c.marquerFait(arriere, auj, c.kmActuel)
+        assertEquals(21767, arriere.dernierKm)
+        assertEquals(33767, c.kmEcheance(arriere))
+        // l'avant n'existe pas : il est créé avec son intervalle, sans toucher à l'arrière
+        val avant = c.pieceNommee(Carnet.PNEUS_AVANT, Carnet.KM_PNEUS_AVANT)
+        assertEquals(15000, avant.intervalleKm)
+        assertEquals(-1, avant.dernierKm)
+        assertEquals(2, c.pieces.size)
+        c.marquerFait(avant, auj, c.kmActuel)
+        assertEquals(36767, c.kmEcheance(avant))
+        assertEquals(21767, arriere.dernierKm)
+        assertEquals(2, c.historique.size)
     }
 
     @Test
@@ -201,7 +224,7 @@ class EntretienTest {
         val e = c.prochaineRevision(auj)!!
         assertEquals("Huile moteur", e.piece.nom)
         assertEquals(15000, e.kmLimite)
-        assertEquals(LocalDate.of(2027, 9, 1), e.jourLimite)
+        assertNull(e.jourLimite) // des km sont connus : pas de date
         assertEquals(3000, e.etat.resteKm)
         assertEquals(Niveau.OK, e.etat.niveau)
     }
