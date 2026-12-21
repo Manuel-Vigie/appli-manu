@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Réponses INVENTÉES (le format vient de l'appli d'origine ; aucune réponse réelle n'a encore été vue). */
+/** Réponses inventées, sauf `laVraieReponseDuCV3` (octets lus sur un vrai CV3, sans aucun identifiant). */
 class DiagnosticTest {
 
     private fun reponse(vararg modules: Int): ByteArray {
@@ -28,6 +28,27 @@ class DiagnosticTest {
         assertEquals(5, r.aVerifier.size)
         assertEquals(2, r.nonConcernees.size)
         assertTrue(r.enDefaut.isEmpty())
+    }
+
+    @Test
+    fun laVraieReponseDuCV3() {
+        val d = ByteArray(16)
+        for (i in 9 until 16) d[i] = 0xFF.toByte()
+        val r = ResultatDiagnostic.depuis(d)!!
+        assertEquals(7, r.parties.size)
+        assertTrue(r.parties.all { it.etat == EtatPartie.OK })
+        // moteur électrique et batterie de traction : sans objet sur un scooter thermique, donc cachés
+        assertEquals(listOf("Moteur électrique", "Batterie de traction (BMS)"), r.nonConcernees.map { it.nom })
+        assertEquals(5, r.aVerifier.size)
+        assertEquals(Verdict.BON, Bilan.verdict(r, emptyList(), true))
+    }
+
+    @Test
+    fun unDefautElectriqueResteVisible() {
+        val r = ResultatDiagnostic.depuis(reponse(0, 0, 0, 1, 0, 0, 0))!!
+        assertEquals(listOf("Moteur électrique"), r.enDefaut.map { it.nom })
+        assertEquals(6, r.aVerifier.size)
+        assertEquals(Verdict.PROBLEME, Bilan.verdict(r, emptyList(), true))
     }
 
     @Test
