@@ -22,6 +22,12 @@ class Evenement(val jour: LocalDate, val km: Int, val nom: String, val prixCents
 /** Ce qui est dû et quand : kilométrage et/ou date limite (le premier atteint compte). */
 class Echeance(val piece: Piece, val kmLimite: Int?, val jourLimite: LocalDate?, val etat: EtatPiece)
 
+/** Une pièce à prévoir à la prochaine révision : son échéance (km et/ou date) et son niveau. */
+class APrevoir(val piece: Piece, val kmEcheance: Int?, val jourEcheance: LocalDate?, val niveau: Niveau)
+
+/** `pieces` : à faire à la prochaine révision (ou déjà en retard). `aDemander` : pièces dont on ne connaît pas le dernier changement. */
+class ResumeAPrevoir(val pieces: List<APrevoir>, val aDemander: List<Piece>)
+
 /** Ce qu'a fait une importation. */
 class ResumeImport(val piecesAjoutees: Int, val piecesMisesAJour: Int, val piecesRetirees: Int, val lignesAjoutees: Int, val lignesDejaLa: Int)
 
@@ -97,6 +103,43 @@ class Carnet {
      * La prochaine révision : la vidange (« Huile moteur ») si elle est réglée, sinon la pièce la plus avancée.
      * Null si aucune pièce n'a d'intervalle et de dernier entretien.
      */
+    /** Kilométrage auquel la pièce est à refaire (dernier entretien + intervalle), null si inconnu. */
+    fun kmEcheance(p: Piece): Int? = if (p.intervalleKm > 0 && p.dernierKm >= 0) p.dernierKm + p.intervalleKm else null
+
+    /** Date limite de la pièce (dernier entretien + mois), null si inconnue. */
+    fun jourEcheance(p: Piece): LocalDate? {
+        val d = p.dernierJour
+        return if (d != null && p.intervalleMois > 0) d.plusMonths(p.intervalleMois.toLong()) else null
+    }
+
+    /**
+     * Ce qu'il faut faire à la prochaine révision : les pièces déjà en retard ou bientôt à refaire, et celles dont l'échéance
+     * tombe avant celle de la prochaine révision (la vidange). À part : les pièces avec une fréquence mais sans date de dernier
+     * changement (à demander au garage).
+     */
+    fun aPrevoir(aujourdhui: LocalDate): ResumeAPrevoir {
+        val rev = prochaineRevision(aujourdhui)
+        val kmLimite = rev?.kmLimite
+        val jourLimite = rev?.jourLimite
+        val liste = ArrayList<APrevoir>()
+        val inconnues = ArrayList<Piece>()
+        for (p in pieces) {
+            val e = etat(p, aujourdhui)
+            if (e.niveau == Niveau.A_REGLER) {
+                if ((p.intervalleKm > 0 || p.intervalleMois > 0) && p.dernierKm < 0 && p.dernierJour == null) inconnues.add(p)
+                continue
+            }
+            val km = kmEcheance(p)
+            val jour = jourEcheance(p)
+            val ceTour = e.niveau == Niveau.RETARD || e.niveau == Niveau.BIENTOT ||
+                (kmLimite != null && km != null && km <= kmLimite) ||
+                (jourLimite != null && jour != null && !jour.isAfter(jourLimite))
+            if (ceTour) liste.add(APrevoir(p, km, jour, e.niveau))
+        }
+        liste.sortBy { it.kmEcheance ?: Int.MAX_VALUE }
+        return ResumeAPrevoir(liste, inconnues)
+    }
+
     fun prochaineRevision(aujourdhui: LocalDate): Echeance? {
         val candidats = pieces.filter { etat(it, aujourdhui).niveau != Niveau.A_REGLER }
         if (candidats.isEmpty()) return null

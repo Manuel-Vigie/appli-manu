@@ -97,6 +97,12 @@ class EntretienActivity : Activity() {
         zone.addView(Ui.legende(this, "Prochaine révision"))
         zone.addView(boiteRevision(auj), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
+        val r = carnet.aPrevoir(auj)
+        if (r.pieces.isNotEmpty() || r.aDemander.isNotEmpty()) {
+            zone.addView(Ui.legende(this, "À prévoir à la prochaine révision"))
+            zone.addView(boiteAPrevoir(r), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        }
+
         zone.addView(Ui.legende(this, "Pièces à surveiller"))
         for (p in carnet.triees(auj)) {
             zone.addView(carte(p, auj), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.bottomMargin = Ui.dpi(8f) })
@@ -306,6 +312,39 @@ class EntretienActivity : Activity() {
         Niveau.A_REGLER -> "À RÉGLER"
     }
 
+    /** « à 25 211 km ou avant le 11/09/2027 ». */
+    private fun phraseCible(km: Int?, jour: LocalDate?): String = when {
+        km != null && jour != null -> "à " + Fmt.entier(km) + " km ou avant le " + Fmt.jour(jour)
+        km != null -> "à " + Fmt.entier(km) + " km"
+        jour != null -> "avant le " + Fmt.jour(jour)
+        else -> ""
+    }
+
+    /** La liste de ce qu'il faut remplacer à la prochaine révision, avec le kilométrage de chaque pièce. */
+    private fun boiteAPrevoir(r: ResumeAPrevoir): View {
+        val c = Ui.panneau(this)
+        c.background = Ui.fond(Palette.panneau, 16f, Palette.trait)
+        for ((i, a) in r.pieces.withIndex()) {
+            val couleur = when (a.niveau) {
+                Niveau.RETARD -> Palette.rouge
+                Niveau.BIENTOT -> Palette.ambre
+                else -> Palette.texte
+            }
+            var texte = a.piece.nom + "  :  " + phraseCible(a.kmEcheance, a.jourEcheance)
+            if (a.niveau == Niveau.RETARD) texte += "  (en retard)"
+            val t = Ui.texte(this, texte, 14f, couleur, a.niveau != Niveau.OK)
+            if (i > 0) t.setPadding(0, Ui.dpi(8f), 0, 0)
+            c.addView(t, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        }
+        if (r.aDemander.isNotEmpty()) {
+            val noms = r.aDemander.joinToString(", ") { it.nom }
+            val t = Ui.texte(this, "À demander au garage (dernier changement inconnu) : " + noms + ".", 12.5f, Palette.discret, false)
+            if (r.pieces.isNotEmpty()) t.setPadding(0, Ui.dpi(10f), 0, 0)
+            c.addView(t, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        }
+        return c
+    }
+
     private fun pluriel(n: Long, mot: String): String = n.toString() + " " + mot + (if (n > 1) "s" else "")
 
     /** « Dans 3 200 km · 5 mois » ou « Retard de 200 km ». */
@@ -349,8 +388,14 @@ class EntretienActivity : Activity() {
             barre.progression = e.avancement
             c.addView(barre, LinearLayout.LayoutParams(Ui.MATCH, Ui.dpi(8f)).also { it.topMargin = Ui.dpi(8f) })
         }
+        val cible = phraseCible(carnet.kmEcheance(p), carnet.jourEcheance(p))
+        if (e.niveau != Niveau.A_REGLER && cible.isNotEmpty()) {
+            val t = Ui.texte(this, "À faire " + cible, 13f, Palette.texte, true)
+            t.setPadding(0, Ui.dpi(7f), 0, 0)
+            c.addView(t, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        }
         val d = Ui.texte(this, detail(p, e), 12.5f, Palette.discret, false)
-        d.setPadding(0, Ui.dpi(7f), 0, 0)
+        d.setPadding(0, Ui.dpi(5f), 0, 0)
         c.addView(d, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         c.isClickable = true
