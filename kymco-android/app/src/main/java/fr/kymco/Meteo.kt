@@ -226,24 +226,33 @@ object Meteo {
     fun resumeCourt(p: Prevision): String = p.tempC.roundToInt().toString() + "° " + nomCiel(p.ciel).lowercase()
 
     /**
-     * Le petit message pour l'écran du scooter, une ligne par moment : lieu et temps actuel, puis les heures des 3 prévisions
-     * du scooter (2 h, 4 h, 6 h). Chaque ligne finit par un point : si l'écran ignorait les retours à la ligne, le texte
-     * resterait lisible comme avant.
-     * Exemple : « Aix-en-Provence : 13° pluie légère. » puis « À 16 h : 12° pluie. » puis « À 18 h : 10° nuageux. »…
+     * Les notes de météo pour l'écran du scooter, dans l'ordre où on les LIT : d'abord maintenant (lieu et temps actuel), puis les
+     * heures des 3 prévisions du scooter (2 h, 4 h, 6 h). Une note = une page : l'écran du scooter avale les retours à la ligne
+     * (essai du 21/12/2026), mais empile les notes en « 1/4, 2/4… » qu'on feuillette.
+     * Exemple : « Aix-en-Provence : 13° pluie légère », « À 16 h : 12° pluie », « À 18 h : 10° nuageux »…
      */
-    fun messageTableau(d: Donnees): String {
-        val lignes = ArrayList<String>()
-        val actuel = StringBuilder()
-        if (d.lieu.isNotBlank()) actuel.append(d.lieu.trim()).append(" : ")
-        actuel.append(resumeCourt(d.maintenant)).append('.')
-        lignes.add(actuel.toString())
+    fun notesScooter(d: Donnees): List<String> {
+        val notes = ArrayList<String>()
+        notes.add((if (d.lieu.isNotBlank()) d.lieu.trim() else "Maintenant") + " : " + resumeCourt(d.maintenant))
         for (n in HEURES_PREVISIONS) {
             val p = d.heures.getOrNull(n - 1) ?: continue
             val h = heureCourte(p.heure)
-            lignes.add((if (h.isEmpty()) "Dans $n h" else "À $h") + " : " + resumeCourt(p) + ".")
+            notes.add((if (h.isEmpty()) "Dans $n h" else "À $h") + " : " + resumeCourt(p))
         }
-        return lignes.joinToString("\n")
+        return notes
     }
+
+    /**
+     * Dans quel ordre envoyer les notes pour qu'on les lise dans le bon ordre en les feuilletant. D'après les photos du 21/12/2026,
+     * le scooter garde affichée la PREMIÈRE note reçue et met les suivantes devant elle (la plus récente porte le n° 1) :
+     * on envoie donc « maintenant » en premier, puis les heures de la plus lointaine à la plus proche. En feuilletant : maintenant,
+     * puis 2 h, 4 h, 6 h. (Si le scooter affichait plutôt la dernière reçue, il faudrait envoyer « maintenant » en dernier.)
+     */
+    fun ordreEnvoi(notes: List<String>): List<String> =
+        if (notes.size <= 2) notes else listOf(notes[0]) + notes.drop(1).asReversed()
+
+    /** Le même message en une seule note, pour qui préfère : les moments sont séparés par des points au milieu. */
+    fun messageUneNote(d: Donnees): String = notesScooter(d).joinToString("  ·  ")
 
     /** Le message court de contrôle : « Météo à jour 18:40 · Aix-en-Provence : 12° pluie légère ». */
     fun messageMiseAJour(d: Donnees, heure: String): String =

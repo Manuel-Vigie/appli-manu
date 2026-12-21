@@ -165,14 +165,6 @@ class MessagesTest {
     }
 
     @Test
-    fun leTexteEssaiContientSixLignesEtCinqSeparateursDifferents() {
-        val texte = Messages.texteEssaiLignes()
-        for (lettre in "ABCDEF") assertTrue(texte.contains("Ligne " + lettre))
-        assertEquals(5, Messages.SEPARATEURS_ESSAI.toSet().size)
-        assertTrue(texte.contains("Ligne A\nLigne B\r\nLigne C\rLigne D\u2028Ligne E\u2029Ligne F"))
-    }
-
-    @Test
     fun lePartageDeLaDernierePlaceDonneUnLienDeCarte() {
         assertEquals(
             "Dernière place connue de mon scooter (21/12/2026 à 12:30) : https://maps.google.com/?q=43.529700,5.447400",

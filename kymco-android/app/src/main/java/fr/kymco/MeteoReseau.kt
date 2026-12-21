@@ -248,7 +248,7 @@ object MeteoEnvoi {
                 // on envoie quand même
             }
             message = if (typeMessage == MSG_COMPLET) {
-                envoyerMessage(d)
+                envoyerMessage(c, d)
             } else {
                 envoyerTexte(Meteo.messageMiseAJour(d, SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date())))
             }
@@ -256,8 +256,29 @@ object MeteoEnvoi {
         return fin(ok, if (ok) "Envoyée au tableau de bord. " + resume else "Envoi impossible. " + resume, d, message)
     }
 
-    /** Le petit message écrit pour l'écran du scooter (lieu, temps, heures suivantes). Le texte n'est pas écrit au journal. */
-    fun envoyerMessage(d: Meteo.Donnees): Boolean = envoyerTexte(Meteo.messageTableau(d))
+    /** Pause entre deux notes : le scooter les reçoit une à une, dans l'ordre. */
+    private const val PAUSE_ENTRE_NOTES_MS = 2_000L
+
+    /**
+     * Le message écrit pour l'écran du scooter (lieu, temps, heures suivantes) : une note par moment (réglage « une note par
+     * moment », voir `Meteo.notesScooter`), sinon une seule note. Le texte n'est pas écrit au journal.
+     * Attend quelques secondes entre les notes : à appeler depuis un fil d'arrière-plan.
+     */
+    fun envoyerMessage(ctx: Context, d: Meteo.Donnees): Boolean {
+        if (!Reglages.meteoNotes(ctx)) return envoyerTexte(Meteo.messageUneNote(d))
+        var ok = true
+        for ((i, note) in Meteo.ordreEnvoi(Meteo.notesScooter(d)).withIndex()) {
+            if (i > 0) {
+                try {
+                    Thread.sleep(PAUSE_ENTRE_NOTES_MS)
+                } catch (e: InterruptedException) {
+                    return false
+                }
+            }
+            ok = envoyerTexte(note) && ok
+        }
+        return ok
+    }
 
     fun envoyerTexte(texte: String): Boolean =
         Liaison.envoyerNotificationAppli("fr.kymco.meteo", "Météo", Messages.couperLignes(texte, Messages.MAX_TEXTE))

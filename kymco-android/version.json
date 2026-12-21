@@ -1,12 +1,11 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V30",
+  "version": "V31",
   "date": "21/12/2026",
   "nouveautes": [
+    "Météo sur le scooter : une note par moment (maintenant, 2 h, 4 h, 6 h) à feuilleter, car l'écran du scooter ne sait pas passer à la ligne. Réglage « une note par moment » dans l'écran Météo.",
     "Connexion automatique : l'appli guette le scooter en arrière-plan et se connecte toute seule quand vous le mettez en route (interrupteur dans l'écran principal).",
-    "« Où est-il ? » : nouveau bouton « Envoyer la dernière place » (message avec lien de carte, pour un proche ou la police).",
-    "Bouton d'essai « retours à la ligne » (écran Météo) : pour trouver comment couper les lignes du message météo sur l'écran du scooter.",
-    "Message météo sur le scooter écrit sur plusieurs lignes (lieu et maintenant, puis 14 h, 16 h, 18 h) pour être plus lisible. Bouton d'envoi de page retiré : le scooter la refuse."
+    "« Où est-il ? » : nouveau bouton « Envoyer la dernière place » (message avec lien de carte, pour un proche ou la police)."
   ],
   "pastille": false,
   "fichiers": []

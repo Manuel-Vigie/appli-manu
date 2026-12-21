@@ -101,13 +101,6 @@ class MeteoActivity : Activity() {
             ),
             LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
         )
-        contenu.addView(
-            Ui.rangee(
-                this, 72f,
-                Ui.touche(this, "Essai : retours à la ligne", Icons.BELL, Palette.cyan, true) { essaiLignes() },
-            ),
-            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dpi(8f) },
-        )
 
         // --- page météo « maison » : EN PAUSE (le scooter refuse toute nouvelle page, même légère : « plus de mémoire »)
         contenu.addView(Ui.legende(this, "Ma page météo sur l'écran du scooter"))
@@ -144,6 +137,14 @@ class MeteoActivity : Activity() {
         m.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(8f))
         m.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_message", c) }
         reglage.addView(m)
+        val notes = Switch(this)
+        notes.text = "Une note par moment sur le scooter (maintenant, 2 h, 4 h, 6 h), à feuilleter. Éteint : une seule note"
+        notes.textSize = 15f
+        notes.setTextColor(Palette.texte)
+        notes.isChecked = Reglages.meteoNotes(this)
+        notes.setPadding(0, Ui.dpi(8f), 0, Ui.dpi(8f))
+        notes.setOnCheckedChangeListener { _, c -> Reglages.regler(this, "meteo_notes", c) }
+        reglage.addView(notes)
         val n = Switch(this)
         n.text = "Notification discrète sur le téléphone à chaque mise à jour (envoyée ou non)"
         n.textSize = 15f
@@ -159,7 +160,8 @@ class MeteoActivity : Activity() {
             "La météo vient d'Open-Meteo, un service gratuit et sans compte. Seule votre position, arrondie à environ 1 km, " +
                 "est envoyée sur Internet pour la demander. Le tableau de bord dessine lui-même ses icônes : il reçoit le type de temps, " +
                 "la température et 3 prévisions (dans 2 h, 4 h et 6 h). Il n'a pas de place pour écrire le lieu : le message écrit sert à ça " +
-                "(il s'affiche comme une notification). La météo suit votre position : à chaque mise à jour, le téléphone la redemande " +
+                "(il s'affiche comme une notification ; le scooter ne sait pas passer à la ligne, donc chaque moment est une note à part, " +
+                "qu'on feuillette). La météo suit votre position : à chaque mise à jour, le téléphone la redemande " +
                 "(écran éteint aussi, tant que la liaison avec le scooter est active et la position autorisée).",
             12f, Palette.discret, false,
         )
@@ -288,52 +290,19 @@ class MeteoActivity : Activity() {
             etatEnvoi.setTextColor(Palette.ambre)
             return
         }
-        etatEnvoi.text = Meteo.messageTableau(d)
+        val apercu = Meteo.notesScooter(d).joinToString("\n")
+        etatEnvoi.text = apercu
         etatEnvoi.setTextColor(Palette.discret)
+        val contexte = applicationContext
         Thread {
             val ok = try {
-                MeteoEnvoi.envoyerMessage(d)
+                MeteoEnvoi.envoyerMessage(contexte, d)
             } catch (e: Exception) {
                 false
             }
             ui.post {
                 if (isDestroyed) return@post
-                etatEnvoi.text = (if (ok) "Message envoyé : regardez l'écran du scooter. " else "Envoi impossible. ") + Meteo.messageTableau(d)
-                etatEnvoi.setTextColor(if (ok) Palette.vert else Palette.ambre)
-            }
-        }.start()
-    }
-
-    /**
-     * Essai pour l'écran du scooter, qui avale le simple retour à la ligne : une note « Ligne A… Ligne F » collée avec
-     * 5 séparateurs différents, puis 3 petites notes qui se suivent (pour voir si elles s'empilent en « 1/3, 2/3… »).
-     */
-    private fun essaiLignes() {
-        if (Liaison.envoiEnCours()) {
-            etatEnvoi.text = "Un envoi de page est en cours : patientez."
-            etatEnvoi.setTextColor(Palette.ambre)
-            return
-        }
-        if (!Liaison.connecte()) {
-            etatEnvoi.text = "Le scooter n'est pas connecté."
-            etatEnvoi.setTextColor(Palette.ambre)
-            return
-        }
-        etatEnvoi.text = "Essai envoyé. Regardez l'écran du scooter : d'abord « Essai lignes » (lettres A à F), puis 3 notes « Pile »."
-        etatEnvoi.setTextColor(Palette.discret)
-        Thread {
-            var ok = Liaison.envoyerNotificationAppli("fr.kymco.essai", "Essai lignes", Messages.texteEssaiLignes())
-            for (i in 1..3) {
-                try {
-                    Thread.sleep(4000)
-                } catch (e: InterruptedException) {
-                    return@Thread
-                }
-                ok = Liaison.envoyerNotificationAppli("fr.kymco.pile", "Pile", "Pile " + i + " sur 3") && ok
-            }
-            ui.post {
-                if (isDestroyed) return@post
-                etatEnvoi.text = if (ok) "Essai envoyé en entier. Dites-moi ce que vous avez vu sur l'écran." else "Un des envois n'a pas pu partir."
+                etatEnvoi.text = (if (ok) "Envoyé : regardez l'écran du scooter.\n" else "Envoi impossible.\n") + apercu
                 etatEnvoi.setTextColor(if (ok) Palette.vert else Palette.ambre)
             }
         }.start()

@@ -187,19 +187,47 @@ class MeteoTest {
     }
 
     @Test
-    fun messagePourLEcranDuScooter() {
+    fun notesPourLEcranDuScooterUneParMoment() {
         val suivantes = (1..12).map { n -> Meteo.Prevision(12.0 - n / 2.0, if (n < 4) Meteo.CIEL_PLUIE else Meteo.CIEL_NUAGEUX, "2026-12-18T%02d:00".format(14 + n % 10)) }
         val d = Meteo.Donnees("Aix-en-Provence", 50, Meteo.Prevision(13.0, Meteo.CIEL_PLUIE_LEGERE), suivantes.take(3), suivantes)
-        val m = Meteo.messageTableau(d)
         assertEquals(
-            "Aix-en-Provence : 13° pluie légère.\nÀ 16 h : 11° pluie.\nÀ 18 h : 10° nuageux.\nÀ 20 h : 9° nuageux.",
+            listOf(
+                "Aix-en-Provence : 13° pluie légère",
+                "À 16 h : 11° pluie",
+                "À 18 h : 10° nuageux",
+                "À 20 h : 9° nuageux",
+            ),
+            Meteo.notesScooter(d),
+        )
+        // sans lieu ni prévisions : juste le temps actuel, avec « Maintenant » pour que la note se comprenne seule
+        val seul = Meteo.notesScooter(Meteo.Donnees("", 255, Meteo.Prevision(6.4, Meteo.CIEL_CLAIR), emptyList()))
+        assertEquals(listOf("Maintenant : 6° dégagé"), seul)
+        // heure inconnue : « Dans 2 h »
+        val sansHeure = Meteo.Donnees("", 255, Meteo.Prevision(6.4, Meteo.CIEL_CLAIR), emptyList(), listOf(Meteo.Prevision(5.0, Meteo.CIEL_NUAGEUX), Meteo.Prevision(4.0, Meteo.CIEL_NUAGEUX)))
+        assertEquals(listOf("Maintenant : 6° dégagé", "Dans 2 h : 4° nuageux"), Meteo.notesScooter(sansHeure))
+    }
+
+    @Test
+    fun ordreDEnvoiDesNotes() {
+        // La 1re envoyée reste affichée, les suivantes s'empilent devant : maintenant d'abord, puis 6 h, 4 h, 2 h.
+        assertEquals(listOf("maintenant", "6 h", "4 h", "2 h"), Meteo.ordreEnvoi(listOf("maintenant", "2 h", "4 h", "6 h")))
+        assertEquals(listOf("maintenant", "4 h", "2 h"), Meteo.ordreEnvoi(listOf("maintenant", "2 h", "4 h")))
+        assertEquals(listOf("maintenant", "2 h"), Meteo.ordreEnvoi(listOf("maintenant", "2 h")))
+        assertEquals(listOf("maintenant"), Meteo.ordreEnvoi(listOf("maintenant")))
+        assertEquals(emptyList<String>(), Meteo.ordreEnvoi(emptyList()))
+    }
+
+    @Test
+    fun messageEnUneSeuleNote() {
+        val suivantes = (1..12).map { n -> Meteo.Prevision(12.0 - n / 2.0, if (n < 4) Meteo.CIEL_PLUIE else Meteo.CIEL_NUAGEUX, "2026-12-18T%02d:00".format(14 + n % 10)) }
+        val d = Meteo.Donnees("Aix-en-Provence", 50, Meteo.Prevision(13.0, Meteo.CIEL_PLUIE_LEGERE), suivantes.take(3), suivantes)
+        val m = Meteo.messageUneNote(d)
+        assertEquals(
+            "Aix-en-Provence : 13° pluie légère  ·  À 16 h : 11° pluie  ·  À 18 h : 10° nuageux  ·  À 20 h : 9° nuageux",
             m,
         )
-        assertEquals(4, m.lines().size)
+        assertEquals(false, m.contains('\n'))
         assertEquals(true, m.length <= Messages.MAX_TEXTE)
-        // sans lieu ni prévisions : juste le temps actuel
-        val seul = Meteo.messageTableau(Meteo.Donnees("", 255, Meteo.Prevision(6.4, Meteo.CIEL_CLAIR), emptyList()))
-        assertEquals("6° dégagé.", seul)
     }
 
     @Test
