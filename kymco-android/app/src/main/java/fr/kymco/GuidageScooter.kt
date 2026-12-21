@@ -26,7 +26,13 @@ object GuidageScooter {
     private const val ESSAI_PAR_ETAPE_MS = 5000L
 
     /** Au-delà de ce nombre de refus d'images, on n'en envoie plus pendant cette navigation (flèches sans image). */
-    private const val REFUS_MAX = 2
+    private const val REFUS_MAX = 3
+
+    /** Code du dernier refus d'image (8 = données incorrectes), pour passer du PNG au JPEG. */
+    private var dernierCodeRefus = 0
+
+    /** Vrai si le scooter a refusé une image PNG : on envoie alors les copies JPEG. */
+    @Volatile private var pngRefuse = false
 
     @Volatile private var appli: Context? = null
 
@@ -165,27 +171,36 @@ object GuidageScooter {
         if (SystemClock.elapsedRealtime() - dernierEtat >= INTERVALLE_ETAT_MS) envoyerEtat()
         var id = 0
         val nom = Guidage.nomImage(e)
-        if (nom != null) {
-            val n = Guidage.idImage(nom)
-            if (n in imagesSurScooter) {
-                id = n
-            } else if (refus < REFUS_MAX && n > 0) {
-                val octets = lireImage(nom)
-                if (octets != null && envoyerImage(n, nom, octets)) {
-                    imagesSurScooter.add(n)
-                    id = n
-                }
+        if (nom != null && Guidage.idImage(nom) > 0) {
+            id = image(nom)
+            if (id == 0 && !pngRefuse && dernierCodeRefus == Transfert.REPONSE_DONNEES_INCORRECTES) {
+                // Le scooter n'a pas aimé le PNG : on passe aux copies JPEG (acceptées en V38).
+                pngRefuse = true
+                Liaison.journal("Guidage : images PNG refusées, on passe aux images JPEG.")
+                id = image(nom)
             }
         }
         return Liaison.envoyerGuidage(e, journaliser, id)
     }
 
-    private fun lireImage(nom: String): ByteArray? {
+    /** L'image de la flèche sur le scooter (envoyée si besoin) : son numéro, ou 0 si elle n'a pas pu partir. */
+    private fun image(nom: String): Int {
+        val jpeg = pngRefuse
+        val n = Guidage.idImage(nom) + (if (jpeg) Guidage.DECALAGE_JPEG else 0)
+        if (n in imagesSurScooter) return n
+        if (refus >= REFUS_MAX) return 0
+        val octets = lireImage(nom, if (jpeg) "jpg" else "png") ?: return 0
+        if (!envoyerImage(n, "$nom." + (if (jpeg) "jpg" else "png"), octets)) return 0
+        imagesSurScooter.add(n)
+        return n
+    }
+
+    private fun lireImage(nom: String, extension: String): ByteArray? {
         val ctx = appli ?: return null
         return try {
-            ctx.assets.open("guidage/$nom.jpg").use { it.readBytes() }
+            ctx.assets.open("guidage/$nom.$extension").use { it.readBytes() }
         } catch (t: Throwable) {
-            Liaison.journal("Guidage : image « $nom » introuvable dans l'appli.")
+            Liaison.journal("Guidage : image « $nom.$extension » introuvable dans l'appli.")
             null
         }
     }
@@ -212,6 +227,7 @@ object GuidageScooter {
         reponses.clear()
         imagesSurScooter.clear()
         refus = 0
+        dernierCodeRefus = 0
         // V36 : d'abord dire au scooter que le GPS du téléphone capte et que les cartes sont disponibles.
         envoyerEtat()
         Thread.sleep(500)
@@ -240,7 +256,8 @@ object GuidageScooter {
         imagesSurScooter.clear()
     }
 
-    private fun refuser(message: String): Boolean {
+    private fun refuser(message: String, code: Int = 0): Boolean {
+        dernierCodeRefus = code
         refus++
         etatImages = message
         Liaison.journal("Guidage : $message" + (if (refus >= REFUS_MAX) " On continue sans image." else ""))
@@ -264,7 +281,7 @@ object GuidageScooter {
         val r1 = attendre(Transfert.CMD_CONTROLE, ATTENTE_REPONSE_MS) { Transfert.lireControle(it.data)?.tache == tache }
             ?: return refuser("pas de réponse du scooter pour l'image $n.")
         val code1 = Transfert.codeReponse(r1)
-        if (code1 != Transfert.REPONSE_REUSSI) return refuser("image $n refusée au début (" + Transfert.nomReponse(code1) + ").")
+        if (code1 != Transfert.REPONSE_REUSSI) return refuser("image $n refusée au début (" + Transfert.nomReponse(code1) + ").", code1)
         val c1 = Transfert.lireControle(r1.data)
         if (c1 != null && c1.idFichier > 0) transfert = c1.idFichier
         var position = if (c1 != null && c1.recu in 0..octets.size) c1.recu else 0
@@ -294,7 +311,7 @@ object GuidageScooter {
         val r2 = attendre(Transfert.CMD_CONTROLE, ATTENTE_REPONSE_MS) { Transfert.lireControle(it.data)?.tache == tache }
             ?: return refuser("pas de réponse du scooter à la fin de l'image $n.")
         val code2 = Transfert.codeReponse(r2)
-        if (code2 != Transfert.REPONSE_REUSSI) return refuser("image $n refusée à la fin (" + Transfert.nomReponse(code2) + ").")
+        if (code2 != Transfert.REPONSE_REUSSI) return refuser("image $n refusée à la fin (" + Transfert.nomReponse(code2) + ").", code2)
         etatImages = "image $n acceptée par le scooter"
         Liaison.journal("Guidage : image $n acceptée par le scooter.")
         return true

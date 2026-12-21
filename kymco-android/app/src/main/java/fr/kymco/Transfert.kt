@@ -38,6 +38,7 @@ object Transfert {
     const val REPONSE_REUSSI = 0
     const val REPONSE_INTROUVABLE = 2
     const val REPONSE_EXISTE_DEJA = 21
+    const val REPONSE_DONNEES_INCORRECTES = 8
 
     fun nomReponse(statut: Int): String = when (statut) {
         0 -> "réussi"

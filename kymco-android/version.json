@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V38",
+  "version": "V39",
   "date": "21/12/2026",
   "nouveautes": [
+    "Guidage GPS : les consignes partent enfin avec la bonne « étiquette » (le scooter les ignorait), et les flèches sont bleues sur fond transparent comme l'original. À réessayer avec « Essai des flèches ».",
     "Guidage GPS : correction de la somme de contrôle des images de flèches (le scooter les refusait comme « données incorrectes »). À réessayer avec « Essai des flèches ».",
     "Mises à jour : plus besoin de forcer l'arrêt de l'appli. Elle cherche à chaque ouverture et déconnecte elle-même le scooter avant d'installer.",
-    "Guidage GPS : l'appli dit maintenant au scooter que le GPS du téléphone capte et que les cartes sont disponibles (comme l'appli d'origine). À réessayer avec « Essai des flèches ».",
-    "Guidage GPS : les flèches partent maintenant en petites images vers le scooter (essai). Bouton « Essai des flèches » dans l'écran Guidage GPS."
+    "Guidage GPS : l'appli dit maintenant au scooter que le GPS du téléphone capte et que les cartes sont disponibles (comme l'appli d'origine). À réessayer avec « Essai des flèches »."
   ],
   "pastille": false,
   "fichiers": []

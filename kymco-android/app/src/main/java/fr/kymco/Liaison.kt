@@ -570,7 +570,7 @@ object Liaison {
             )
         }
         val mode = if (journaliser) SequenceLink.Journal.NORMAL else SequenceLink.Journal.DISCRET
-        return envoyer("Guidage", Guidage.CMD_NAVIGATION, Protocol.ATTR_WRITE, Guidage.charge(e, idImage = idImage), mode, false)
+        return envoyer("Guidage", Guidage.CMD_NAVIGATION, Guidage.ATTRIBUT_NAVIGATION, Guidage.charge(e, idImage = idImage), mode, false)
     }
 
     /**

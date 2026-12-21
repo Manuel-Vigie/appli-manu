@@ -190,6 +190,14 @@ class GuidageTest {
     }
 
     @Test
+    fun laConsigneEstUneNotification() {
+        // Comme l'appli d'origine : UPDATE_NAVIGATION en NOTIFY (0x10), pas en écriture (0x02).
+        assertEquals(0x10, Guidage.ATTRIBUT_NAVIGATION)
+        assertTrue(Guidage.NOMS_IMAGES.size + Guidage.DECALAGE_JPEG <= Guidage.PLACES_IMAGES)
+        assertTrue(Guidage.DECALAGE_JPEG >= Guidage.NOMS_IMAGES.size)
+    }
+
+    @Test
     fun sommeDeControleCommeLAppliDOrigine() {
         // Fichier complété par des zéros jusqu'à un multiple de 4 octets avant le CRC32.
         assertEquals(0xa75d6850L, Guidage.crcScooter("abc".toByteArray()))

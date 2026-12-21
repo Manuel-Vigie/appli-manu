@@ -22,6 +22,13 @@ import kotlin.math.roundToInt
  */
 object Guidage {
     const val CMD_NAVIGATION = 0x08
+
+    /**
+     * Attribut du message 0x08 : NOTIFY (0x10), comme l'appli d'origine (`COMMAND_CODE_1_5.UPDATE_NAVIGATION`).
+     * Jusqu'à la V38 on l'envoyait en « écriture » (0x02) : le scooter accusait réception mais ignorait la consigne,
+     * d'où l'écran de guidage vide avec seulement sa cible (photo de Manuel, 21/12/2026 17:16).
+     */
+    const val ATTRIBUT_NAVIGATION = 0x10
     const val EMPLACEMENT_NAVIGATION = 0x0100
     const val PAQUET_GOOGLE_MAPS = "com.google.android.apps.maps"
 
@@ -34,7 +41,13 @@ object Guidage {
     /** Nombre de places d'images sur le scooter pendant une navigation (DEVICE_CACHE_SIZE d'origine). */
     const val PLACES_IMAGES = 72
 
-    /** Nos images de flèches, dans l'ordre de leur numéro sur le scooter (1, 2, 3…) : assets/guidage/<nom>.jpg. */
+    /** Les copies JPEG (si le scooter refusait le PNG) prennent d'autres numéros : 21 à 36. */
+    const val DECALAGE_JPEG = 20
+
+    /**
+     * Nos images de flèches, dans l'ordre de leur numéro sur le scooter (1, 2, 3…) : assets/guidage/<nom>.png (flèche
+     * bleue sur fond transparent, V39) ; <nom>.jpg en secours, sous le numéro + [DECALAGE_JPEG].
+     */
     val NOMS_IMAGES = listOf(
         "tout_droit", "droite", "gauche", "legerement_droite", "legerement_gauche", "franchement_droite",
         "franchement_gauche", "demi_tour", "rond_point", "rond_point_1", "rond_point_2", "rond_point_3", "rond_point_4",

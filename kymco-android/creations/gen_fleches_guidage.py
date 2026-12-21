@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Dessine les flèches du guidage GPS pour l'écran du scooter (V35).
 
-Chaque image fait 265 x 265 pixels (taille des vues de virage de l'appli d'origine, CAPTURE_JUNCTION_VIEW_SIZE),
-fond noir, flèche blanche, routes voisines en gris. Enregistrées en JPEG de base (pas progressif), comme les vues
-de l'appli d'origine. Sortie : app/src/main/assets/guidage/<nom>.jpg
+Chaque image fait 265 x 265 pixels (taille des vues de virage de l'appli d'origine, CAPTURE_JUNCTION_VIEW_SIZE).
+V39 : comme la flèche de l'appli d'origine (photo du 21/12/2026), flèche bleue sur fond transparent, routes voisines
+en blanc très léger : PNG RGBA <nom>.png. Une copie JPEG <nom>.jpg (fond gris foncé de la page navigation) sert de
+secours si le scooter refusait le PNG. Sortie : app/src/main/assets/guidage/
 
 Lancer depuis kymco-android/ :  python3 creations/gen_fleches_guidage.py
 Dépendances : cairocffi, Pillow.
@@ -18,25 +19,30 @@ from PIL import Image
 T = 265
 SORTIE = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "guidage")
 
-BLANC = (1, 1, 1)
-GRIS = (0.32, 0.34, 0.38)
-FOND = (0, 0, 0)
+BLANC = (0.12, 0.64, 0.96)  # la flèche : bleu de l'appli d'origine (le nom est resté)
+GRIS = (1, 1, 1, 0.22)  # routes voisines : blanc très transparent
+FOND_JPEG = (0.20, 0.21, 0.25)  # fond de la page navigation, pour la copie JPEG
 LARGE = 30  # épaisseur de la flèche
 ROUTE = 22  # épaisseur des routes voisines
 
 
 def toile():
-    s = cairo.ImageSurface(cairo.FORMAT_RGB24, T, T)
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, T, T)  # fond transparent
     c = cairo.Context(s)
-    c.set_source_rgb(*FOND)
-    c.paint()
     c.set_line_cap(cairo.LINE_CAP_ROUND)
     c.set_line_join(cairo.LINE_JOIN_ROUND)
     return s, c
 
 
-def trait(c, pts, couleur, largeur):
-    c.set_source_rgb(*couleur)
+def couleur(c, col):
+    if len(col) == 4:
+        c.set_source_rgba(*col)
+    else:
+        c.set_source_rgb(*col)
+
+
+def trait(c, pts, col, largeur):
+    couleur(c, col)
     c.set_line_width(largeur)
     c.move_to(*pts[0])
     for p in pts[1:]:
@@ -88,10 +94,13 @@ def enregistrer(s, nom):
     os.makedirs(SORTIE, exist_ok=True)
     tampon = io.BytesIO()
     s.write_to_png(tampon)
-    im = Image.open(io.BytesIO(tampon.getvalue())).convert("RGB")
-    chemin = os.path.join(SORTIE, nom + ".jpg")
-    im.save(chemin, "JPEG", quality=90, progressive=False, optimize=False, subsampling=0)
-    print(nom, os.path.getsize(chemin), "octets")
+    im = Image.open(io.BytesIO(tampon.getvalue())).convert("RGBA")
+    png = os.path.join(SORTIE, nom + ".png")
+    im.save(png, "PNG", optimize=False)
+    fond = Image.new("RGBA", im.size, tuple(int(v * 255) for v in FOND_JPEG) + (255,))
+    jpg = os.path.join(SORTIE, nom + ".jpg")
+    Image.alpha_composite(fond, im).convert("RGB").save(jpg, "JPEG", quality=90, progressive=False, optimize=False, subsampling=0)
+    print(nom, os.path.getsize(png), "octets (png)", os.path.getsize(jpg), "octets (jpg)")
 
 
 BAS = (132, 250)  # départ en bas, au milieu
@@ -143,7 +152,7 @@ def rond_point(sortie):
     # Routes de sortie possibles en gris : droite, haut, gauche.
     for a in (0, -math.pi / 2, math.pi):
         trait(c, [(cx + r * math.cos(a), cy + r * math.sin(a)), (cx + 120 * math.cos(a), cy + 120 * math.sin(a))], GRIS, ROUTE)
-    c.set_source_rgb(*GRIS)
+    couleur(c, GRIS)
     c.set_line_width(ROUTE)
     c.arc(cx, cy, r, 0, 2 * math.pi)
     c.stroke()
@@ -185,8 +194,8 @@ def sortie_autoroute(sens):
 
 def arrivee():
     s, c = toile()
-    # Drapeau à damier sur un mât.
-    c.set_source_rgb(*BLANC)
+    # Drapeau à damier sur un mât (blanc, comme un vrai drapeau ; les cases « noires » restent transparentes).
+    c.set_source_rgb(1, 1, 1)
     c.set_line_width(14)
     c.move_to(80, 240)
     c.line_to(80, 30)
