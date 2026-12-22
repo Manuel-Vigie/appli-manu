@@ -47,6 +47,9 @@ object Guidage {
     /** Numéros des images du nom de la prochaine rue (V40), utilisés à tour de rôle. */
     val PLAGE_RUES = 40..55
 
+    /** Numéros des dessins de manœuvre repris de Google Maps (V44), utilisés à tour de rôle. */
+    val PLAGE_DESSINS = 56..59
+
     /** Numéros des images de l'écran « Destination » (V40), utilisés à tour de rôle. */
     val PLAGE_RESUMES = 60..71
 
@@ -108,13 +111,15 @@ object Guidage {
         val consigne: String,
         val sortie: Int? = null,
         val reste: String? = null,
+        /** V44 : empreinte du dessin de manœuvre de Google Maps, s'il y en a un (il remplace alors notre flèche). */
+        val dessin: String? = null,
     ) {
         val arrivee: Boolean get() = fleche == Fleche.ARRIVEE
 
         /** « À droite dans 200 m », « Rond-point, 2e sortie, dans 300 m » : pour le journal et l'écran de l'appli. */
         fun resume(): String {
-            var quoi = fleche.mot.replaceFirstChar { it.uppercase() }
-            if (fleche == Fleche.ROND_POINT && sortie != null) quoi += ", " + sortie + (if (sortie == 1) "re" else "e") + " sortie,"
+            var quoi = if (dessin != null) "Flèche de Google Maps" else fleche.mot.replaceFirstChar { it.uppercase() }
+            if (dessin == null && fleche == Fleche.ROND_POINT && sortie != null) quoi += ", " + sortie + (if (sortie == 1) "re" else "e") + " sortie,"
             val d = distanceM ?: return quoi.trimEnd(',')
             return "$quoi dans " + distanceLisible(d)
         }
@@ -472,7 +477,7 @@ object Guidage {
      */
     fun aEnvoyer(avant: Etape?, apres: Etape, depuisDernierEnvoiMs: Long, ecartMs: Long = 1500L): Boolean {
         if (avant == null) return true
-        if (avant.fleche != apres.fleche || avant.consigne != apres.consigne) return true
+        if (avant.fleche != apres.fleche || avant.consigne != apres.consigne || avant.dessin != apres.dessin) return true
         if (avant.fleche.symbole(avant.distanceM) != apres.fleche.symbole(apres.distanceM)) return true
         if (avant.distanceM != apres.distanceM) return depuisDernierEnvoiMs >= ecartMs
         return depuisDernierEnvoiMs >= 10_000L

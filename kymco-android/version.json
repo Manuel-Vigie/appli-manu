@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V43",
+  "version": "V44",
   "date": "22/12/2026",
   "nouveautes": [
+    "Guidage GPS : le scooter affiche la flèche dessinée par Google Maps (virages et ronds-points).",
     "Météo : plus d'icône de pluie quand le ciel est seulement couvert. Guidage GPS : l'appli rebranche la lecture des notifications de Google Maps.",
     "Mises à jour : l'appli ne reste plus bloquée sur « Installer ». Si Android ne répond pas, elle ouvre sa fenêtre d'installation autrement.",
-    "Météo : une seule note sur le scooter au lieu de quatre. Page météo maison : même correction que pour les flèches, bouton « Envoyer ma page météo » de retour pour un nouvel essai.",
-    "Guidage GPS : le nom de la prochaine rue en haut de l'écran, et l'écran « Destination » rempli (heure d'arrivée, temps et distance restants, météo, batterie du téléphone)."
+    "Météo : une seule note sur le scooter au lieu de quatre. Page météo maison : même correction que pour les flèches, bouton « Envoyer ma page météo » de retour pour un nouvel essai."
   ],
   "pastille": false,
   "fichiers": []

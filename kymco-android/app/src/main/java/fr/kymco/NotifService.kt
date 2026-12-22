@@ -103,11 +103,18 @@ class NotifService : NotificationListenerService() {
             return false
         }
         val x = sbn.notification?.extras ?: return true
+        // V44 : la manœuvre n'est souvent donnée que par le dessin de la notification.
+        val dessin = try {
+            sbn.notification.getLargeIcon()?.loadDrawable(applicationContext)
+        } catch (e: Exception) {
+            null
+        }
         GuidageScooter.surNotification(
             applicationContext,
             x.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
             x.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
             x.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString(),
+            dessin,
         )
         return true
     }

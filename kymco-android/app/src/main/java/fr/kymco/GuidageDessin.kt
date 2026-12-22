@@ -5,9 +5,12 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -27,6 +30,9 @@ object GuidageDessin {
     private const val RUE_H = 92
     private const val ECRAN = 480
     private const val TAILLE_MAX = 40_960
+    private const val FLECHE = 265
+    private const val MARGE = 20
+    private val BLEU = Color.rgb(45, 140, 255)
 
     private fun png(b: Bitmap): ByteArray {
         val o = ByteArrayOutputStream()
@@ -55,6 +61,25 @@ object GuidageDessin {
             .build()
 
     private fun coupe(l: StaticLayout): Boolean = (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 }
+
+    /**
+     * V44 : le dessin de manœuvre de la notification de Google Maps, à la taille de nos flèches (265 x 265).
+     * S'il est sur fond transparent, il est repeint en bleu ; sinon il est gardé tel quel.
+     */
+    fun manoeuvre(source: Drawable, enJpeg: Boolean = false): ByteArray {
+        val brut = Bitmap.createBitmap(FLECHE, FLECHE, Bitmap.Config.ARGB_8888)
+        source.setBounds(MARGE, MARGE, FLECHE - MARGE, FLECHE - MARGE)
+        source.draw(Canvas(brut))
+        val fondTransparent = Color.alpha(brut.getPixel(MARGE + 1, MARGE + 1)) == 0 &&
+            Color.alpha(brut.getPixel(FLECHE - MARGE - 2, MARGE + 1)) == 0
+        val b = Bitmap.createBitmap(FLECHE, FLECHE, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        if (enJpeg) c.drawColor(Color.rgb(51, 54, 64))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (fondTransparent) p.colorFilter = PorterDuffColorFilter(BLEU, PorterDuff.Mode.SRC_IN)
+        c.drawBitmap(brut, 0f, 0f, p)
+        return if (enJpeg) jpeg(b) else png(b)
+    }
 
     /** Le nom de la prochaine rue, pour le haut de l'écran principal du guidage. */
     fun rue(nom: String, enJpeg: Boolean = false): ByteArray {

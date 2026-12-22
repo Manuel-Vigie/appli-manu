@@ -1,6 +1,9 @@
 package fr.kymco
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -99,7 +102,7 @@ object GuidageScooter {
     }
 
     /** Une notification de navigation de Google Maps vient d'arriver ou de changer (fil principal). */
-    fun surNotification(ctx: Context, titre: String?, texte: String?, sousTexte: String?) {
+    fun surNotification(ctx: Context, titre: String?, texte: String?, sousTexte: String?, dessin: Drawable? = null) {
         appli = ctx.applicationContext
         if (!Reglages.guidage(ctx) || essaiEnCours) return
         val maintenant = SystemClock.elapsedRealtime()
@@ -108,9 +111,21 @@ object GuidageScooter {
             envoyee = null
             illisibleSignale = false
             attenteSignalee = false
+            sansDessinSignale = false
             Liaison.journal("Guidage : Google Maps a démarré une navigation.")
         }
-        val e = Guidage.lire(titre, texte, sousTexte)
+        var e = Guidage.lire(titre, texte, sousTexte)
+        if (e != null && e.fleche.montrable && dessin != null) {
+            val cle = empreinte(dessin)
+            if (cle != null) {
+                dessinMaps = cle to dessin
+                e = e.copy(dessin = cle)
+            }
+        }
+        if (dessin == null && !sansDessinSignale) {
+            sansDessinSignale = true
+            Liaison.journal("Guidage : Google Maps ne donne pas de dessin de flèche, j'utilise les miennes.")
+        }
         if (e == null) {
             if (!illisibleSignale) {
                 illisibleSignale = true
@@ -149,7 +164,7 @@ object GuidageScooter {
                 aMontrer = null
                 if (!enCours) break
                 val avant = derniereMontree
-                montrer(e, avant == null || avant.fleche != e.fleche || avant.consigne != e.consigne || avant.sortie != e.sortie)
+                montrer(e, avant == null || avant.fleche != e.fleche || avant.consigne != e.consigne || avant.sortie != e.sortie || avant.dessin != e.dessin)
                 derniereMontree = e
             }
         } catch (t: Throwable) {
@@ -164,6 +179,45 @@ object GuidageScooter {
     }
 
     @Volatile private var derniereMontree: Guidage.Etape? = null
+
+    // V44 : le dessin de manœuvre de Google Maps (empreinte, image) et ceux déjà sur le scooter.
+    @Volatile private var dessinMaps: Pair<String, Drawable>? = null
+    @Volatile private var sansDessinSignale = false
+    private val dessins = LinkedHashMap<String, Int>()
+    private var prochainDessin = 0
+
+    /** Empreinte d'un dessin (sur une petite copie) : deux manœuvres différentes donnent deux empreintes. */
+    private fun empreinte(d: Drawable): String? = try {
+        val b = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 48, 48)
+        d.draw(Canvas(b))
+        val pixels = IntArray(48 * 48)
+        b.getPixels(pixels, 0, 48, 0, 0, 48, 48)
+        Integer.toHexString(pixels.contentHashCode())
+    } catch (t: Throwable) {
+        null
+    }
+
+    /** Le dessin de Google Maps sur le scooter (envoyé si besoin) : son numéro, ou 0. */
+    private fun imageDessin(cle: String): Int {
+        dessins[cle]?.let { return it }
+        if (refusExtras >= REFUS_EXTRAS_MAX) return 0
+        val (actuelle, source) = dessinMaps ?: return 0
+        if (actuelle != cle) return 0
+        val octets = try {
+            GuidageDessin.manoeuvre(source, pngRefuse)
+        } catch (t: Throwable) {
+            Liaison.journal("Guidage : flèche de Google Maps non dessinée (" + t.javaClass.simpleName + ").")
+            return 0
+        }
+        val places = Guidage.PLAGE_DESSINS.last - Guidage.PLAGE_DESSINS.first + 1
+        val n = Guidage.PLAGE_DESSINS.first + prochainDessin
+        prochainDessin = (prochainDessin + 1) % places
+        dessins.entries.removeAll { it.value == n }
+        if (!envoyerExtra(n, "maps." + (if (pngRefuse) "jpg" else "png"), octets)) return 0
+        dessins[cle] = n
+        return n
+    }
 
     /** La notification de navigation de Google Maps a disparu : navigation finie, on ferme la page navigation. */
     fun finNavigation() {
@@ -196,8 +250,9 @@ object GuidageScooter {
         }
         if (!ouverte && !ouvrir()) return false
         if (SystemClock.elapsedRealtime() - dernierEtat >= INTERVALLE_ETAT_MS) envoyerEtat()
-        var id = 0
-        val nom = Guidage.nomImage(e)
+        var id = e.dessin?.let { imageDessin(it) } ?: 0
+        // Sans dessin de Google Maps (ou s'il n'a pas pu partir) : nos flèches.
+        val nom = if (id == 0) Guidage.nomImage(e) else null
         if (nom != null && Guidage.idImage(nom) > 0) {
             id = image(nom)
             if (id == 0 && !pngRefuse && dernierCodeRefus == Transfert.REPONSE_DONNEES_INCORRECTES) {
@@ -323,6 +378,8 @@ object GuidageScooter {
         dernierCodeRefus = 0
         rues.clear()
         prochaineRue = 0
+        dessins.clear()
+        prochainDessin = 0
         prochainResume = 0
         idResume = 0
         contenuResume = null

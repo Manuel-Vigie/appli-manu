@@ -286,4 +286,11 @@ class GuidageTest {
         assertTrue(vues.containsAll(listOf(Fleche.TOUT_DROIT, Fleche.DROITE, Fleche.GAUCHE, Fleche.DEMI_TOUR, Fleche.ROND_POINT)))
         assertTrue(Guidage.etapesEssai().all { it.fleche.montrable })
     }
+
+    @Test
+    fun unNouveauDessinDeGoogleMapsPartToutDeSuite() {
+        val avant = Guidage.Etape(Guidage.Fleche.TOUT_DROIT, 200, "Rue X", dessin = "a")
+        org.junit.Assert.assertTrue(Guidage.aEnvoyer(avant, avant.copy(dessin = "b"), 0L))
+        org.junit.Assert.assertFalse(Guidage.aEnvoyer(avant, avant, 0L))
+    }
 }
