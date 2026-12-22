@@ -81,6 +81,30 @@ object Meteo {
         else -> CIEL_INCONNU
     }
 
+    /** En dessous de ce risque de pluie (%), une heure annoncée « pluie » est montrée « très nuageux » (V43). */
+    const val RISQUE_PLUIE_MIN = 50
+
+    /**
+     * Ciel d'une heure à venir (V43, Manuel : « il m'annonce de la pluie alors qu'il ne pleut pas de la journée ») :
+     * le code du service météo annonce une petite pluie dès qu'un peu d'eau est possible ; si le risque de pluie est
+     * faible (moins de 50 %), on montre « très nuageux ». Risque inconnu (-1) : le code tel quel.
+     */
+    fun cielPrevu(wmo: Int, risquePluie: Int): Int {
+        val c = cielDepuisWmo(wmo)
+        val pluie = c == CIEL_PLUIE_LEGERE || c == CIEL_PLUIE
+        return if (pluie && risquePluie in 0 until RISQUE_PLUIE_MIN) CIEL_TRES_NUAGEUX else c
+    }
+
+    /**
+     * Ciel de maintenant (V43) : un code de pluie alors que le service ne mesure pas d'eau tombée (moins de 0,1 mm)
+     * devient « très nuageux ». Quantité inconnue (négative) : le code tel quel.
+     */
+    fun cielActuel(wmo: Int, pluieMm: Double): Int {
+        val c = cielDepuisWmo(wmo)
+        val pluie = c == CIEL_PLUIE_LEGERE || c == CIEL_PLUIE
+        return if (pluie && pluieMm >= 0.0 && pluieMm < 0.1) CIEL_TRES_NUAGEUX else c
+    }
+
     fun nomCiel(ciel: Int): String = when (ciel) {
         CIEL_CLAIR -> "Dégagé"
         CIEL_PEU_NUAGEUX -> "Peu nuageux"
@@ -139,12 +163,31 @@ object Meteo {
     }
 
     /** Les données de la commande « météo » (51 octets). */
+    /**
+     * Code de ciel « maintenant » tel qu'on l'envoie au scooter (V43). Essai du 22/12/2026 : code 5 (très nuageux)
+     * envoyé, le scooter a dessiné sa grande icône de **pluie**. Sa grande icône suit sans doute un autre ordre (celui des
+     * pages de l'appli d'origine : dégagé, peu nuageux, plutôt nuageux, couvert, pluie faible, pluie, orage, neige,
+     * brouillard). On n'envoie donc que des codes qui donnent la bonne image dans les deux ordres : très nuageux → 2
+     * (un nuage), pluie faible → 4 (une pluie). Brouillard et neige restent tels quels (pas encore vérifiés).
+     */
+    fun codeMaintenant(ciel: Int): Int = when (ciel) {
+        CIEL_TRES_NUAGEUX -> CIEL_NUAGEUX
+        CIEL_PLUIE_LEGERE -> CIEL_PLUIE
+        else -> ciel
+    }
+
+    /**
+     * Code de ciel d'une prévision (V43) : la bande « 3H FORECAST » suit bien nos codes (5 a donné soleil et nuage,
+     * 3 une averse) ; « très nuageux » part en 2 (nuageux, sans soleil), plus juste pour un ciel couvert.
+     */
+    fun codePrevision(ciel: Int): Int = if (ciel == CIEL_TRES_NUAGEUX) CIEL_NUAGEUX else ciel
+
     fun charge(d: Donnees): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(lieu(d.lieu))
         out.write(court(d.air))
         out.write(court(fahrenheit(d.maintenant.tempC)))
-        out.write(court(d.maintenant.ciel))
+        out.write(court(codeMaintenant(d.maintenant.ciel)))
         for (i in 0 until PREVISIONS) {
             val p = d.suivantes.getOrNull(i)
             if (p == null) {
@@ -152,7 +195,7 @@ object Meteo {
                 out.write(court(INCONNU))
             } else {
                 out.write(court(fahrenheit(p.tempC)))
-                out.write(court(p.ciel))
+                out.write(court(codePrevision(p.ciel)))
             }
         }
         return out.toByteArray()
@@ -168,7 +211,7 @@ object Meteo {
      */
     fun prochainesHeures(heures: List<Horaire>, maintenant: String, n: Int): List<Prevision> =
         heures.filter { it.heure > maintenant }.take(n)
-            .map { Prevision(it.tempC, cielDepuisWmo(it.wmo), it.heure, it.pluie, it.rafales, it.jour) }
+            .map { Prevision(it.tempC, cielPrevu(it.wmo, it.pluie), it.heure, it.pluie, it.rafales, it.jour) }
 
     /** Une phrase pour l'écran : « 6 °C, nuageux ». */
     fun resume(p: Prevision): String = p.tempC.roundToInt().toString() + " °C, " + nomCiel(p.ciel).lowercase()

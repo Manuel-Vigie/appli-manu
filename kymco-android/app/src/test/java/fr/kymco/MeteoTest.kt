@@ -20,6 +20,48 @@ class MeteoTest {
     }
 
     @Test
+    fun codesEnvoyesAuScooter() {
+        // Essai du 22/12 : 5 (très nuageux) a donné une grande icône de pluie ; on envoie 2 à la place.
+        assertEquals(Meteo.CIEL_NUAGEUX, Meteo.codeMaintenant(Meteo.CIEL_TRES_NUAGEUX))
+        assertEquals(Meteo.CIEL_PLUIE, Meteo.codeMaintenant(Meteo.CIEL_PLUIE_LEGERE))
+        assertEquals(Meteo.CIEL_CLAIR, Meteo.codeMaintenant(Meteo.CIEL_CLAIR))
+        assertEquals(Meteo.CIEL_ORAGE, Meteo.codeMaintenant(Meteo.CIEL_ORAGE))
+        assertEquals(Meteo.CIEL_NUAGEUX, Meteo.codePrevision(Meteo.CIEL_TRES_NUAGEUX))
+        assertEquals(Meteo.CIEL_PLUIE_LEGERE, Meteo.codePrevision(Meteo.CIEL_PLUIE_LEGERE))
+        val d = Meteo.Donnees(
+            "Aix-en-Provence", 50, Meteo.Prevision(7.0, Meteo.CIEL_TRES_NUAGEUX),
+            listOf(Meteo.Prevision(8.0, Meteo.CIEL_TRES_NUAGEUX), Meteo.Prevision(10.0, Meteo.CIEL_PLUIE_LEGERE)),
+        )
+        val m = Meteo.charge(d)
+        assertArrayEquals(Meteo.court(Meteo.CIEL_NUAGEUX), m.copyOfRange(37, 39))
+        assertArrayEquals(Meteo.court(Meteo.CIEL_NUAGEUX), m.copyOfRange(41, 43))
+        assertArrayEquals(Meteo.court(Meteo.CIEL_PLUIE_LEGERE), m.copyOfRange(45, 47))
+    }
+
+    @Test
+    fun pasDePluieSansRisqueNiEau() {
+        // Heure à venir : pluie seulement si le risque atteint 50 %.
+        assertEquals(Meteo.CIEL_TRES_NUAGEUX, Meteo.cielPrevu(51, 23))
+        assertEquals(Meteo.CIEL_TRES_NUAGEUX, Meteo.cielPrevu(61, 49))
+        assertEquals(Meteo.CIEL_PLUIE_LEGERE, Meteo.cielPrevu(61, 50))
+        assertEquals(Meteo.CIEL_PLUIE, Meteo.cielPrevu(63, 80))
+        assertEquals(Meteo.CIEL_PLUIE_LEGERE, Meteo.cielPrevu(51, -1))
+        assertEquals(Meteo.CIEL_NUAGEUX, Meteo.cielPrevu(2, 90))
+        assertEquals(Meteo.CIEL_ORAGE, Meteo.cielPrevu(95, 10))
+        // Maintenant : pluie seulement si de l'eau tombe.
+        assertEquals(Meteo.CIEL_TRES_NUAGEUX, Meteo.cielActuel(51, 0.0))
+        assertEquals(Meteo.CIEL_PLUIE_LEGERE, Meteo.cielActuel(51, 0.2))
+        assertEquals(Meteo.CIEL_PLUIE_LEGERE, Meteo.cielActuel(51, -1.0))
+        assertEquals(Meteo.CIEL_TRES_NUAGEUX, Meteo.cielActuel(3, 0.0))
+        // Dans la liste des heures.
+        val h = listOf(
+            Meteo.Horaire("2026-12-18T11:00", 10.0, 61, 23),
+            Meteo.Horaire("2026-12-18T15:00", 12.0, 61, 65),
+        )
+        assertEquals(listOf(Meteo.CIEL_TRES_NUAGEUX, Meteo.CIEL_PLUIE_LEGERE), Meteo.prochainesHeures(h, "2026-12-18T10:00", 2).map { it.ciel })
+    }
+
+    @Test
     fun fahrenheit() {
         assertEquals(32, Meteo.fahrenheit(0.0))
         assertEquals(212, Meteo.fahrenheit(100.0))

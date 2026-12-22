@@ -415,6 +415,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         // La liaison a pu continuer sans l'écran : on se remet à jour.
         Liaison.ecoute = this
         MiseAJour.ecoute = this
+        NotifService.rebrancher(this)
         majAffichageMiseAJour()
         installerSiPret()
         MiseAJour.verifierSiBesoin(this)

@@ -62,14 +62,15 @@ object MeteoReseau {
         val j = JSONObject(
             lire(
                 PREVISION + position +
-                    "&current=temperature_2m,weather_code,is_day,wind_gusts_10m" +
+                    "&current=temperature_2m,weather_code,precipitation,is_day,wind_gusts_10m" +
                     "&hourly=temperature_2m,weather_code,precipitation_probability,wind_gusts_10m,is_day" +
                     "&forecast_days=2&timezone=auto&wind_speed_unit=kmh",
             ),
         )
         val cur = j.getJSONObject("current")
         val maintenant = Meteo.Prevision(
-            cur.getDouble("temperature_2m"), Meteo.cielDepuisWmo(cur.getInt("weather_code")),
+            cur.getDouble("temperature_2m"),
+            Meteo.cielActuel(cur.getInt("weather_code"), if (cur.isNull("precipitation")) -1.0 else cur.optDouble("precipitation", -1.0)),
             cur.optString("time", ""), -1,
             if (cur.isNull("wind_gusts_10m")) -1 else cur.optDouble("wind_gusts_10m", -1.0).roundToInt(),
             cur.optInt("is_day", 1) != 0,

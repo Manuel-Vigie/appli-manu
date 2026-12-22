@@ -1,7 +1,6 @@
 package fr.kymco
 
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -123,16 +122,17 @@ class GuidageActivity : Activity() {
         super.onPause()
     }
 
-    private fun accesDonne(): Boolean {
-        val liste = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
-        val moi = ComponentName(this, NotifService::class.java).flattenToString()
-        return liste.split(':').any { it == moi }
-    }
+    private fun accesDonne(): Boolean = NotifService.accesDonne(this)
 
     private fun majAcces() {
         val ok = accesDonne()
-        etatAcces.text = if (ok) "Donné : l'appli peut lire les consignes de Google Maps." else "Pas encore donné : sans lui, pas de guidage."
-        etatAcces.setTextColor(if (ok) Palette.vert else Palette.ambre)
+        if (ok) NotifService.rebrancher(this)
+        etatAcces.text = when {
+            !ok -> "Pas encore donné : sans lui, pas de guidage."
+            NotifService.branche -> "Donné : l'appli lit les consignes de Google Maps."
+            else -> "Donné, mais Android ne passe pas encore les notifications à l'appli. Si ça dure, éteignez puis rallumez l'accès."
+        }
+        etatAcces.setTextColor(if (ok && NotifService.branche) Palette.vert else Palette.ambre)
         toucheAcces.visibility = if (ok) View.GONE else View.VISIBLE
     }
 

@@ -100,6 +100,7 @@ class VeilleService : Service() {
     override fun onCreate() {
         super.onCreate()
         Liaison.init(applicationContext)
+        NotifService.rebrancher(applicationContext)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -62,6 +62,7 @@ object GuidageScooter {
     @Volatile private var dernierEnvoi = 0L
     @Volatile private var envoyee: Guidage.Etape? = null
     @Volatile private var illisibleSignale = false
+    @Volatile private var attenteSignalee = false
 
     // Seulement sur le fil du guidage.
     @Volatile private var ouverte = false
@@ -106,6 +107,7 @@ object GuidageScooter {
             enCours = true
             envoyee = null
             illisibleSignale = false
+            attenteSignalee = false
             Liaison.journal("Guidage : Google Maps a démarré une navigation.")
         }
         val e = Guidage.lire(titre, texte, sousTexte)
@@ -121,7 +123,14 @@ object GuidageScooter {
         }
         derniere = e
         derniereHeure = maintenant
-        if (!Liaison.connecte() || !e.fleche.montrable) return
+        if (!Liaison.connecte()) {
+            if (!attenteSignalee) {
+                attenteSignalee = true
+                Liaison.journal("Guidage : le scooter n'est pas connecté, j'attends la liaison pour envoyer les flèches.")
+            }
+            return
+        }
+        if (!e.fleche.montrable) return
         if (!Guidage.aEnvoyer(envoyee, e, maintenant - dernierEnvoi)) return
         dernierEnvoi = maintenant
         envoyee = e

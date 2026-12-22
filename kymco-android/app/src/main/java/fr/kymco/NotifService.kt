@@ -1,7 +1,10 @@
 package fr.kymco
 
 import android.app.Notification
+import android.content.ComponentName
+import android.content.Context
 import android.content.pm.PackageManager
+import android.provider.Settings
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Telephony
@@ -15,10 +18,55 @@ import android.service.notification.StatusBarNotification
  */
 class NotifService : NotificationListenerService() {
     private val doublons = Messages.Doublons()
+    private var mapsSansNavigationSignale = false
+
+    companion object {
+        /** Vrai quand Android nous passe bien les notifications (V43). */
+        @Volatile var branche = false
+            private set
+
+        /** L'« Accès aux notifications » est-il donné à l'appli ? */
+        fun accesDonne(ctx: Context): Boolean {
+            val liste = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
+            val moi = ComponentName(ctx, NotifService::class.java).flattenToString()
+            return liste.split(':').any { it == moi }
+        }
+
+        /**
+         * V43 : après une mise à jour ou un « Forcer l'arrêt », Android (surtout ColorOS) peut oublier de rebrancher la
+         * lecture des notifications, même avec l'accès donné : plus de guidage ni de SMS, sans rien dire.
+         * On lui demande de la rebrancher (sans effet si elle l'est déjà).
+         */
+        fun rebrancher(ctx: Context) {
+            if (branche || !accesDonne(ctx)) return
+            try {
+                requestRebind(ComponentName(ctx, NotifService::class.java))
+            } catch (e: Exception) {
+                // rien : on réessaiera à la prochaine ouverture
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         Liaison.init(applicationContext)
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        branche = true
+        Liaison.journal("Lecture des notifications prête (guidage GPS, SMS, applis).")
+    }
+
+    override fun onListenerDisconnected() {
+        branche = false
+        Liaison.journal("Lecture des notifications coupée par Android : je demande à la rebrancher.")
+        try {
+            requestRebind(ComponentName(this, NotifService::class.java))
+        } catch (e: Exception) {
+            // rien
+        }
+        super.onListenerDisconnected()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -47,7 +95,13 @@ class NotifService : NotificationListenerService() {
 
     /** Guidage (V33) : la consigne de Google Maps part vers le scooter, pas comme une note. Vrai si c'était elle. */
     private fun guidage(sbn: StatusBarNotification): Boolean {
-        if (!estNavigation(sbn)) return false
+        if (!estNavigation(sbn)) {
+            if (sbn.packageName == Guidage.PAQUET_GOOGLE_MAPS && !mapsSansNavigationSignale) {
+                mapsSansNavigationSignale = true
+                Liaison.journal("Guidage : une notification de Google Maps vue, mais ce n'est pas une navigation (ignorée).")
+            }
+            return false
+        }
         val x = sbn.notification?.extras ?: return true
         GuidageScooter.surNotification(
             applicationContext,
