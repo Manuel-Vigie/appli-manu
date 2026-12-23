@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""Dessine les flèches du guidage GPS pour l'écran du scooter (V35).
+"""Dessine les flèches du guidage GPS pour l'écran du scooter (V35, V39, V49).
 
 Chaque image fait 265 x 265 pixels (taille des vues de virage de l'appli d'origine, CAPTURE_JUNCTION_VIEW_SIZE).
-V39 : comme la flèche de l'appli d'origine (photo du 21/12/2026), flèche bleue sur fond transparent, routes voisines
-en blanc très léger : PNG RGBA <nom>.png. Une copie JPEG <nom>.jpg (fond gris foncé de la page navigation) sert de
-secours si le scooter refusait le PNG. Sortie : app/src/main/assets/guidage/
 
-Lancer depuis kymco-android/ :  python3 creations/gen_fleches_guidage.py
-Dépendances : cairocffi, Pillow.
+V49 (par défaut) : les **masques** des flèches, app/src/main/assets/guidage/masques/<nom>.png (blanc, la transparence
+seule compte : route à suivre opaque, routes voisines à 45 %), un peu réduits pour laisser la place au contour et à
+l'ombre. L'appli les habille elle-même (relief, contour, ombre : Habillage.kt), comme les dessins de Google Maps.
+Et le **drapeau d'arrivée**, dessiné ici tout habillé : arrivee.png (fond transparent) et arrivee.jpg (secours).
+
+V39 (option --secours) : les anciennes flèches plates (bleu sur fond transparent, routes voisines en blanc très léger),
+<nom>.png et <nom>.jpg, que l'appli envoie encore si l'habillage échouait.
+
+Lancer depuis kymco-android/ :  python3 creations/gen_fleches_guidage.py [--secours]
+Dépendances : cairocffi, numpy, Pillow.
 """
 import io
 import math
 import os
+import sys
 
 import cairocffi as cairo
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter
 
 T = 265
 SORTIE = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "guidage")
@@ -26,11 +33,19 @@ LARGE = 30  # épaisseur de la flèche
 ROUTE = 22  # épaisseur des routes voisines
 
 
+# V49 : réduction des masques (place pour le contour, la tranche et l'ombre ajoutés par l'appli) ; None = taille réelle.
+REDUCTION = None
+
+
 def toile():
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, T, T)  # fond transparent
     c = cairo.Context(s)
     c.set_line_cap(cairo.LINE_CAP_ROUND)
     c.set_line_join(cairo.LINE_JOIN_ROUND)
+    if REDUCTION is not None:
+        c.translate(T / 2, T / 2 - 4)
+        c.scale(REDUCTION, REDUCTION)
+        c.translate(-T / 2, -T / 2)
     return s, c
 
 
@@ -231,6 +246,104 @@ DESSINS = {
     "arrivee": arrivee,
 }
 
+# ---------------------------------------------------------------------------------------------- V49
+
+def masques():
+    """Masques des flèches : la route à suivre en rouge, les routes voisines en vert, puis une seule transparence."""
+    global BLANC, GRIS, REDUCTION
+    avant = (BLANC, GRIS, REDUCTION)
+    BLANC, GRIS, REDUCTION = (1, 0, 0), (0, 1, 0, 1), 0.86
+    dossier = os.path.join(SORTIE, "masques")
+    os.makedirs(dossier, exist_ok=True)
+    try:
+        for nom, f in DESSINS.items():
+            if nom == "arrivee":
+                continue
+            s = f()
+            s.flush()
+            a = np.frombuffer(bytes(s.get_data()), np.uint8).reshape(T, T, 4).astype(np.float32) / 255  # BGRA prémultiplié
+            route, voisines = a[:, :, 2], np.clip(a[:, :, 2] + a[:, :, 1], 0, 1)
+            alpha = np.maximum(route, 0.45 * voisines)
+            im = np.zeros((T, T, 4), np.uint8)
+            im[:, :, :3] = 255
+            im[:, :, 3] = (alpha * 255 + 0.5).astype(np.uint8)
+            chemin = os.path.join(dossier, nom + ".png")
+            Image.fromarray(im, "RGBA").save(chemin, "PNG", optimize=False)
+            print("masque", nom, os.path.getsize(chemin), "octets")
+    finally:
+        BLANC, GRIS, REDUCTION = avant
+
+
+def drapeau():
+    """Drapeau d'arrivée habillé comme les flèches : damier qui flotte, mât bleu, contour blanc, ombre douce."""
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, T, T)
+    c = cairo.Context(s)
+    c.translate(T / 2, T / 2 - 4)
+    c.scale(0.86, 0.86)
+    c.translate(-T / 2, -T / 2)
+    g = cairo.LinearGradient(0, 40, 0, 240)
+    g.add_color_stop_rgb(0, 0.36, 0.89, 1.0)
+    g.add_color_stop_rgb(1, 0.09, 0.42, 0.98)
+    c.set_source(g)
+    c.set_line_width(13)
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    c.move_to(76, 238)
+    c.line_to(76, 36)
+    c.stroke()
+    c.arc(76, 30, 10, 0, 2 * math.pi)
+    c.fill()
+    x0, y0, l, h, n, m, amplitude = 82, 42, 132, 92, 6, 4, 8
+
+    def point(u, v):
+        return x0 + u * l, y0 + v * h + amplitude * math.sin(2 * math.pi * u) * (0.35 + 0.65 * u)
+
+    for i in range(n):
+        for j in range(m):
+            c.new_path()
+            for k in range(9):
+                c.line_to(*point((i + k / 8) / n, j / m))
+            for k in range(8, -1, -1):
+                c.line_to(*point((i + k / 8) / n, (j + 1) / m))
+            c.close_path()
+            if (i + j) % 2 == 0:
+                c.set_source_rgb(0.11, 0.14, 0.22)
+            else:
+                c.set_source_rgb(0.97, 0.98, 1.0)
+            c.fill()
+    s.flush()
+    a = np.frombuffer(bytes(s.get_data()), np.uint8).reshape(T, T, 4).astype(np.float32) / 255
+    al = a[..., 3]
+    rgb = np.where(al[..., None] > 0, a[..., [2, 1, 0]] / np.maximum(al[..., None], 1e-6), 0)
+
+    def flou(x, r):
+        return np.asarray(Image.fromarray((x * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), np.float32) / 255
+
+    def poser(fond_rgb, fond_a, couleur, alpha):
+        total = alpha + fond_a * (1 - alpha)
+        mel = (couleur * alpha[..., None] + fond_rgb * (fond_a * (1 - alpha))[..., None]) / np.maximum(total[..., None], 1e-6)
+        return np.where(total[..., None] > 0, mel, 0), total
+
+    out = np.zeros((T, T, 3), np.float32)
+    opa = np.zeros((T, T), np.float32)
+    ombre = np.roll(np.roll(flou(al, 4.5), 7, 0), 4, 1)
+    out, opa = poser(out, opa, np.broadcast_to(np.array([0.03, 0.05, 0.13], np.float32), (T, T, 3)), ombre * 0.5)
+    contour = np.clip((flou(al, 2.6) - 0.045) / 0.07, 0, 1)
+    contour = np.maximum(contour * contour * (3 - 2 * contour), al)
+    out, opa = poser(out, opa, np.ones((T, T, 3), np.float32), contour)
+    out, opa = poser(out, opa, rgb, al)
+    im = Image.fromarray(np.concatenate([out * 255, opa[..., None] * 255], 2).clip(0, 255).astype(np.uint8), "RGBA")
+    png = os.path.join(SORTIE, "arrivee.png")
+    im.save(png, "PNG", optimize=False)
+    fond = Image.new("RGBA", im.size, tuple(int(v * 255) for v in FOND_JPEG) + (255,))
+    jpg = os.path.join(SORTIE, "arrivee.jpg")
+    Image.alpha_composite(fond, im).convert("RGB").save(jpg, "JPEG", quality=90, progressive=False, optimize=False, subsampling=0)
+    print("drapeau", os.path.getsize(png), "octets (png)", os.path.getsize(jpg), "octets (jpg)")
+
+
 if __name__ == "__main__":
-    for nom, f in DESSINS.items():
-        enregistrer(f(), nom)
+    if "--secours" in sys.argv:
+        for nom, f in DESSINS.items():
+            if nom != "arrivee":
+                enregistrer(f(), nom)
+    masques()
+    drapeau()

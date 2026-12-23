@@ -72,8 +72,10 @@ object Guidage {
     val PLAGE_RESUMES = 60..63
 
     /**
-     * Nos images de flèches, dans l'ordre de leur numéro sur le scooter (1, 2, 3…) : assets/guidage/<nom>.png (flèche
-     * bleue sur fond transparent, V39) ; <nom>.jpg en secours, sous le numéro + [DECALAGE_JPEG].
+     * Nos images de flèches, dans l'ordre de leur numéro sur le scooter (1, 2, 3…). V49 : habillées sur le téléphone à
+     * partir de assets/guidage/masques/<nom>.png ([GuidageDessin.fleche]) ; en PNG sur fond transparent, ou en JPEG
+     * sous le numéro + [DECALAGE_JPEG] si le scooter refuse les PNG. Les anciennes flèches plates (V39),
+     * assets/guidage/<nom>.png et .jpg, restent en secours.
      */
     val NOMS_IMAGES = listOf(
         "tout_droit", "droite", "gauche", "legerement_droite", "legerement_gauche", "franchement_droite",
@@ -329,16 +331,57 @@ object Guidage {
     }
 
     /**
-     * Les lignes de l'écran « Destination », comme l'appli d'origine : arrivée, temps restant, distance, météo,
-     * batterie du téléphone. Les valeurs inconnues sont remplacées par un tiret.
+     * V49 : le contenu de l'écran « Destination » : heure d'arrivée, temps et distance restants (textes de Google Maps),
+     * température (« 14° ») et ciel (code de [Meteo]), batterie du téléphone (%), avancement du trajet (%, par pas de 5),
+     * et nuit (version sombre). Deux contenus égaux donnent la même image : elle n'est pas renvoyée.
      */
-    fun lignesResume(t: Trajet, meteo: String?, batterie: Int?): List<Pair<String, String>> = listOf(
-        "Arrivée" to (t.arrivee ?: "–"),
-        "Temps restant" to (t.duree ?: "–"),
-        "Distance" to (t.distance ?: "–"),
-        "Météo" to (meteo ?: "–"),
-        "Batterie du tél." to (if (batterie != null && batterie in 0..100) "$batterie %" else "–"),
+    data class Resume(
+        val arrivee: String?,
+        val duree: String?,
+        val distance: String?,
+        val temperature: String?,
+        val ciel: Int?,
+        val batterie: Int?,
+        val avancement: Int?,
+        val nuit: Boolean,
     )
+
+    /** L'écran « Destination » à partir du sous-texte de Google Maps et du reste ; une batterie hors de 0 à 100 % est ignorée. */
+    fun resume(t: Trajet, temperature: String?, ciel: Int?, batterie: Int?, avancement: Int?, nuit: Boolean): Resume =
+        Resume(t.arrivee, t.duree, t.distance, temperature, ciel, batterie?.takeIf { it in 0..100 }, avancement, nuit)
+
+    /**
+     * V49 : l'avancement du trajet en %, par pas de 5 (l'anneau de l'écran Destination) : la part faite de la plus grande
+     * distance restante vue depuis le départ. Null si l'une des deux est inconnue.
+     */
+    fun avancement(resteM: Int?, departM: Int?): Int? {
+        if (resteM == null || departM == null || departM <= 0) return null
+        val fait = (1.0 - resteM.toDouble() / departM).coerceIn(0.0, 1.0)
+        return (Math.round(fait * 20) * 5).toInt()
+    }
+
+    /**
+     * V49 : une valeur de l'écran Destination coupée en morceaux, chiffres (vrai : en gras) et le reste (unités, en
+     * petit) : « 1 h 05 min » → « 1 », « h », « 05 », « min » (les espaces restent avec les unités). Le signe moins
+     * d'une température et le « ° » vont avec les chiffres.
+     */
+    fun morceauxValeur(texte: String): List<Pair<String, Boolean>> {
+        val morceaux = ArrayList<Pair<String, Boolean>>()
+        val courant = StringBuilder()
+        var chiffres = false
+        for ((i, ch) in texte.withIndex()) {
+            val signe = (ch == '-' || ch == '−') && texte.getOrNull(i + 1)?.isDigit() == true && !chiffres
+            val estChiffre = ch.isDigit() || signe || ((ch == ',' || ch == '.' || ch == '°') && chiffres && courant.isNotEmpty())
+            if (courant.isNotEmpty() && estChiffre != chiffres) {
+                morceaux.add(courant.toString() to chiffres)
+                courant.clear()
+            }
+            chiffres = estChiffre
+            courant.append(ch)
+        }
+        if (courant.isNotEmpty()) morceaux.add(courant.toString() to chiffres)
+        return morceaux
+    }
 
     /**
      * Retire d'un fichier PNG les blocs IDAT vides (longueur 0), comme l'appli d'origine

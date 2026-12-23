@@ -3,6 +3,7 @@ package fr.kymco
 import fr.kymco.Guidage.Fleche
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -214,10 +215,41 @@ class GuidageTest {
         assertEquals(Guidage.Trajet("16:47", null, null), Guidage.trajet("Arrivée à 16:47"))
         assertEquals(Guidage.Trajet(null, "3 min", "800 m"), Guidage.trajet("3 min · 800 m"))
         assertEquals(Guidage.Trajet(null, null, null), Guidage.trajet(null))
-        val l = Guidage.lignesResume(Guidage.trajet("8 min · 2,1 km · Arrivée à 17:16"), "13° dégagé", 19)
-        assertEquals(listOf("Arrivée", "Temps restant", "Distance", "Météo", "Batterie du tél."), l.map { it.first })
-        assertEquals(listOf("17:16", "8 min", "2,1 km", "13° dégagé", "19 %"), l.map { it.second })
-        assertEquals("–", Guidage.lignesResume(Guidage.trajet(null), null, null)[0].second)
+        val r = Guidage.resume(Guidage.trajet("8 min · 2,1 km · Arrivée à 17:16"), "13°", Meteo.CIEL_CLAIR, 19, 40, false)
+        assertEquals(Guidage.Resume("17:16", "8 min", "2,1 km", "13°", Meteo.CIEL_CLAIR, 19, 40, false), r)
+        val vide = Guidage.resume(Guidage.trajet(null), null, null, 140, null, true)
+        assertNull(vide.arrivee)
+        assertNull(vide.batterie)
+        assertTrue(vide.nuit)
+        // Même contenu, même image : rien à renvoyer.
+        assertEquals(r, Guidage.resume(Guidage.trajet("8 min · 2,1 km · Arrivée à 17:16"), "13°", Meteo.CIEL_CLAIR, 19, 40, false))
+        assertNotEquals(r, r.copy(nuit = true))
+    }
+
+    @Test
+    fun avancementDuTrajet() {
+        assertNull(Guidage.avancement(null, 5000))
+        assertNull(Guidage.avancement(2000, null))
+        assertNull(Guidage.avancement(2000, 0))
+        assertEquals(0, Guidage.avancement(6400, 6400))
+        assertEquals(60, Guidage.avancement(2500, 6400)) // 61 % fait : arrondi à 5 près
+        assertEquals(100, Guidage.avancement(0, 6400))
+        assertEquals(0, Guidage.avancement(7000, 6400)) // plus loin qu'au départ (nouveau calcul) : rien de fait
+        // Les distances de Google Maps se lisent comme celles des consignes.
+        assertEquals(6400, Guidage.distance("6,4 km"))
+        assertEquals(800, Guidage.distance("800 m"))
+    }
+
+    @Test
+    fun morceauxDesValeurs() {
+        assertEquals(listOf("12" to true, " min" to false), Guidage.morceauxValeur("12 min"))
+        assertEquals(listOf("1" to true, " h " to false, "05" to true, " min" to false), Guidage.morceauxValeur("1 h 05 min"))
+        assertEquals(listOf("6,4" to true, " km" to false), Guidage.morceauxValeur("6,4 km"))
+        assertEquals(listOf("14°" to true), Guidage.morceauxValeur("14°"))
+        assertEquals(listOf("64" to true, " %" to false), Guidage.morceauxValeur("64 %"))
+        assertEquals(listOf("–" to false), Guidage.morceauxValeur("–"))
+        assertEquals(listOf("-3°" to true), Guidage.morceauxValeur("-3°"))
+        assertEquals(listOf("2,1" to true, " km" to false), Guidage.morceauxValeur("2,1 km"))
     }
 
     private fun bloc(type: String, data: ByteArray): ByteArray {

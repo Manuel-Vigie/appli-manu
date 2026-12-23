@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /**
  * Le lien entre Google Maps et l'écran du scooter : `NotifService` passe ici chaque notification de navigation de
@@ -89,7 +90,9 @@ object GuidageScooter {
     private val occupees = HashSet<Int>()
     private var nuitEnvoyee: Boolean? = null
     private var idResume = 0
-    private var contenuResume: List<Pair<String, String>>? = null
+    private var contenuResume: Guidage.Resume? = null
+    /** V49 : la plus grande distance restante vue depuis le départ (mètres), pour l'anneau d'avancement. */
+    private var departM: Int? = null
     private var dernierResume = 0L
     private const val INTERVALLE_RESUME_MS = 30_000L
     /** Refus des images de rues et de l'écran Destination : comptés à part, pour ne jamais priver des flèches. */
@@ -336,12 +339,12 @@ object GuidageScooter {
         attendreLienLibre(2000)
         val ok = Liaison.envoyerGuidage(e, journal, id, idRue, idResume, idActuelle, nuit)
         // L'écran « Destination » : au plus toutes les 30 s, et seulement s'il a changé.
-        val lignes = lignesResume(e)
+        val contenu = nouveauResume(e, nuit)
         // V45 : jamais si une nouvelle consigne attend (la flèche passe avant l'écran Destination).
-        if (aMontrer == null && lignes != contenuResume &&
+        if (aMontrer == null && contenu != contenuResume &&
             (idResume == 0 || SystemClock.elapsedRealtime() - dernierResume >= INTERVALLE_RESUME_MS)
         ) {
-            if (imageResume(lignes)) {
+            if (imageResume(contenu)) {
                 attendreLienLibre(3000)
                 Liaison.envoyerGuidage(e, false, id, idRue, idResume, idActuelle, nuit)
             }
@@ -349,11 +352,19 @@ object GuidageScooter {
         return ok
     }
 
-    private fun lignesResume(e: Guidage.Etape): List<Pair<String, String>> {
+    /** V49 : le contenu de l'écran « Destination » (heure, temps, distance, météo, batterie, avancement, nuit). */
+    private fun nouveauResume(e: Guidage.Etape, nuit: Boolean): Guidage.Resume {
+        val t = Guidage.trajet(e.reste)
         val d = MeteoEnvoi.derniere
-        val meteo = if (d != null && System.currentTimeMillis() - MeteoEnvoi.derniereHeure < METEO_VIEILLE_MS) Meteo.resumeCourt(d.maintenant) else null
+        val maintenant = if (d != null && System.currentTimeMillis() - MeteoEnvoi.derniereHeure < METEO_VIEILLE_MS) d.maintenant else null
         val batterie = appli?.let { EtatTelephone.batterie(it) }
-        return Guidage.lignesResume(Guidage.trajet(e.reste), meteo, batterie)
+        val resteM = t.distance?.let { Guidage.distance(it) }
+        val depart = departM
+        if (resteM != null && (depart == null || resteM > depart)) departM = resteM
+        return Guidage.resume(
+            t, maintenant?.let { it.tempC.roundToInt().toString() + "°" }, maintenant?.ciel, batterie,
+            Guidage.avancement(resteM, departM), nuit,
+        )
     }
 
     /** Image du nom de la prochaine rue (envoyée si besoin) : son numéro, ou 0. */
@@ -397,10 +408,10 @@ object GuidageScooter {
     }
 
     /** Envoie un nouvel écran « Destination » ; vrai s'il est accepté (son numéro est alors dans [idResume]). */
-    private fun imageResume(lignes: List<Pair<String, String>>): Boolean {
+    private fun imageResume(contenu: Guidage.Resume): Boolean {
         if (refusExtras >= REFUS_EXTRAS_MAX) return false
         val octets = try {
-            GuidageDessin.resume(lignes)
+            GuidageDessin.resume(contenu)
         } catch (t: Throwable) {
             Liaison.journal("Guidage : écran Destination non dessiné (" + t.javaClass.simpleName + ").")
             return false
@@ -412,7 +423,7 @@ object GuidageScooter {
         if (!liberer(n)) return false
         if (!envoyerExtra(n, "destination.jpg", octets)) return false
         idResume = n
-        contenuResume = lignes
+        contenuResume = contenu
         return true
     }
 
@@ -440,7 +451,8 @@ object GuidageScooter {
     private fun lireImage(nom: String, extension: String): ByteArray? {
         val ctx = appli ?: return null
         return try {
-            ctx.assets.open("guidage/$nom.$extension").use { it.readBytes() }
+            // V49 : flèche habillée (relief, contour, ombre), l'ancienne flèche plate en secours.
+            GuidageDessin.fleche(ctx, nom, extension == "jpg")
         } catch (t: Throwable) {
             Liaison.journal("Guidage : image « $nom.$extension » introuvable dans l'appli.")
             null
@@ -483,6 +495,7 @@ object GuidageScooter {
         prochainResume = 0
         idResume = 0
         contenuResume = null
+        departM = null
         dernierResume = 0L
         refusExtras = 0
         relireMeteo()
