@@ -423,10 +423,12 @@ class GuidageTest {
         assertEquals("20 min", loin.reste)
         assertEquals(34, Guidage.charge(loin)[6].toInt())                 // symbole « tout droit » (loin), comme l'original
         assertEquals("Tout droit dans 10 km", loin.resume())
-        // À 1 km ou moins, la manœuvre elle-même.
-        val pres = virage.copy(distanceM = 1000)
+        // À 500 m ou moins (V48), la manœuvre elle-même ; à 800 m, encore « tout droit ».
+        assertEquals(500, Guidage.VIRAGE_VISIBLE_M)
+        val pres = virage.copy(distanceM = 500)
         assertEquals(pres, Guidage.etapeAffichee(pres))
         assertEquals(virage.copy(distanceM = 300), Guidage.etapeAffichee(virage.copy(distanceM = 300)))
+        assertEquals(Fleche.TOUT_DROIT, Guidage.etapeAffichee(virage.copy(distanceM = 800)).fleche)
         // Distance inconnue, nouveau calcul, rond-point loin.
         assertEquals(virage.copy(distanceM = null), Guidage.etapeAffichee(virage.copy(distanceM = null)))
         val recalcul = Guidage.Etape(Fleche.RECALCUL, 5000, "x")

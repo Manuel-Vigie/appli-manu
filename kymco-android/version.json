@@ -1,9 +1,9 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V47",
+  "version": "V48",
   "date": "23/12/2026",
   "nouveautes": [
-    "Guidage GPS : « tout droit » tant que le prochain virage est à plus de 1 km ; le virage s'affiche à 1 km, comme l'appli Kymco.",
+    "Guidage GPS : le virage s'affiche à 500 m ; avant, « tout droit ».",
     "Guidage GPS : les images ne se bloquent plus en route (comme l'appli Kymco), nom de la rue où vous êtes, mode nuit, et les manœuvres de Google Maps reconnues.",
     "Guidage GPS : les dessins de Google Maps (ronds-points, sorties) arrivent plus sûrement et ne se mélangent plus.",
     "Guidage GPS : le scooter affiche la flèche dessinée par Google Maps (virages et ronds-points)."

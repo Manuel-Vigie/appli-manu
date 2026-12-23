@@ -39,11 +39,12 @@ object Guidage {
     const val PRES_M = 500
 
     /**
-     * V47 : la manœuvre n'apparaît sur le scooter qu'à 1 000 m ou moins ; plus loin, il montre « tout droit » (avec la
-     * distance jusqu'à elle). Comme l'appli d'origine : au-delà du plus grand de ses seuils (`SHOW_DISTANCES_ORDER` :
-     * 60, 150, 500, 1 000 m), `AbstractGenerator.planDisplayImage` envoie le symbole 34 « tout droit » au lieu du virage.
+     * V47 : la manœuvre n'apparaît sur le scooter qu'à cette distance ou moins ; plus loin, il montre « tout droit » (avec
+     * la distance jusqu'à elle). L'appli d'origine le faisait au-delà de 1 000 m (le plus grand de ses seuils
+     * `SHOW_DISTANCES_ORDER` : 60, 150, 500, 1 000 m ; `AbstractGenerator.planDisplayImage` envoie alors le symbole 34
+     * « tout droit »). V48 : 500 m, au choix de Manuel.
      */
-    const val VIRAGE_VISIBLE_M = 1000
+    const val VIRAGE_VISIBLE_M = 500
 
     /** Nombre de places d'images sur le scooter pendant une navigation (DEVICE_CACHE_SIZE d'origine). */
     const val PLACES_IMAGES = 72
