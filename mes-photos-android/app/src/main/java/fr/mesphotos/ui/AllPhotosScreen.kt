@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,14 +29,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.mesphotos.gallery.Gallery
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * « Toutes les photos » : toutes les photos et vidéos de « Photos rangées » à la suite, en petites vignettes, dans l'ordre choisi
@@ -85,20 +94,11 @@ fun AllPhotosScreen(
                 onToggleAll = { selected = if (allSelected) emptySet() else state.results.map { it.absolutePath }.toSet() },
             )
         } else {
-            Header(
-                title = if (state.query == VIDEOS_QUERY) "Vidéos" else "Toutes les photos",
+            TopBar(
+                title = if (state.query == VIDEOS_QUERY) "Vidéos" else "Mes photos",
                 subtitle = if (state.query == VIDEOS_QUERY) "${spaced(state.results.size)} vidéo(s), classées par date" else "${spaced(state.results.size)} photos et vidéos",
-                top = {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Photos", color = Color.White, fontSize = 16.sp)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (state.results.isNotEmpty()) HeaderButton("Choisir") { selecting = true }
-                    }
-                },
+                onBack = if (state.query == VIDEOS_QUERY) onBack else null,
+                actions = { if (state.results.isNotEmpty()) TopAction("Choisir") { selecting = true } },
             )
         }
 
@@ -133,22 +133,63 @@ fun AllPhotosScreen(
                 Text(if (state.hideRenamed && state.renamedCount > 0) "Bravo : toutes les photos sont renommées. Touchez la puce en haut pour les revoir." else if (state.query == VIDEOS_QUERY) "Aucune vidéo pour l'instant." else "Aucune photo pour l'instant : rangez d'abord vos photos.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
+            // Titres de jours (« Samedi 10 octobre 2026 ») quand le classement est par date : calculés en arrière-plan,
+            // ils apparaissent dès qu'ils sont prêts.
+            val byDate = state.order == AllOrder.NEWEST || state.order == AllOrder.OLDEST
+            val labels by produceState<Map<String, String>>(emptyMap(), state.results, byDate) {
+                value = if (!byDate) emptyMap() else withContext(Dispatchers.IO) {
+                    val fmt = SimpleDateFormat("EEEE d MMMM yyyy", Locale.FRANCE)
+                    state.results.associate { it.absolutePath to fmt.format(Date(Gallery.takenKey(it))).replaceFirstChar { c -> c.uppercase() } }
+                }
+            }
+            val rows = remember(state.results, labels) {
+                val out = ArrayList<TimelineRow>(state.results.size + 64)
+                var last: String? = null
+                var headerAt = -1
+                var count = 0
+                state.results.forEachIndexed { index, file ->
+                    val day = labels[file.absolutePath]
+                    if (day != null && day != last) {
+                        if (headerAt >= 0) out[headerAt] = (out[headerAt] as TimelineRow.Day).copy(count = count)
+                        headerAt = out.size
+                        count = 0
+                        out.add(TimelineRow.Day(day, 0, out.size))
+                        last = day
+                    }
+                    count++
+                    out.add(TimelineRow.Photo(file, index))
+                }
+                if (headerAt >= 0) out[headerAt] = (out[headerAt] as TimelineRow.Day).copy(count = count)
+                out
+            }
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(78.dp),
+                columns = GridCells.Adaptive(96.dp),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                itemsIndexed(state.results, key = { _, f -> "t:" + f.absolutePath }) { index, file ->
-                    val path = file.absolutePath
-                    PhotoTile(
-                        file,
-                        selecting = selecting,
-                        selected = path in selected,
-                        onClick = { if (selecting) toggle(path) else onOpen(state.results, index) },
-                        onLongClick = { toggle(path) },
-                    )
+                items(
+                    rows,
+                    key = { row -> when (row) { is TimelineRow.Day -> "d:" + row.id; is TimelineRow.Photo -> "t:" + row.file.absolutePath } },
+                    span = { row -> if (row is TimelineRow.Day) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                ) { row ->
+                    when (row) {
+                        is TimelineRow.Day -> Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 18.dp, bottom = 4.dp)) {
+                            Text(row.label, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp)
+                            Text("${spaced(row.count)} photo(s)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        is TimelineRow.Photo -> {
+                            val path = row.file.absolutePath
+                            PhotoTile(
+                                row.file,
+                                selecting = selecting,
+                                selected = path in selected,
+                                onClick = { if (selecting) toggle(path) else onOpen(state.results, row.index) },
+                                onLongClick = { toggle(path) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -176,4 +217,10 @@ fun AllPhotosScreen(
             onDismiss = { confirm = null },
         )
     }
+}
+
+/** Une ligne du fil du temps : un titre de jour ou une photo. */
+private sealed class TimelineRow {
+    data class Day(val label: String, val count: Int, val id: Int) : TimelineRow()
+    data class Photo(val file: File, val index: Int) : TimelineRow()
 }

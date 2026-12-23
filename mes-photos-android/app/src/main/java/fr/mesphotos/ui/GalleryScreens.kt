@@ -85,7 +85,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -815,32 +817,37 @@ fun ViewerScreen(
                         Icon(Icons.Default.Refresh, contentDescription = "Sortir du coffre-fort", tint = Color.White)
                     }
                 }
-                if (current != null && !state.fromVault) {
-                    if (!PhotoFiles.isVideo(current)) IconButton(onClick = { onRotate(current) }) {
-                        Icon(AppIcons.Rotate, contentDescription = "Tourner la photo", tint = Color.White)
-                    }
-                    IconButton(onClick = { confirm = MoveKind.TRASH }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Mettre à la corbeille", tint = Color.White)
-                    }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Plus d'actions", tint = Color.White)
-                        }
-                        androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            androidx.compose.material3.DropdownMenuItem(text = { Text("Partager (autre appli, Claude…)") }, onClick = { menuOpen = false; onShare(current) })
-                            androidx.compose.material3.DropdownMenuItem(text = { Text("Renommer") }, onClick = { menuOpen = false; renaming = true })
-                            androidx.compose.material3.DropdownMenuItem(text = { Text("Créer un raccourci") }, onClick = { menuOpen = false; shortcutDialog = true })
-                            if (!PhotoFiles.isVideo(current)) androidx.compose.material3.DropdownMenuItem(text = { Text("Mettre en fond de la page d'accueil") }, onClick = { menuOpen = false; onSetBackground(current) })
-                            androidx.compose.material3.DropdownMenuItem(text = { Text("Mettre au coffre-fort") }, onClick = { menuOpen = false; confirm = MoveKind.VAULT })
-                            androidx.compose.material3.DropdownMenuItem(text = { Text("Mettre à l'écart") }, onClick = { menuOpen = false; confirm = MoveKind.ASIDE })
-                        }
+            }
+        }
+        if (current != null) Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+                .navigationBarsPadding()
+                .padding(start = 22.dp, end = 22.dp, top = 40.dp, bottom = 18.dp),
+        ) {
+            Text(dateText(current), color = Color.White, fontSize = 20.sp, lineHeight = 26.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+            Text(current.name, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!state.fromVault) Row(
+                Modifier.fillMaxWidth().padding(top = 16.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                RoundAction("Envoyer", Icons.Default.Share, strong = true) { onShare(current) }
+                RoundAction("Jeter", Icons.Default.Delete) { confirm = MoveKind.TRASH }
+                Box {
+                    RoundAction("Plus", Icons.Default.MoreVert) { menuOpen = true }
+                    androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (!PhotoFiles.isVideo(current)) androidx.compose.material3.DropdownMenuItem(text = { Text("Tourner la photo") }, onClick = { menuOpen = false; onRotate(current) })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Renommer") }, onClick = { menuOpen = false; renaming = true })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Créer un raccourci") }, onClick = { menuOpen = false; shortcutDialog = true })
+                        if (!PhotoFiles.isVideo(current)) androidx.compose.material3.DropdownMenuItem(text = { Text("Mettre en fond de la page d'accueil") }, onClick = { menuOpen = false; onSetBackground(current) })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Mettre au coffre-fort") }, onClick = { menuOpen = false; confirm = MoveKind.VAULT })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Mettre à l'écart") }, onClick = { menuOpen = false; confirm = MoveKind.ASIDE })
                     }
                 }
             }
-            if (current != null) {
-                Text(current.name, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp))
-                Text(dateText(current), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))
-            }
+        }
         }
     }
     var messageHidden by remember(state.message) { mutableStateOf(false) }
@@ -917,6 +924,21 @@ fun ViewerScreen(
             },
             onDismiss = { confirm = null },
         )
+    }
+}
+
+/** Gros bouton rond du bas de la photo : un dessin et un mot. */
+@Composable
+private fun RoundAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, strong: Boolean = false, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp).clickable(onClick = onClick)) {
+        Box(
+            Modifier.size(68.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (strong) Color(0xFFF5EFE4) else Color(0x38F5EFE4)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = label, tint = if (strong) Color(0xFF111110) else Color.White, modifier = Modifier.size(30.dp))
+        }
+        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

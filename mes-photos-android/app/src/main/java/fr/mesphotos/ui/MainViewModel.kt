@@ -268,8 +268,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         resetOnce()
         refresh()
-        // Comme une appli photo : on arrive directement sur les photos.
-        if (place != null) browse(emptyList())
+        // Comme une appli photo : on arrive directement sur le fil du temps (toutes les photos, par jour).
+        if (place != null) openAllPhotos()
     }
 
     /**

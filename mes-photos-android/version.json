@@ -1,12 +1,12 @@
 {
   "nom": "Mes Photos (Android)",
-  "version": "V91",
+  "version": "V92",
   "date": "23/12/2026",
   "nouveautes": [
+    "Refonte, étape 2 : l'accueil est maintenant le fil du temps (toutes vos photos, avec un grand titre par jour). La photo en grand a trois gros boutons ronds : Envoyer, Jeter, Plus.",
     "Refonte, étape 1 (style « fil du temps ») : couleurs sombres et crème, titres plus élégants, et un seul gros bouton rond « + » en bas à la place des trois onglets. Il ouvre de grosses phrases : Mes photos, Mes albums, Ranger les nouvelles, Nettoyer, Autres outils.",
     "Nouveau bouton « Tout nettoyer » (Outils) : repère d'un coup les fichiers abîmés et les doublons, affiche le bilan, puis met tout à la corbeille en gardant la meilleure photo de chaque groupe. Les vidéos à écran noir qui fonctionnent ne sont jamais touchées.",
-    "Nouveau bouton « Partager (autre appli, Claude…) » : dans une photo ouverte (menu ⋮) et en mode « Choisir » (Dossiers, Toutes, Recherche). Il ouvre la liste Partager du téléphone : Claude, WhatsApp, e-mail…",
-    "« Envoyer au carnet de rando » : chaque fichier envoyé reçoit explicitement l'autorisation de lecture (nécessaire sur certains téléphones plus anciens)."
+    "Nouveau bouton « Partager (autre appli, Claude…) » : dans une photo ouverte (menu ⋮) et en mode « Choisir » (Dossiers, Toutes, Recherche). Il ouvre la liste Partager du téléphone : Claude, WhatsApp, e-mail…"
   ],
   "pastille": false,
   "fichiers": []
