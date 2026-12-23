@@ -848,7 +848,6 @@ fun ViewerScreen(
                 }
             }
         }
-        }
     }
     var messageHidden by remember(state.message) { mutableStateOf(false) }
     LaunchedEffect(state.message) {
