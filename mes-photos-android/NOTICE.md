@@ -11,3 +11,5 @@ La recherche par visage utilise deux modèles de l'OpenCV Zoo (https://github.co
 - **YuNet** (détection des visages, `app/src/main/assets/faces/yunet.onnx`), de Shiqi Yu, licence MIT (`licenses/YuNet-LICENSE-MIT.txt`) ;
 - **SFace** (reconnaissance, `app/src/main/assets/faces/sface.onnx`, version 2021dec), de Zhong et al., licence Apache-2.0 (`licenses/SFace-OpenCVZoo-LICENSE-Apache-2.0.txt`).
 Les empreintes de visages sont gardées seulement dans la mémoire privée de l'appli (fichier `visages.tsv`), jamais envoyées.
+
+**V95 (visages)** : détection des visages par Google ML Kit (`face-detection`, modèle fourni avec l'appli, sur le téléphone) ; reconnaissance par **SFace** (OpenCV Zoo, `app/src/main/assets/faces/sface.onnx`, licence Apache-2.0, voir `licenses/`) avec ONNX Runtime (MIT). Les empreintes restent dans `visages.tsv`, mémoire privée de l'appli.

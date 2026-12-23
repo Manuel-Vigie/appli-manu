@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -129,6 +131,7 @@ fun AppNavBar(
     onTools: () -> Unit,
     onSort: () -> Unit = {},
     onClean: () -> Unit = {},
+    onFaces: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box(
@@ -156,10 +159,11 @@ fun AppNavBar(
             shape = RoundedCornerShape(28.dp),
             title = { Text("Que voulez-vous faire ?", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = go(onAll), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Mes photos", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     FilledTonalButton(onClick = go(onHome), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Mes albums", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     FilledTonalButton(onClick = go(onSort), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Ranger les nouvelles", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    FilledTonalButton(onClick = go(onFaces), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Visages", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     FilledTonalButton(onClick = go(onClean), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Nettoyer", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     TextButton(onClick = go(onTools), modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Autres outils et réglages", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
                 }

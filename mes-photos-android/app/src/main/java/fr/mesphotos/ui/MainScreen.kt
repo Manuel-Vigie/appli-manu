@@ -216,6 +216,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                 onTools = viewModel::backToStart,
                 onSort = viewModel::analyze,
                 onClean = viewModel::cleanAll,
+                onFaces = viewModel::openFaces,
             )
         }
     }
@@ -366,6 +367,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                         onHealth = viewModel::startHealthCheck,
                         onCleanAll = viewModel::cleanAll,
                         onStickers = viewModel::offerStickers,
+                        onFaces = { viewModel.openFaces() },
                         onStorage = { askStorage = true },
                         onQuickSort = viewModel::openQuickSort,
                         onDuplicates = viewModel::findDuplicates,
@@ -379,6 +381,13 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                         tabs = tabs(2),
                     )
                 }
+                is UiState.Faces -> FacesScreen(
+                    s,
+                    onBack = viewModel::backToStart,
+                    onScan = viewModel::scanFaces,
+                    onOpen = viewModel::openPerson,
+                    tabs = tabs(0),
+                )
                 is UiState.Working -> WorkingScreen(s)
                 is UiState.Preview -> PreviewScreen(s, onConfirm = viewModel::confirm, onCancel = viewModel::backToStart)
                 is UiState.StepDone -> StepDoneScreen(
@@ -451,9 +460,9 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onRestore = viewModel::restoreFromVault,
                     onDeleteForever = viewModel::deleteFromVault,
                 )
-                is UiState.Search -> if (s.query == ALL_QUERY || s.query == VIDEOS_QUERY) AllPhotosScreen(
+                is UiState.Search -> if (s.query == ALL_QUERY || s.query == VIDEOS_QUERY || s.query.startsWith(FACE_PREFIX)) AllPhotosScreen(
                     s,
-                    onBack = viewModel::openGallery,
+                    onBack = if (s.query.startsWith(FACE_PREFIX)) ({ viewModel.openFaces() }) else viewModel::openGallery,
                     onOrder = viewModel::setAllOrder,
                     onHideRenamed = viewModel::setHideRenamed,
                     tabs = tabs(if (s.query == VIDEOS_QUERY) 0 else 1),
@@ -519,6 +528,7 @@ private fun HomeScreen(
     onHealth: () -> Unit,
     onCleanAll: () -> Unit,
     onStickers: () -> Unit,
+    onFaces: () -> Unit,
     onStorage: () -> Unit,
     onQuickSort: () -> Unit,
     onDuplicates: () -> Unit,
@@ -589,6 +599,10 @@ private fun HomeScreen(
                             Tool(AppIcons.Copy, "Doublons", "Comparer et garder une seule photo", onClick = onDuplicates),
                             Tool(AppIcons.Copy, "Revoir la dernière recherche", "Le résultat est gardé, même si vous avez quitté l'appli", onClick = onLastDuplicates),
                         ),
+                    ),
+                    ToolGroup(
+                        "Visages",
+                        listOf(Tool(Icons.Default.Face, "Visages", "Toutes les personnes ; un appui montre leurs photos", onClick = onFaces)),
                     ),
                     ToolGroup(
                         "Photos introuvables",

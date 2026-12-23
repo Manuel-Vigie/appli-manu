@@ -71,6 +71,12 @@ enum class AllOrder(val label: String) {
 }
 
 /** Recherche spéciale : « toutes les photos et vidéos », sans mot à taper. */
+/** Recherche spéciale : les photos d'une personne (« ★visage:3 »). */
+const val FACE_PREFIX = "\u2605visage:"
+
+/** Une personne pour l'écran des visages : son plus beau visage (photo + cadre) et son nombre de photos. */
+class PersonCard(val id: Int, val photoCount: Int, val cover: File, val left: Float, val top: Float, val right: Float, val bottom: Float)
+
 const val ALL_QUERY = "\u2605toutes"
 
 /** Recherche spéciale : toutes les vidéos, à la suite (l'album « Vidéos » ; rien n'est déplacé). */
@@ -121,6 +127,15 @@ sealed interface UiState {
     ) : UiState
 
     /** [total] = 0 : durée inconnue. */
+    /** L'écran des visages : une vignette par personne. */
+    data class Faces(
+        val people: List<PersonCard>,
+        /** Photos pas encore regardées par l'analyse. */
+        val pending: Int,
+        val analysed: Int,
+        val message: String? = null,
+    ) : UiState
+
     data class Working(val label: String, val done: Int, val total: Int, val onStop: (() -> Unit)? = null) : UiState
 
     data class Preview(
@@ -1528,6 +1543,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Working("Préparation de la recherche…", 0, 0)
             withContext(Dispatchers.IO) { buildSearchIndex(current) }
         }
+        if (query.startsWith(FACE_PREFIX)) {
+            val id = query.removePrefix(FACE_PREFIX).toIntOrNull() ?: -1
+            val files = people.firstOrNull { it.id == id }?.photos.orEmpty().map { File(it) }.filter { it.exists() }
+                .sortedByDescending { it.lastModified() }
+            _state.value = UiState.Search(query, files, message, undoCount, emptyList(), AllOrder.NEWEST, false, 0)
+            return
+        }
         if (query == ALL_QUERY || query == VIDEOS_QUERY) {
             val videosOnly = query == VIDEOS_QUERY
             val order = allOrder
@@ -2128,6 +2150,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val cleanOffer = MutableStateFlow<CleanOffer?>(null)
+
+    // ---- Visages ------------------------------------------------------------------------------
+    private val faceIndex by lazy { fr.mesphotos.faces.FaceIndex(getApplication()) }
+    private var people: List<fr.mesphotos.faces.Person> = emptyList()
+
+    private fun facePhotos(current: Place): List<File> =
+        PhotoFiles.list(current, includeSorted = true).map { it.file }.filter { !PhotoFiles.isVideo(it) && !isSticker(it) }
+
+    /** L'écran des visages (les personnes déjà trouvées). */
+    fun openFaces(message: String? = null) {
+        val current = place ?: return
+        viewModelScope.launch {
+            _state.value = UiState.Working("Ouverture des visages…", 0, 0)
+            val (list, pending, analysed) = withContext(Dispatchers.Default) {
+                val all = facePhotos(current)
+                val found = faceIndex.people()
+                Triple(found, all.count { !faceIndex.isDone(it) }, all.size - all.count { !faceIndex.isDone(it) })
+            }
+            people = list
+            // Les personnes vues sur une seule photo sont trop incertaines : on montre celles qui ont au moins 2 photos.
+            val cards = list.filter { it.photos.size >= 2 }.map { p ->
+                val c = p.cover
+                PersonCard(p.id, p.photos.size, File(c.path), c.left, c.top, c.right, c.bottom)
+            }
+            _state.value = UiState.Faces(cards, pending, analysed, message)
+        }
+    }
+
+    /** Regarde les photos pas encore analysées (peut durer longtemps ; on peut arrêter et reprendre). */
+    fun scanFaces() {
+        val current = place ?: return
+        viewModelScope.launch {
+            var stop = false
+            val label = "Recherche des visages… (vous pouvez laisser tourner)"
+            _state.value = UiState.Working(label, 0, 0, onStop = { stop = true })
+            val engine = fr.mesphotos.faces.FaceEngine(getApplication())
+            try {
+                val todo = withContext(Dispatchers.IO) { facePhotos(current).filter { !faceIndex.isDone(it) } }
+                var done = 0
+                withContext(Dispatchers.IO) {
+                    for (file in todo) {
+                        if (stop) break
+                        val bitmap = Thumbs.loadUncached(file, 1100)
+                        if (bitmap != null) {
+                            val faces = runCatching { engine.faces(bitmap) }.getOrDefault(emptyList())
+                            faceIndex.add(file, faces)
+                        }
+                        done++
+                        if (done % 5 == 0 || done == todo.size) _state.value = UiState.Working(label, done, todo.size, onStop = { stop = true })
+                    }
+                }
+                openFaces(if (stop) "Arrêté : ce qui est déjà analysé est gardé, vous pouvez reprendre." else "Analyse terminée.")
+            } catch (e: Throwable) {
+                openFaces("L'analyse s'est arrêtée : ${e.message}. Ce qui est déjà analysé est gardé.")
+            } finally {
+                runCatching { engine.close() }
+            }
+        }
+    }
+
+    fun openPerson(id: Int) = search(FACE_PREFIX + id)
 
     /** Les autocollants WhatsApp trouvés (noms STK-…), proposés à la corbeille. */
     val stickerOffer = MutableStateFlow<List<File>?>(null)

@@ -1,12 +1,12 @@
 {
   "nom": "Mes Photos (Android)",
-  "version": "V94",
+  "version": "V95",
   "date": "23/12/2026",
   "nouveautes": [
+    "Recherche par visage : bouton « Visages » (menu + et Outils). L'appli analyse vos photos sur le téléphone (long la première fois, on peut arrêter et reprendre), puis montre une vignette ronde par personne ; un appui montre toutes ses photos.",
     "Nouveau bouton « Supprimer les autocollants » (Outils) : les petits dessins WhatsApp vont à la corbeille en un geste, et vous pouvez les remettre.",
     "« Mes photos » ne montre plus les autocollants WhatsApp (les petits dessins reçus). Ils ne sont pas effacés : ils restent dans leur dossier.",
-    "Refonte, étape 2 : l'accueil est maintenant le fil du temps (toutes vos photos, avec un grand titre par jour). La photo en grand a trois gros boutons ronds : Envoyer, Jeter, Plus.",
-    "Refonte, étape 1 (style « fil du temps ») : couleurs sombres et crème, titres plus élégants, et un seul gros bouton rond « + » en bas à la place des trois onglets. Il ouvre de grosses phrases : Mes photos, Mes albums, Ranger les nouvelles, Nettoyer, Autres outils."
+    "Refonte, étape 2 : l'accueil est maintenant le fil du temps (toutes vos photos, avec un grand titre par jour). La photo en grand a trois gros boutons ronds : Envoyer, Jeter, Plus."
   ],
   "pastille": false,
   "fichiers": []

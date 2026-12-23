@@ -12,8 +12,8 @@ android {
         applicationId = "fr.mesphotos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 94
-        versionName = "1.89.0"
+        versionCode = 95
+        versionName = "1.90.0"
         // Le moteur de reconnaissance n'est embarqué que pour les téléphones courants (pas les PC / émulateurs).
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -71,6 +71,10 @@ dependencies {
 
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // Visages : détection (ML Kit, modèle fourni avec l'appli) et reconnaissance (SFace via ONNX Runtime), tout sur le téléphone.
+    implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
