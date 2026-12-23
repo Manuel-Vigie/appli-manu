@@ -410,4 +410,29 @@ class GuidageTest {
         val midi = Guidage.hauteurSoleil(lat, lon, ms("2026-12-21T11:52:00Z"))
         assertTrue("hauteur $midi", midi in 16.5..19.0)                   // 90 - 48,9 - 23,4 ≈ 17,7°
     }
+
+    @Test
+    fun toutDroitTantQueLeVirageEstLoin() {
+        val virage = Guidage.Etape(Fleche.DROITE, 10_000, "Rue des Exemples", reste = "20 min", dessin = "d", manoeuvre = "maneuver_turn_normal_right")
+        val loin = Guidage.etapeAffichee(virage)
+        assertEquals(Fleche.TOUT_DROIT, loin.fleche)
+        assertNull(loin.dessin)
+        assertNull(loin.manoeuvre)
+        assertEquals(10_000, loin.distanceM)
+        assertEquals("Rue des Exemples", loin.consigne)
+        assertEquals("20 min", loin.reste)
+        assertEquals(34, Guidage.charge(loin)[6].toInt())                 // symbole « tout droit » (loin), comme l'original
+        assertEquals("Tout droit dans 10 km", loin.resume())
+        // À 1 km ou moins, la manœuvre elle-même.
+        val pres = virage.copy(distanceM = 1000)
+        assertEquals(pres, Guidage.etapeAffichee(pres))
+        assertEquals(virage.copy(distanceM = 300), Guidage.etapeAffichee(virage.copy(distanceM = 300)))
+        // Distance inconnue, nouveau calcul, rond-point loin.
+        assertEquals(virage.copy(distanceM = null), Guidage.etapeAffichee(virage.copy(distanceM = null)))
+        val recalcul = Guidage.Etape(Fleche.RECALCUL, 5000, "x")
+        assertEquals(recalcul, Guidage.etapeAffichee(recalcul))
+        val rond = Guidage.Etape(Fleche.ROND_POINT, 1500, "x", sortie = 2)
+        assertEquals(Fleche.TOUT_DROIT, Guidage.etapeAffichee(rond).fleche)
+        assertNull(Guidage.etapeAffichee(rond).sortie)
+    }
 }

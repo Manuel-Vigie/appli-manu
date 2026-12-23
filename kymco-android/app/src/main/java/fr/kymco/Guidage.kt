@@ -38,6 +38,13 @@ object Guidage {
     /** En dessous de cette distance, on envoie le symbole « près » au lieu de « loin » (NEAR_SYMBOL_METER d'origine). */
     const val PRES_M = 500
 
+    /**
+     * V47 : la manœuvre n'apparaît sur le scooter qu'à 1 000 m ou moins ; plus loin, il montre « tout droit » (avec la
+     * distance jusqu'à elle). Comme l'appli d'origine : au-delà du plus grand de ses seuils (`SHOW_DISTANCES_ORDER` :
+     * 60, 150, 500, 1 000 m), `AbstractGenerator.planDisplayImage` envoie le symbole 34 « tout droit » au lieu du virage.
+     */
+    const val VIRAGE_VISIBLE_M = 1000
+
     /** Nombre de places d'images sur le scooter pendant une navigation (DEVICE_CACHE_SIZE d'origine). */
     const val PLACES_IMAGES = 72
 
@@ -141,6 +148,16 @@ object Guidage {
             val d = distanceM ?: return quoi.trimEnd(',')
             return "$quoi dans " + distanceLisible(d)
         }
+    }
+
+    /**
+     * V47 : ce que montre le scooter pour la consigne `e` : la manœuvre elle-même à [VIRAGE_VISIBLE_M] ou moins (ou si la
+     * distance est inconnue) ; plus loin, « tout droit » vers elle, sans le dessin du virage (même distance, même rue).
+     */
+    fun etapeAffichee(e: Etape): Etape {
+        val d = e.distanceM ?: return e
+        if (d <= VIRAGE_VISIBLE_M || !e.fleche.montrable || e.fleche == Fleche.TOUT_DROIT) return e
+        return e.copy(fleche = Fleche.TOUT_DROIT, sortie = null, dessin = null, manoeuvre = null)
     }
 
     fun distanceLisible(m: Int): String =

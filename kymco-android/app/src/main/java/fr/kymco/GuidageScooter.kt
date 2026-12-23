@@ -286,13 +286,22 @@ object GuidageScooter {
         dernierEtat = SystemClock.elapsedRealtime()
     }
 
-    private fun montrer(e: Guidage.Etape, journaliser: Boolean): Boolean {
+    /** V47 : vrai pendant que le scooter montre « tout droit » parce que la manœuvre est à plus de 1 km. */
+    @Volatile private var montreLoin: Boolean? = null
+
+    private fun montrer(consigne: Guidage.Etape, journaliser: Boolean): Boolean {
         if (!Liaison.connecte()) {
             ouverte = false
             return false
         }
         if (!ouverte && !ouvrir()) return false
         if (SystemClock.elapsedRealtime() - dernierEtat >= INTERVALLE_ETAT_MS) envoyerEtat()
+        // V47 : à plus de 1 km de la manœuvre, « tout droit » (comme l'appli d'origine) ; la manœuvre apparaît à 1 km.
+        val e = Guidage.etapeAffichee(consigne)
+        val loin = e != consigne
+        val journal = journaliser || loin != montreLoin
+        if (montreLoin == true && !loin) Liaison.journal("Guidage : à 1 km de la manœuvre, je l'affiche.")
+        montreLoin = loin
         var id = e.dessin?.let { imageDessin(it) } ?: 0
         if (id == 0 && e.dessin != null && !pngRefuse && codeRefusDessin == Transfert.REPONSE_DONNEES_INCORRECTES) {
             pngRefuse = true
@@ -323,7 +332,7 @@ object GuidageScooter {
             Liaison.journal("Guidage : affichage " + (if (nuit) "de nuit" else "de jour") + " (soleil " + (if (nuit) "couché" else "levé") + ").")
         }
         attendreLienLibre(2000)
-        val ok = Liaison.envoyerGuidage(e, journaliser, id, idRue, idResume, idActuelle, nuit)
+        val ok = Liaison.envoyerGuidage(e, journal, id, idRue, idResume, idActuelle, nuit)
         // L'écran « Destination » : au plus toutes les 30 s, et seulement s'il a changé.
         val lignes = lignesResume(e)
         // V45 : jamais si une nouvelle consigne attend (la flèche passe avant l'écran Destination).
@@ -465,6 +474,7 @@ object GuidageScooter {
         prochaineRueActuelle = 0
         occupees.clear()
         nuitEnvoyee = null
+        montreLoin = null
         RueActuelle.oublier()
         dessins.clear()
         refusDessins = 0
