@@ -1502,6 +1502,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun isRenamed(name: String) = name.contains(" - ")
 
+    /** Autocollants WhatsApp (STK-….webp) et autres images .webp de ce genre : cachés de « Mes photos », jamais effacés. */
+    private fun isSticker(file: File) = file.name.startsWith("STK-", ignoreCase = true) || file.extension.equals("webp", ignoreCase = true)
+
     fun setHideRenamed(hide: Boolean) {
         hideRenamed = hide
         search(ALL_QUERY)
@@ -1529,9 +1532,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val videosOnly = query == VIDEOS_QUERY
             val order = allOrder
             val hide = hideRenamed && !videosOnly
-            val renamedCount = if (videosOnly) 0 else index.count { isRenamed(it.file.name) }
+            val renamedCount = if (videosOnly) 0 else index.count { isRenamed(it.file.name) && !isSticker(it.file) }
             val all = withContext(Dispatchers.IO) {
-                val everything = index.map { it.file }.let { all -> if (videosOnly) all.filter { PhotoFiles.isVideo(it) } else all } // déjà de la plus récente à la plus ancienne
+                val everything = index.map { it.file }.filterNot { isSticker(it) }.let { all -> if (videosOnly) all.filter { PhotoFiles.isVideo(it) } else all } // déjà de la plus récente à la plus ancienne; autocollants WhatsApp cachés
                 val files = if (hide) everything.filterNot { isRenamed(it.name) } else everything
                 when (order) {
                     AllOrder.NEWEST -> files
