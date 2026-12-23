@@ -214,6 +214,8 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                 onHome = viewModel::openGallery,
                 onAll = viewModel::openAllPhotos,
                 onTools = viewModel::backToStart,
+                onSort = viewModel::analyze,
+                onClean = viewModel::cleanAll,
             )
         }
     }

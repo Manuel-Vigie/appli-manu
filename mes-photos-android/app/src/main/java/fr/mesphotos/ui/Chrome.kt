@@ -1,6 +1,26 @@
 package fr.mesphotos.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,13 +28,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -80,7 +96,7 @@ fun TopBar(
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 28.sp, lineHeight = 34.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
                 Text(
                     subtitle,
@@ -101,27 +117,53 @@ fun TopAction(text: String, onClick: () -> Unit) {
     TextButton(onClick = onClick) { Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
 }
 
-/** Les trois boutons du bas. [selected] : 0 = Accueil (au milieu), 1 = Toutes les photos, 2 = Outils. */
+/**
+ * Un seul bouton rond « + » en bas. Il ouvre une fenêtre avec de grosses phrases simples :
+ * Mes photos, Mes albums, Ranger les nouvelles, Nettoyer, Autres outils. [selected] n'est plus utilisé (gardé pour ne rien casser).
+ */
 @Composable
-fun AppNavBar(selected: Int, onHome: () -> Unit, onAll: () -> Unit, onTools: () -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-        NavigationBarItem(
-            selected = selected == 1,
-            onClick = onAll,
-            icon = { Icon(AppIcons.Photos, contentDescription = null) },
-            label = { Text("Toutes") },
-        )
-        NavigationBarItem(
-            selected = selected == 0,
-            onClick = onHome,
-            icon = { Icon(Icons.Default.Home, contentDescription = null) },
-            label = { Text("Accueil") },
-        )
-        NavigationBarItem(
-            selected = selected == 2,
-            onClick = onTools,
-            icon = { Icon(Icons.Default.Build, contentDescription = null) },
-            label = { Text("Outils") },
+fun AppNavBar(
+    selected: Int,
+    onHome: () -> Unit,
+    onAll: () -> Unit,
+    onTools: () -> Unit,
+    onSort: () -> Unit = {},
+    onClean: () -> Unit = {},
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding().padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(68.dp)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable { open = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Menu : photos, albums, ranger, nettoyer", modifier = Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onPrimary)
+        }
+    }
+    if (open) {
+        val go: (() -> Unit) -> () -> Unit = { action -> { open = false; action() } }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Fermer", fontSize = 17.sp) } },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Que voulez-vous faire ?", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = go(onAll), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Mes photos", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    FilledTonalButton(onClick = go(onHome), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Mes albums", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    FilledTonalButton(onClick = go(onSort), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Ranger les nouvelles", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    FilledTonalButton(onClick = go(onClean), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Nettoyer", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = go(onTools), modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Autres outils et réglages", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                }
+            },
         )
     }
 }
