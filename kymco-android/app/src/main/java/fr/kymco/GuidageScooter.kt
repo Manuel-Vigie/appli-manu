@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -118,7 +119,12 @@ object GuidageScooter {
         if (e != null && e.fleche.montrable && dessin != null) {
             val cle = empreinte(dessin)
             if (cle != null) {
-                dessinMaps = cle to dessin
+                // V45 : chaque dessin est gardé sous son empreinte (avant : seulement le dernier, perdu si un autre arrivait
+                // avant l'envoi, et on retombait sur « tout droit »).
+                if (!sources.containsKey(cle)) {
+                    if (sources.size >= 24) sources.clear()
+                    sources[cle] = dessin
+                }
                 e = e.copy(dessin = cle)
             }
         }
@@ -181,10 +187,15 @@ object GuidageScooter {
     @Volatile private var derniereMontree: Guidage.Etape? = null
 
     // V44 : le dessin de manœuvre de Google Maps (empreinte, image) et ceux déjà sur le scooter.
-    @Volatile private var dessinMaps: Pair<String, Drawable>? = null
+    private val sources = ConcurrentHashMap<String, Drawable>()
     @Volatile private var sansDessinSignale = false
-    private val dessins = LinkedHashMap<String, Int>()
-    private var prochainDessin = 0
+    /** Dessins déjà sur le scooter : empreinte → numéro, du moins récemment montré au plus récent. */
+    private val dessins = LinkedHashMap<String, Int>(32, 0.75f, true)
+    /** V45 : refus des dessins comptés à part (avant : avec les rues et l'écran Destination, qui pouvaient les couper). */
+    private var refusDessins = 0
+    private var envoiDessin = false
+    private var codeRefusDessin = 0
+    private const val REFUS_DESSINS_MAX = 3
 
     /** Empreinte d'un dessin (sur une petite copie) : deux manœuvres différentes donnent deux empreintes. */
     private fun empreinte(d: Drawable): String? = try {
@@ -201,20 +212,30 @@ object GuidageScooter {
     /** Le dessin de Google Maps sur le scooter (envoyé si besoin) : son numéro, ou 0. */
     private fun imageDessin(cle: String): Int {
         dessins[cle]?.let { return it }
-        if (refusExtras >= REFUS_EXTRAS_MAX) return 0
-        val (actuelle, source) = dessinMaps ?: return 0
-        if (actuelle != cle) return 0
+        if (refusDessins >= REFUS_DESSINS_MAX) return 0
+        val source = sources[cle] ?: return 0
         val octets = try {
             GuidageDessin.manoeuvre(source, pngRefuse)
         } catch (t: Throwable) {
             Liaison.journal("Guidage : flèche de Google Maps non dessinée (" + t.javaClass.simpleName + ").")
             return 0
         }
-        val places = Guidage.PLAGE_DESSINS.last - Guidage.PLAGE_DESSINS.first + 1
-        val n = Guidage.PLAGE_DESSINS.first + prochainDessin
-        prochainDessin = (prochainDessin + 1) % places
-        dessins.entries.removeAll { it.value == n }
-        if (!envoyerExtra(n, "maps." + (if (pngRefuse) "jpg" else "png"), octets)) return 0
+        // Un numéro libre ; sinon celui du dessin le moins récemment montré.
+        val pris = dessins.values.toHashSet()
+        var n = Guidage.IDS_DESSINS.firstOrNull { it !in pris } ?: 0
+        if (n == 0) {
+            val vieux = dessins.entries.first()
+            n = vieux.value
+            dessins.remove(vieux.key)
+        }
+        envoiDessin = true
+        codeRefusDessin = 0
+        val ok = try {
+            envoyerImage(n, "maps." + (if (pngRefuse) "jpg" else "png"), octets)
+        } finally {
+            envoiDessin = false
+        }
+        if (!ok) return 0
         dessins[cle] = n
         return n
     }
@@ -251,6 +272,11 @@ object GuidageScooter {
         if (!ouverte && !ouvrir()) return false
         if (SystemClock.elapsedRealtime() - dernierEtat >= INTERVALLE_ETAT_MS) envoyerEtat()
         var id = e.dessin?.let { imageDessin(it) } ?: 0
+        if (id == 0 && e.dessin != null && !pngRefuse && codeRefusDessin == Transfert.REPONSE_DONNEES_INCORRECTES) {
+            pngRefuse = true
+            Liaison.journal("Guidage : images PNG refusées, on passe aux images JPEG.")
+            id = imageDessin(e.dessin)
+        }
         // Sans dessin de Google Maps (ou s'il n'a pas pu partir) : nos flèches.
         val nom = if (id == 0) Guidage.nomImage(e) else null
         if (nom != null && Guidage.idImage(nom) > 0) {
@@ -268,7 +294,10 @@ object GuidageScooter {
         val ok = Liaison.envoyerGuidage(e, journaliser, id, idRue, idResume)
         // L'écran « Destination » : au plus toutes les 30 s, et seulement s'il a changé.
         val lignes = lignesResume(e)
-        if (lignes != contenuResume && (idResume == 0 || SystemClock.elapsedRealtime() - dernierResume >= INTERVALLE_RESUME_MS)) {
+        // V45 : jamais si une nouvelle consigne attend (la flèche passe avant l'écran Destination).
+        if (aMontrer == null && lignes != contenuResume &&
+            (idResume == 0 || SystemClock.elapsedRealtime() - dernierResume >= INTERVALLE_RESUME_MS)
+        ) {
             if (imageResume(lignes)) {
                 attendreLienLibre(3000)
                 Liaison.envoyerGuidage(e, false, id, idRue, idResume)
@@ -379,7 +408,7 @@ object GuidageScooter {
         rues.clear()
         prochaineRue = 0
         dessins.clear()
-        prochainDessin = 0
+        refusDessins = 0
         prochainResume = 0
         idResume = 0
         contenuResume = null
@@ -428,6 +457,12 @@ object GuidageScooter {
     }
 
     private fun refuser(message: String, code: Int = 0): Boolean {
+        if (envoiDessin) {
+            refusDessins++
+            codeRefusDessin = code
+            Liaison.journal("Guidage : $message" + (if (refusDessins >= REFUS_DESSINS_MAX) " On continue avec nos flèches." else ""))
+            return false
+        }
         if (envoiExtra) {
             refusExtras++
             Liaison.journal("Guidage : $message" + (if (refusExtras >= REFUS_EXTRAS_MAX) " On continue sans noms de rues ni écran Destination." else ""))

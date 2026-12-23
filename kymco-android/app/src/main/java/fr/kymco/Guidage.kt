@@ -47,11 +47,15 @@ object Guidage {
     /** Numéros des images du nom de la prochaine rue (V40), utilisés à tour de rôle. */
     val PLAGE_RUES = 40..55
 
-    /** Numéros des dessins de manœuvre repris de Google Maps (V44), utilisés à tour de rôle. */
-    val PLAGE_DESSINS = 56..59
+    /**
+     * Numéros des dessins de manœuvre repris de Google Maps (V44 : 56 à 59). V45 : 19 places, toutes celles que les flèches,
+     * les rues et l'écran Destination laissent libres, pour ne presque jamais réutiliser un numéro pendant un trajet
+     * (le moins récemment montré est repris en dernier, comme l'appli d'origine).
+     */
+    val IDS_DESSINS: List<Int> = (17..20) + (37..39) + (56..59) + (64..71)
 
     /** Numéros des images de l'écran « Destination » (V40), utilisés à tour de rôle. */
-    val PLAGE_RESUMES = 60..71
+    val PLAGE_RESUMES = 60..63
 
     /**
      * Nos images de flèches, dans l'ordre de leur numéro sur le scooter (1, 2, 3…) : assets/guidage/<nom>.png (flèche

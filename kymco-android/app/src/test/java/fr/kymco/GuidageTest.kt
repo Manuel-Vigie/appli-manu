@@ -259,6 +259,12 @@ class GuidageTest {
         assertTrue(arrows.none { it in Guidage.PLAGE_RUES || it in Guidage.PLAGE_RESUMES })
         assertTrue(Guidage.PLAGE_RUES.none { it in Guidage.PLAGE_RESUMES })
         assertTrue(Guidage.PLAGE_RESUMES.last <= Guidage.PLACES_IMAGES)
+        // V45 : les dessins de Google Maps ont leurs propres numéros, libres partout ailleurs.
+        val dessins = Guidage.IDS_DESSINS
+        assertEquals(dessins.size, dessins.toSet().size)
+        assertTrue(dessins.all { it in 1 until Guidage.PLACES_IMAGES })
+        assertTrue(dessins.none { it in arrows || it in Guidage.PLAGE_RUES || it in Guidage.PLAGE_RESUMES })
+        assertTrue(dessins.size >= 16)
         // Les essais ont un nom de rue et un reste de trajet.
         assertTrue(Guidage.etapesEssai().filter { it.fleche != Fleche.ARRIVEE }.all { Guidage.rueSuivante(it.consigne) != null })
         assertTrue(Guidage.etapesEssai().all { Guidage.trajet(it.reste).arrivee != null })
