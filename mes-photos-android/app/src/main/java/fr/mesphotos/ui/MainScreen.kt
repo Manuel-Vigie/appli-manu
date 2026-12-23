@@ -299,6 +299,23 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                 confirmButton = { androidx.compose.material3.TextButton(onClick = { lostReport = null }) { Text("Fermer", fontWeight = FontWeight.Bold) } },
             )
         }
+        val offer by viewModel.cleanOffer.collectAsStateWithLifecycle()
+        offer?.let { o ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = viewModel::dismissClean,
+                title = { Text("Tout nettoyer ?", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("• ${o.unusable.size} fichier(s) abîmés ou vides, impossibles à ouvrir", fontSize = 16.sp)
+                        Text("• ${o.groups.size} groupe(s) de doublons : ${o.extras} photo(s) en trop (la meilleure de chaque groupe est gardée)", fontSize = 16.sp)
+                        Text("Tout part à la corbeille : rien n'est effacé, vous pourrez tout remettre. Les vidéos à écran noir qui fonctionnent ne sont pas touchées.", fontSize = 14.sp)
+                        if (o.groups.isNotEmpty()) androidx.compose.material3.TextButton(onClick = viewModel::reviewCleanDuplicates) { Text("Voir les doublons d'abord", fontWeight = FontWeight.Bold) }
+                    }
+                },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = viewModel::confirmClean) { Text("Tout mettre à la corbeille", fontWeight = FontWeight.Bold) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = viewModel::dismissClean) { Text("Annuler") } },
+            )
+        }
         redating?.let { pending ->
             DateDialog(
                 count = pending.second.size,
@@ -335,6 +352,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                         onOpenAside = { viewModel.openTrash(MoveKind.ASIDE) },
                         onOpenVault = openVault,
                         onHealth = viewModel::startHealthCheck,
+                        onCleanAll = viewModel::cleanAll,
                         onStorage = { askStorage = true },
                         onQuickSort = viewModel::openQuickSort,
                         onDuplicates = viewModel::findDuplicates,
@@ -486,6 +504,7 @@ private fun HomeScreen(
     onOpenAside: () -> Unit,
     onOpenVault: () -> Unit,
     onHealth: () -> Unit,
+    onCleanAll: () -> Unit,
     onStorage: () -> Unit,
     onQuickSort: () -> Unit,
     onDuplicates: () -> Unit,
@@ -576,7 +595,8 @@ private fun HomeScreen(
                     ToolGroup(
                         "Réparation",
                         buildList {
-                            add(Tool(Icons.Default.Check, "Vérifier les photos", "Repère les fichiers abîmés ou brouillés, et nettoie", onClick = onHealth))
+                            add(Tool(Icons.Default.Check, "Tout nettoyer", "Fichiers abîmés + doublons d'un seul coup (corbeille, rien d'effacé)", onClick = onCleanAll))
+            add(Tool(Icons.Default.Check, "Vérifier les photos", "Repère les fichiers abîmés ou brouillés, et nettoie", onClick = onHealth))
                             if (state.hasUndo) add(Tool(Icons.Default.Refresh, "Annuler le rangement", "Tout remettre comme avant", onClick = onUndo))
                         },
                     ),

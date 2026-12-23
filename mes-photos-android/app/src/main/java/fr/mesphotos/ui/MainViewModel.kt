@@ -2090,24 +2090,113 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 _state.value = UiState.Working("Recherche des doublons…", 0, 0)
-                dupGroups = withContext(Dispatchers.IO) {
-                    var computed = 0
-                    val everything = Gallery.allMedia(current.outputDir)
-                    val all = if (paths.any { it.isEmpty() }) everything else paths.flatMap { p -> Gallery.media(p.fold(current.outputDir) { acc, name -> File(acc, name) }) }.distinct()
-                    val cache = fr.mesphotos.gallery.ImageHash.Cache(File(getApplication<Application>().filesDir, "empreintes.tsv"))
-                    val found = DuplicateReview.find(
-                        all, current.outputDir,
-                        onProgress = { done, total -> if (done % 20 == 0 || done == total) _state.value = UiState.Working("Comparaison des photos…", done, total) },
-                        similarity = { f -> cache.get(f).also { if (++computed % 100 == 0) cache.flush() } },
-                        loose = loose,
-                    )
-                    cache.save(everything)
-                    saveLastDuplicates(found)
-                    found
-                }
+                dupGroups = computeDuplicates(current, paths, loose)
                 showDupReview()
             } catch (e: Exception) {
                 refresh("La recherche des doublons a échoué : ${e.message ?: e.javaClass.simpleName}", isError = true)
+            }
+        }
+    }
+
+    /** Cherche les groupes de doublons dans [paths] (vide = toute la galerie). Utilise et met à jour la mémoire des empreintes. */
+    private suspend fun computeDuplicates(current: Place, paths: List<List<String>>, loose: Boolean): List<DupGroup> = withContext(Dispatchers.IO) {
+        var computed = 0
+        val everything = Gallery.allMedia(current.outputDir)
+        val all = if (paths.any { it.isEmpty() }) everything else paths.flatMap { p -> Gallery.media(p.fold(current.outputDir) { acc, name -> File(acc, name) }) }.distinct()
+        val cache = fr.mesphotos.gallery.ImageHash.Cache(File(getApplication<Application>().filesDir, "empreintes.tsv"))
+        val found = DuplicateReview.find(
+            all, current.outputDir,
+            onProgress = { done, total -> if (done % 20 == 0 || done == total) _state.value = UiState.Working("Comparaison des photos…", done, total) },
+            similarity = { f -> cache.get(f).also { if (++computed % 100 == 0) cache.flush() } },
+            loose = loose,
+        )
+        cache.save(everything)
+        saveLastDuplicates(found)
+        found
+    }
+
+    // ---- Tout nettoyer ----------------------------------------------------------------------------
+    // Un seul bouton : cherche les fichiers inutilisables ET les doublons, montre le bilan, puis met le tout à la CORBEILLE
+    // (jamais d'effacement direct). Pour chaque groupe de doublons, la meilleure photo est gardée. Les vidéos ne sont jamais
+    // jugées sur leur image (un écran noir au début ne veut rien dire) : seules les vidéos vides ou brouillées comptent.
+
+    class CleanOffer(val unusable: List<File>, val groups: List<DupGroup>) {
+        val extras: Int get() = groups.sumOf { it.files.size - 1 }
+    }
+
+    val cleanOffer = MutableStateFlow<CleanOffer?>(null)
+
+    fun cleanAll() {
+        val current = place ?: return
+        viewModelScope.launch {
+            try {
+                _state.value = UiState.Working("Recherche des fichiers abîmés…", 0, 0)
+                val unusable = withContext(Dispatchers.IO) {
+                    val all = PhotoFiles.list(current, includeSorted = true).map { it.file }
+                    val out = ArrayList<File>()
+                    for ((i, f) in all.withIndex()) {
+                        val v = healthOf(f).first.verdict
+                        val bad = if (PhotoFiles.isVideo(f)) v == Verdict.EMPTY || v == Verdict.ZEROS || v == Verdict.SCRAMBLED else v in UNUSABLE
+                        if (bad) out += f
+                        if (i % 40 == 0 || i == all.size - 1) _state.value = UiState.Working("Vérification des fichiers…", i + 1, all.size)
+                    }
+                    out
+                }
+                _state.value = UiState.Working("Recherche des doublons…", 0, 0)
+                val bad = unusable.toSet()
+                val groups = computeDuplicates(current, listOf(emptyList()), false).mapNotNull { g ->
+                    val files = g.files.filter { it !in bad && it.isFile }
+                    if (files.size < 2) null else DupGroup(files, if (g.keep in files) g.keep else DuplicateReview.best(files, current.outputDir))
+                }
+                if (unusable.isEmpty() && groups.isEmpty()) {
+                    refresh("Rien à nettoyer : aucun fichier abîmé et aucun doublon trouvé.")
+                } else {
+                    refresh()
+                    cleanOffer.value = CleanOffer(unusable, groups)
+                }
+            } catch (e: Exception) {
+                refresh("Le nettoyage a échoué : ${e.message ?: e.javaClass.simpleName}", isError = true)
+            }
+        }
+    }
+
+    fun dismissClean() { cleanOffer.value = null }
+
+    /** « Voir les doublons d'abord » : ouvre la liste habituelle pour les contrôler un par un. */
+    fun reviewCleanDuplicates() {
+        val offer = cleanOffer.value ?: return
+        cleanOffer.value = null
+        dupGroups = offer.groups
+        viewModelScope.launch { showDupReview() }
+    }
+
+    fun confirmClean() {
+        val offer = cleanOffer.value ?: return
+        cleanOffer.value = null
+        val current = place ?: return
+        val files = (offer.unusable + offer.groups.flatMap { g -> g.files.filter { it != g.keep } }).distinct()
+        if (files.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val label = "Mise à la corbeille…"
+                _state.value = UiState.Working(label, 0, files.size)
+                val result = withContext(Dispatchers.IO) {
+                    trashOf(current).moveToTrash(files) { done, total ->
+                        if (done % 10 == 0 || done == total) _state.value = UiState.Working(label, done, total)
+                    }
+                }
+                lastMoved = result.entries
+                lastKind = MoveKind.TRASH
+                searchIndex = null
+                withContext(Dispatchers.IO) { refreshStashCounts(current) }
+                val lines = ArrayList<String>()
+                lines += if (result.done == 0) "Rien n'a été déplacé."
+                else "${countText(result.done)} mis à la corbeille (fichiers abîmés et doublons ; la meilleure photo de chaque groupe est gardée). Rien n'est effacé : vous pouvez les remettre."
+                if (result.failed > 0) lines += "${result.failed} fichier(s) n'ont pas pu être déplacés et sont restés en place."
+                result.failures.take(2).forEach { lines += it }
+                openTrash(MoveKind.TRASH, lines.joinToString("\n"))
+            } catch (e: Exception) {
+                refresh("Une erreur est survenue : ${e.message ?: e.javaClass.simpleName}", isError = true)
             }
         }
     }

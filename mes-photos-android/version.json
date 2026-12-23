@@ -1,12 +1,12 @@
 {
   "nom": "Mes Photos (Android)",
-  "version": "V89",
-  "date": "30/11/2026",
+  "version": "V90",
+  "date": "23/12/2026",
   "nouveautes": [
+    "Nouveau bouton « Tout nettoyer » (Outils) : repère d'un coup les fichiers abîmés et les doublons, affiche le bilan, puis met tout à la corbeille en gardant la meilleure photo de chaque groupe. Les vidéos à écran noir qui fonctionnent ne sont jamais touchées.",
     "Nouveau bouton « Partager (autre appli, Claude…) » : dans une photo ouverte (menu ⋮) et en mode « Choisir » (Dossiers, Toutes, Recherche). Il ouvre la liste Partager du téléphone : Claude, WhatsApp, e-mail…",
     "« Envoyer au carnet de rando » : chaque fichier envoyé reçoit explicitement l'autorisation de lecture (nécessaire sur certains téléphones plus anciens).",
-    "« Envoyer au carnet de rando » : le type d'envoi est maintenant précis (photos, vidéos), pour que la nouvelle appli Android « Carnet de rando » apparaisse bien dans la liste Partager.",
-    "Nouveau bouton « Envoyer au carnet de rando » dans le mode « Choisir » : on choisit un ou plusieurs dossiers (ou jours), puis Photos, Vidéos ou Les deux ; tout part rangé par date et heure vers le carnet de rando."
+    "« Envoyer au carnet de rando » : le type d'envoi est maintenant précis (photos, vidéos), pour que la nouvelle appli Android « Carnet de rando » apparaisse bien dans la liste Partager."
   ],
   "pastille": false,
   "fichiers": []
