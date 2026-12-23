@@ -264,6 +264,10 @@ class GuidageTest {
         assertEquals(dessins.size, dessins.toSet().size)
         assertTrue(dessins.all { it in 1 until Guidage.PLACES_IMAGES })
         assertTrue(dessins.none { it in arrows || it in Guidage.PLAGE_RUES || it in Guidage.PLAGE_RESUMES })
+        // V46 : le nom de la rue actuelle a aussi ses numéros.
+        val actuelles = Guidage.PLAGE_RUES_ACTUELLES
+        assertTrue(actuelles.none { it in arrows || it in dessins || it in Guidage.PLAGE_RUES || it in Guidage.PLAGE_RESUMES })
+        assertTrue(actuelles.last < Guidage.PLACES_IMAGES)
         assertTrue(dessins.size >= 16)
         // Les essais ont un nom de rue et un reste de trajet.
         assertTrue(Guidage.etapesEssai().filter { it.fleche != Fleche.ARRIVEE }.all { Guidage.rueSuivante(it.consigne) != null })
@@ -298,5 +302,112 @@ class GuidageTest {
         val avant = Guidage.Etape(Guidage.Fleche.TOUT_DROIT, 200, "Rue X", dessin = "a")
         org.junit.Assert.assertTrue(Guidage.aEnvoyer(avant, avant.copy(dessin = "b"), 0L))
         org.junit.Assert.assertFalse(Guidage.aEnvoyer(avant, avant, 0L))
+    }
+
+    // ------------------------------------------------------------------ V46
+
+    @Test
+    fun effacerUneImage() {
+        val m = Guidage.controleEffacer(0x4001, 7, 41)
+        assertEquals(32, m.size)
+        assertEquals("01400300070029", hex(m.copyOfRange(0, 7)))
+        for (i in 7 until 32) assertEquals("octet $i", 0, m[i].toInt())
+    }
+
+    @Test
+    fun rueActuelleEtNuitDansLaConsigne() {
+        val e = Guidage.Etape(Fleche.DROITE, 300, "Rue X")
+        val jour = Guidage.charge(e, idImage = 2, idRueSuivante = 41, idResume = 60, idRueActuelle = 49)
+        assertEquals("3100", hex(jour.copyOfRange(9, 11)))
+        assertEquals("2900", hex(jour.copyOfRange(11, 13)))
+        assertEquals(0, jour[32].toInt())
+        val nuit = Guidage.charge(e, nuit = true, idImage = 2)
+        assertEquals(1, nuit[32].toInt())
+        assertEquals("0000", hex(nuit.copyOfRange(9, 11)))
+    }
+
+    @Test
+    fun manoeuvresDeGoogleMaps() {
+        assertEquals(Fleche.GAUCHE, Guidage.flecheManoeuvre("maneuver_turn_normal_left"))
+        assertEquals(Fleche.DROITE, Guidage.flecheManoeuvre("maneuver_turn_normal_right"))
+        assertEquals(Fleche.LEGEREMENT_DROITE, Guidage.flecheManoeuvre("maneuver_turn_slight_right"))
+        assertEquals(Fleche.FRANCHEMENT_GAUCHE, Guidage.flecheManoeuvre("maneuver_turn_sharp_left"))
+        assertEquals(Fleche.SERRER_DROITE, Guidage.flecheManoeuvre("maneuver_keep_right"))
+        assertEquals(Fleche.SERRER_GAUCHE, Guidage.flecheManoeuvre("maneuver_fork_left"))
+        assertEquals(Fleche.SERRER_DROITE, Guidage.flecheManoeuvre("maneuver_on_ramp_keep_right"))
+        assertEquals(Fleche.GAUCHE, Guidage.flecheManoeuvre("maneuver_on_ramp_normal_left"))
+        assertEquals(Fleche.SORTIE_DROITE, Guidage.flecheManoeuvre("maneuver_off_ramp_slight_right"))
+        assertEquals(Fleche.SORTIE_GAUCHE, Guidage.flecheManoeuvre("maneuver_off_ramp_normal_left"))
+        assertEquals(Fleche.DEMI_TOUR, Guidage.flecheManoeuvre("maneuver_u_turn_left"))
+        assertEquals(Fleche.DEMI_TOUR, Guidage.flecheManoeuvre("maneuver_on_ramp_u_turn_right"))
+        assertEquals(Fleche.ROND_POINT, Guidage.flecheManoeuvre("maneuver_roundabout_enter_and_exit_ccw_normal_right"))
+        assertEquals(Fleche.TOUT_DROIT, Guidage.flecheManoeuvre("maneuver_straight"))
+        assertEquals(Fleche.TOUT_DROIT, Guidage.flecheManoeuvre("maneuver_name_change"))
+        assertEquals(Fleche.ARRIVEE, Guidage.flecheManoeuvre("maneuver_destination_left"))
+        assertNull(Guidage.flecheManoeuvre("maneuver_inconnu"))
+        // Tous les noms cherchés ont une flèche, sans doublon.
+        assertTrue(Guidage.NOMS_MANOEUVRES.all { Guidage.flecheManoeuvre(it) != null })
+        assertEquals(Guidage.NOMS_MANOEUVRES.size, Guidage.NOMS_MANOEUVRES.toSet().size)
+        // En mots.
+        assertEquals("rond-point, sortie à droite", Guidage.motManoeuvre("maneuver_roundabout_enter_and_exit_ccw_normal_right", Fleche.ROND_POINT))
+        assertEquals("rond-point, sortie légèrement à gauche", Guidage.motManoeuvre("maneuver_roundabout_enter_and_exit_ccw_slight_left", Fleche.ROND_POINT))
+        assertEquals("rond-point, tout droit", Guidage.motManoeuvre("maneuver_roundabout_enter_and_exit_ccw_straight", Fleche.ROND_POINT))
+        assertEquals("sortie du rond-point", Guidage.motManoeuvre("maneuver_roundabout_exit_ccw", Fleche.ROND_POINT))
+        assertEquals("à gauche", Guidage.motManoeuvre("maneuver_turn_normal_left", Fleche.GAUCHE))
+        val e = Guidage.Etape(Fleche.ROND_POINT, 200, "Rue X", dessin = "a", manoeuvre = "maneuver_roundabout_enter_and_exit_ccw_normal_right")
+        assertEquals("Rond-point, sortie à droite dans 200 m", e.resume())
+    }
+
+    /** Un dessin : des rectangles (x, y, largeur, hauteur sur une grille de 16), agrandis `k` fois et décalés. */
+    private fun dessin(rects: List<IntArray>, k: Int, decalage: Int, cote: Int): IntArray {
+        val a = IntArray(cote * cote)
+        for (r in rects) for (y in r[1] * k until (r[1] + r[3]) * k) for (x in r[0] * k until (r[0] + r[2]) * k) {
+            val xx = x + decalage
+            val yy = y + decalage
+            if (xx in 0 until cote && yy in 0 until cote) a[yy * cote + xx] = 255
+        }
+        return a
+    }
+
+    @Test
+    fun reconnaitreUnDessin() {
+        val gauche = listOf(intArrayOf(7, 6, 2, 10), intArrayOf(2, 4, 7, 2))      // monte puis part à gauche
+        val droite = listOf(intArrayOf(7, 6, 2, 10), intArrayOf(7, 4, 7, 2))      // monte puis part à droite
+        val toutDroit = listOf(intArrayOf(7, 1, 2, 15))
+        val rondPoint = listOf(intArrayOf(4, 4, 8, 2), intArrayOf(4, 10, 8, 2), intArrayOf(4, 4, 2, 8), intArrayOf(10, 4, 2, 8),
+            intArrayOf(7, 12, 2, 4), intArrayOf(12, 6, 4, 2))
+        val refs = listOf(
+            "maneuver_turn_normal_left" to gauche,
+            "maneuver_turn_normal_right" to droite,
+            "maneuver_straight" to toutDroit,
+            "maneuver_roundabout_enter_and_exit_ccw_normal_right" to rondPoint,
+        ).map { (n, r) -> n to Guidage.formeNormalisee(dessin(r, 4, 0, 64), 64)!! }
+        // Le dessin de la notification : même forme, plus grande et décalée.
+        for ((nom, r) in listOf("maneuver_turn_normal_left" to gauche, "maneuver_turn_normal_right" to droite,
+            "maneuver_straight" to toutDroit, "maneuver_roundabout_enter_and_exit_ccw_normal_right" to rondPoint)) {
+            val f = Guidage.formeNormalisee(dessin(r, 7, 9, 128), 128)!!
+            assertEquals(nom, Guidage.reconnaitre(f, refs))
+        }
+        // Un carré plein ne ressemble à rien de connu.
+        val carre = Guidage.formeNormalisee(dessin(listOf(intArrayOf(2, 2, 12, 12)), 4, 0, 64), 64)!!
+        assertNull(Guidage.reconnaitre(carre, refs))
+        // Dessin vide : pas de forme.
+        assertNull(Guidage.formeNormalisee(IntArray(64 * 64), 64))
+        assertNull(Guidage.reconnaitre(refs[0].second, emptyList()))
+    }
+
+    private fun ms(t: String) = java.time.Instant.parse(t).toEpochMilli()
+
+    @Test
+    fun nuitOuJour() {
+        val lat = 48.8566
+        val lon = 2.3522
+        assertFalse(Guidage.nuit(lat, lon, ms("2026-06-21T12:00:00Z")))
+        assertTrue(Guidage.nuit(lat, lon, ms("2026-12-21T22:00:00Z")))
+        assertTrue(Guidage.nuit(lat, lon, ms("2026-12-22T07:00:00Z")))   // 8 h à Paris, soleil levé vers 8 h 40
+        assertFalse(Guidage.nuit(lat, lon, ms("2026-12-22T09:00:00Z")))
+        assertTrue(Guidage.nuit(lat, lon, ms("2026-12-22T16:30:00Z")))   // 17 h 30 à Paris, couché vers 17 h
+        val midi = Guidage.hauteurSoleil(lat, lon, ms("2026-12-21T11:52:00Z"))
+        assertTrue("hauteur $midi", midi in 16.5..19.0)                   // 90 - 48,9 - 23,4 ≈ 17,7°
     }
 }

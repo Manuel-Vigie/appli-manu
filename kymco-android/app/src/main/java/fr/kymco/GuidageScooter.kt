@@ -81,6 +81,13 @@ object GuidageScooter {
     private val rues = LinkedHashMap<String, Int>()
     private var prochaineRue = 0
     private var prochainResume = 0
+
+    // V46 : rue actuelle, mode nuit, et numéros d'images occupés sur le scooter (seulement sur le fil du guidage).
+    private val ruesActuelles = LinkedHashMap<String, Int>()
+    private var prochaineRueActuelle = 0
+    /** Numéros qui portent une image sur le scooter dans cette navigation : à effacer avant de les réutiliser. */
+    private val occupees = HashSet<Int>()
+    private var nuitEnvoyee: Boolean? = null
     private var idResume = 0
     private var contenuResume: List<Pair<String, String>>? = null
     private var dernierResume = 0L
@@ -114,6 +121,12 @@ object GuidageScooter {
             attenteSignalee = false
             sansDessinSignale = false
             Liaison.journal("Guidage : Google Maps a démarré une navigation.")
+            // V46 : les dessins de Google Maps servent à reconnaître ses manœuvres (préparés une fois par version).
+            val n = ManoeuvresMaps.nombreReferences(ctx)
+            Liaison.journal(
+                if (n > 0) "Guidage : $n dessins de Google Maps connus pour reconnaître les manœuvres."
+                else "Guidage : dessins de Google Maps illisibles ; le scooter montre quand même leur image.",
+            )
         }
         var e = Guidage.lire(titre, texte, sousTexte)
         if (e != null && e.fleche.montrable && dessin != null) {
@@ -126,6 +139,11 @@ object GuidageScooter {
                     sources[cle] = dessin
                 }
                 e = e.copy(dessin = cle)
+                // V46 : quelle manœuvre montre ce dessin ? (« » : pas reconnue ; une seule recherche par dessin)
+                if (manoeuvres.size >= 64) manoeuvres.clear()
+                val nom = manoeuvres.getOrPut(cle) { ManoeuvresMaps.reconnaitre(ctx, dessin) ?: "" }
+                val f = if (nom.isEmpty()) null else Guidage.flecheManoeuvre(nom)
+                if (f != null) e = e.copy(fleche = f, manoeuvre = nom, sortie = if (f == Guidage.Fleche.ROND_POINT) e.sortie else null)
             }
         }
         if (dessin == null && !sansDessinSignale) {
@@ -188,6 +206,8 @@ object GuidageScooter {
 
     // V44 : le dessin de manœuvre de Google Maps (empreinte, image) et ceux déjà sur le scooter.
     private val sources = ConcurrentHashMap<String, Drawable>()
+    /** V46 : empreinte d'un dessin → nom du dessin de Google Maps reconnu (« » si aucun). Fil principal. */
+    private val manoeuvres = HashMap<String, String>()
     @Volatile private var sansDessinSignale = false
     /** Dessins déjà sur le scooter : empreinte → numéro, du moins récemment montré au plus récent. */
     private val dessins = LinkedHashMap<String, Int>(32, 0.75f, true)
@@ -228,6 +248,8 @@ object GuidageScooter {
             n = vieux.value
             dessins.remove(vieux.key)
         }
+        // V46 : un numéro déjà pris est d'abord effacé sur le scooter (sinon « existe déjà » et l'ancien dessin reste).
+        if (!liberer(n)) return 0
         envoiDessin = true
         codeRefusDessin = 0
         val ok = try {
@@ -290,8 +312,18 @@ object GuidageScooter {
         }
         val rue = Guidage.rueSuivante(e.consigne)
         val idRue = if (rue != null) imageRue(rue) else 0
+        // V46 : la rue où l'on roule (bas de l'écran 1) et le mode nuit, d'après la position du téléphone.
+        val ctx = appli
+        if (ctx != null) RueActuelle.actualiser(ctx)
+        val actuelle = RueActuelle.nom
+        val idActuelle = if (actuelle != null && actuelle != rue) imageRueActuelle(actuelle) else 0
+        val nuit = ctx != null && RueActuelle.nuit(ctx)
+        if (nuit != nuitEnvoyee) {
+            nuitEnvoyee = nuit
+            Liaison.journal("Guidage : affichage " + (if (nuit) "de nuit" else "de jour") + " (soleil " + (if (nuit) "couché" else "levé") + ").")
+        }
         attendreLienLibre(2000)
-        val ok = Liaison.envoyerGuidage(e, journaliser, id, idRue, idResume)
+        val ok = Liaison.envoyerGuidage(e, journaliser, id, idRue, idResume, idActuelle, nuit)
         // L'écran « Destination » : au plus toutes les 30 s, et seulement s'il a changé.
         val lignes = lignesResume(e)
         // V45 : jamais si une nouvelle consigne attend (la flèche passe avant l'écran Destination).
@@ -300,7 +332,7 @@ object GuidageScooter {
         ) {
             if (imageResume(lignes)) {
                 attendreLienLibre(3000)
-                Liaison.envoyerGuidage(e, false, id, idRue, idResume)
+                Liaison.envoyerGuidage(e, false, id, idRue, idResume, idActuelle, nuit)
             }
         }
         return ok
@@ -327,8 +359,29 @@ object GuidageScooter {
         val n = Guidage.PLAGE_RUES.first + prochaineRue
         prochaineRue = (prochaineRue + 1) % places
         rues.entries.removeAll { it.value == n }
+        if (!liberer(n)) return 0
         if (!envoyerExtra(n, "rue." + (if (pngRefuse) "jpg" else "png"), octets)) return 0
         rues[nom] = n
+        return n
+    }
+
+    /** V46 : image du nom de la rue où l'on roule (envoyée si besoin) : son numéro, ou 0. */
+    private fun imageRueActuelle(nom: String): Int {
+        ruesActuelles[nom]?.let { return it }
+        if (refusExtras >= REFUS_EXTRAS_MAX) return 0
+        val octets = try {
+            GuidageDessin.rueActuelle(nom, pngRefuse)
+        } catch (t: Throwable) {
+            Liaison.journal("Guidage : rue actuelle non dessinée (" + t.javaClass.simpleName + ").")
+            return 0
+        }
+        val places = Guidage.PLAGE_RUES_ACTUELLES.last - Guidage.PLAGE_RUES_ACTUELLES.first + 1
+        val n = Guidage.PLAGE_RUES_ACTUELLES.first + prochaineRueActuelle
+        prochaineRueActuelle = (prochaineRueActuelle + 1) % places
+        ruesActuelles.entries.removeAll { it.value == n }
+        if (!liberer(n)) return 0
+        if (!envoyerExtra(n, "rue-actuelle." + (if (pngRefuse) "jpg" else "png"), octets)) return 0
+        ruesActuelles[nom] = n
         return n
     }
 
@@ -345,6 +398,7 @@ object GuidageScooter {
         val n = Guidage.PLAGE_RESUMES.first + prochainResume
         prochainResume = (prochainResume + 1) % places
         dernierResume = SystemClock.elapsedRealtime()
+        if (!liberer(n)) return false
         if (!envoyerExtra(n, "destination.jpg", octets)) return false
         idResume = n
         contenuResume = lignes
@@ -407,6 +461,11 @@ object GuidageScooter {
         dernierCodeRefus = 0
         rues.clear()
         prochaineRue = 0
+        ruesActuelles.clear()
+        prochaineRueActuelle = 0
+        occupees.clear()
+        nuitEnvoyee = null
+        RueActuelle.oublier()
         dessins.clear()
         refusDessins = 0
         prochainResume = 0
@@ -475,8 +534,46 @@ object GuidageScooter {
         return false
     }
 
-    /** Envoie une image de flèche dans la tâche navigation ouverte : contrôle « envoyer », données, contrôle « terminer ». */
-    private fun envoyerImage(n: Int, nom: String, octets: ByteArray): Boolean {
+    /**
+     * V46 : efface l'image `n` du scooter si elle y est (comme l'appli d'origine avant de réutiliser un numéro).
+     * Vrai si la place est libre.
+     */
+    private fun liberer(n: Int): Boolean = n !in occupees || effacerImage(n)
+
+    /** V46 : contrôle 0B « supprimer » pour l'image `n`, puis attente de la réponse (réussi ou introuvable : place libre). */
+    private fun effacerImage(n: Int): Boolean {
+        val tache = tacheOuverte
+        attendreLienLibre(3000)
+        if (!Liaison.envoyerImageGuidage(
+                Transfert.CMD_CONTROLE,
+                Guidage.controleEffacer(tache, nouveauTransfert(), n),
+                "Guidage : effacer l'image $n",
+            )
+        ) {
+            Liaison.journal("Guidage : image $n non effacée (liaison occupée).")
+            return false
+        }
+        val r = attendre(Transfert.CMD_CONTROLE, ATTENTE_REPONSE_MS) { Transfert.lireControle(it.data)?.tache == tache }
+        if (r == null) {
+            Liaison.journal("Guidage : pas de réponse du scooter à l'effacement de l'image $n.")
+            return false
+        }
+        val code = Transfert.codeReponse(r)
+        if (code != Transfert.REPONSE_REUSSI && code != Transfert.REPONSE_INTROUVABLE) {
+            Liaison.journal("Guidage : effacement de l'image $n refusé (" + Transfert.nomReponse(code) + ").")
+            return false
+        }
+        occupees.remove(n)
+        imagesSurScooter.remove(n)
+        Liaison.journal("Guidage : image $n effacée sur le scooter.")
+        return true
+    }
+
+    /**
+     * Envoie une image dans la tâche navigation ouverte : contrôle « envoyer », données, contrôle « terminer ».
+     * V46 : si le scooter répond « existe déjà », l'ancienne image est effacée et l'envoi recommencé une fois.
+     */
+    private fun envoyerImage(n: Int, nom: String, octets: ByteArray, reessai: Boolean = true): Boolean {
         val tache = tacheOuverte
         var transfert = nouveauTransfert()
         Liaison.journal("Guidage : envoi de l'image $n (« $nom », " + octets.size + " octets)…")
@@ -492,6 +589,12 @@ object GuidageScooter {
         val r1 = attendre(Transfert.CMD_CONTROLE, ATTENTE_REPONSE_MS) { Transfert.lireControle(it.data)?.tache == tache }
             ?: return refuser("pas de réponse du scooter pour l'image $n.")
         val code1 = Transfert.codeReponse(r1)
+        if (code1 == Transfert.REPONSE_EXISTE_DEJA && reessai) {
+            // V46 : une ancienne image porte encore ce numéro (autre navigation, ou place mal libérée) : on l'efface et on renvoie.
+            Liaison.journal("Guidage : une ancienne image porte déjà le numéro $n : je l'efface.")
+            occupees.add(n)
+            if (effacerImage(n)) return envoyerImage(n, nom, octets, false)
+        }
         if (code1 != Transfert.REPONSE_REUSSI) return refuser("image $n refusée au début (" + Transfert.nomReponse(code1) + ").", code1)
         val c1 = Transfert.lireControle(r1.data)
         if (c1 != null && c1.idFichier > 0) transfert = c1.idFichier
@@ -525,6 +628,7 @@ object GuidageScooter {
         if (code2 != Transfert.REPONSE_REUSSI) return refuser("image $n refusée à la fin (" + Transfert.nomReponse(code2) + ").", code2)
         if (!envoiExtra) etatImages = "image $n acceptée par le scooter"
         Liaison.journal("Guidage : image $n acceptée par le scooter.")
+        occupees.add(n)
         return true
     }
 

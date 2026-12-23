@@ -39,6 +39,8 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- V46 : lire les dessins de manœuvre de Google Maps pour reconnaître ceux de sa notification. -->
+        <package android:name="com.google.android.apps.maps" />
     </queries>
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />

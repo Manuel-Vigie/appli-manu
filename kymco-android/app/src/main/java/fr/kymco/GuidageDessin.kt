@@ -28,6 +28,9 @@ import kotlin.math.sqrt
 object GuidageDessin {
     private const val RUE_L = 265
     private const val RUE_H = 92
+    /** V46 : nom de la rue actuelle, en bas de l'écran 1 (taille de l'appli d'origine). */
+    private const val RUE_ACTUELLE_L = 251
+    private const val RUE_ACTUELLE_H = 77
     private const val ECRAN = 480
     private const val TAILLE_MAX = 40_960
     private const val FLECHE = 265
@@ -41,15 +44,34 @@ object GuidageDessin {
         return Guidage.pngSansIdatVide(o.toByteArray())
     }
 
-    private fun jpeg(b: Bitmap): ByteArray {
-        var qualite = 70
+    private fun jpeg(b: Bitmap, qualiteDepart: Int = 70): ByteArray {
+        var qualite = qualiteDepart
         while (true) {
             val o = ByteArrayOutputStream()
             b.compress(Bitmap.CompressFormat.JPEG, qualite, o)
             val octets = o.toByteArray()
-            if (octets.size <= TAILLE_MAX || qualite <= 50) return octets
+            if (octets.size <= TAILLE_MAX || qualite <= 30) return octets
             qualite -= 10
         }
+    }
+
+    /**
+     * V46 : la transparence d'un dessin (0 à 255 par pixel) et sa largeur, dessiné à sa taille propre (512 px au plus),
+     * pour le reconnaître ([Guidage.formeNormalisee]). Null s'il ne se dessine pas.
+     */
+    fun alpha(d: Drawable): Pair<IntArray, Int>? {
+        val w = d.intrinsicWidth.let { if (it in 1..512) it else 128 }
+        val h = d.intrinsicHeight.let { if (it in 1..512) it else 128 }
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val ancien = d.copyBounds()
+        d.setBounds(0, 0, w, h)
+        d.draw(Canvas(b))
+        d.bounds = ancien
+        val px = IntArray(w * h)
+        b.getPixels(px, 0, w, 0, 0, w, h)
+        b.recycle()
+        for (i in px.indices) px[i] = px[i] ushr 24
+        return px to w
     }
 
     private fun mise(texte: String, p: TextPaint, largeur: Int): StaticLayout =
@@ -82,24 +104,30 @@ object GuidageDessin {
     }
 
     /** Le nom de la prochaine rue, pour le haut de l'écran principal du guidage. */
-    fun rue(nom: String, enJpeg: Boolean = false): ByteArray {
-        val b = Bitmap.createBitmap(RUE_L, RUE_H, Bitmap.Config.ARGB_8888)
+    fun rue(nom: String, enJpeg: Boolean = false): ByteArray = texte(nom, enJpeg, RUE_L, RUE_H, 36f)
+
+    /** V46 : le nom de la rue où l'on roule, pour le bas de l'écran principal (251 x 77, texte de 30 à 24 px). */
+    fun rueActuelle(nom: String, enJpeg: Boolean = false): ByteArray = texte(nom, enJpeg, RUE_ACTUELLE_L, RUE_ACTUELLE_H, 30f)
+
+    /** Un nom en blanc gras centré, 2 lignes au plus, réduit jusqu'à 24 px s'il le faut. */
+    private fun texte(nom: String, enJpeg: Boolean, largeur: Int, hauteur: Int, tailleMax: Float): ByteArray {
+        val b = Bitmap.createBitmap(largeur, hauteur, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         if (enJpeg) c.drawColor(Color.rgb(51, 54, 64))
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG)
         p.color = Color.WHITE
         p.typeface = Typeface.DEFAULT_BOLD
         p.setShadowLayer(3f, 0f, 1f, Color.argb(160, 0, 0, 0))
-        var taille = 36f
+        var taille = tailleMax
         var l: StaticLayout
         while (true) {
             p.textSize = taille
-            l = mise(nom, p, RUE_L - 8)
-            if ((l.height <= RUE_H && !coupe(l)) || taille <= 24f) break
+            l = mise(nom, p, largeur - 8)
+            if ((l.height <= hauteur && !coupe(l)) || taille <= 24f) break
             taille -= 2f
         }
         c.save()
-        c.translate(4f, ((RUE_H - l.height) / 2f).coerceAtLeast(0f))
+        c.translate(4f, ((hauteur - l.height) / 2f).coerceAtLeast(0f))
         l.draw(c)
         c.restore()
         return if (enJpeg) jpeg(b) else png(b)
@@ -150,6 +178,7 @@ object GuidageDessin {
             c.drawText(v, colonne + 12f, y, valeur)
             y += 49f
         }
-        return jpeg(b)
+        // V46 : compressé presque comme l'appli d'origine (qualité 35) : plus léger, il passe plus vite.
+        return jpeg(b, 40)
     }
 }

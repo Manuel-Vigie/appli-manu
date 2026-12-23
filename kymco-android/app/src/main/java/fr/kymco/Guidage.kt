@@ -44,8 +44,14 @@ object Guidage {
     /** Les copies JPEG (si le scooter refusait le PNG) prennent d'autres numéros : 21 à 36. */
     const val DECALAGE_JPEG = 20
 
-    /** Numéros des images du nom de la prochaine rue (V40), utilisés à tour de rôle. */
-    val PLAGE_RUES = 40..55
+    /**
+     * Numéros des images du nom de la prochaine rue (V40 : 40 à 55), utilisés à tour de rôle. V46 : 40 à 47 ; une place
+     * est effacée sur le scooter avant d'être réutilisée, il en faut donc moins.
+     */
+    val PLAGE_RUES = 40..47
+
+    /** V46 : numéros des images du nom de la rue où l'on roule (bas de l'écran 1), utilisés à tour de rôle. */
+    val PLAGE_RUES_ACTUELLES = 48..55
 
     /**
      * Numéros des dessins de manœuvre repris de Google Maps (V44 : 56 à 59). V45 : 19 places, toutes celles que les flèches,
@@ -117,13 +123,21 @@ object Guidage {
         val reste: String? = null,
         /** V44 : empreinte du dessin de manœuvre de Google Maps, s'il y en a un (il remplace alors notre flèche). */
         val dessin: String? = null,
+        /** V46 : nom du dessin de Google Maps reconnu (« maneuver_turn_normal_left »…), s'il l'a été. */
+        val manoeuvre: String? = null,
     ) {
         val arrivee: Boolean get() = fleche == Fleche.ARRIVEE
 
         /** « À droite dans 200 m », « Rond-point, 2e sortie, dans 300 m » : pour le journal et l'écran de l'appli. */
         fun resume(): String {
-            var quoi = if (dessin != null) "Flèche de Google Maps" else fleche.mot.replaceFirstChar { it.uppercase() }
-            if (dessin == null && fleche == Fleche.ROND_POINT && sortie != null) quoi += ", " + sortie + (if (sortie == 1) "re" else "e") + " sortie,"
+            var quoi = when {
+                manoeuvre != null -> motManoeuvre(manoeuvre, fleche).replaceFirstChar { it.uppercase() }
+                dessin != null -> "Flèche de Google Maps"
+                else -> fleche.mot.replaceFirstChar { it.uppercase() }
+            }
+            if (manoeuvre == null && dessin == null && fleche == Fleche.ROND_POINT && sortie != null) {
+                quoi += ", " + sortie + (if (sortie == 1) "re" else "e") + " sortie,"
+            }
             val d = distanceM ?: return quoi.trimEnd(',')
             return "$quoi dans " + distanceLisible(d)
         }
@@ -350,14 +364,22 @@ object Guidage {
      * conduite à gauche (0), mode nuit, limitation de vitesse « pas de donnée » (0 sur 2 octets + unité 0),
      * radar (0 + distance 0 sur 2 octets), angle (0 sur 2 octets), symbole après le virage (0xFF = aucun).
      */
-    fun charge(e: Etape, nuit: Boolean = false, idImage: Int = 0, idRueSuivante: Int = 0, idResume: Int = 0): ByteArray {
+    fun charge(
+        e: Etape,
+        nuit: Boolean = false,
+        idImage: Int = 0,
+        idRueSuivante: Int = 0,
+        idResume: Int = 0,
+        idRueActuelle: Int = 0,
+    ): ByteArray {
         val out = ByteArray(TAILLE_CHARGE)
         put32(out, 0, (e.distanceM ?: 0).coerceIn(0, 9_999_999))
         put16(out, 4, 0)
         out[6] = e.fleche.symbole(e.distanceM).toByte()
-        // octets 7-8 : image du prochain virage (0 = aucune) ; 9-10 rue actuelle (0) ; 11-12 prochaine rue ;
+        // octets 7-8 : image du prochain virage (0 = aucune) ; 9-10 rue actuelle (V46) ; 11-12 prochaine rue ;
         // 13-14 écran « Destination » ; 15 à 30 : cartes et positions, à 0
         put16(out, 7, idImage.coerceIn(0, PLACES_IMAGES))
+        put16(out, 9, idRueActuelle.coerceIn(0, PLACES_IMAGES))
         put16(out, 11, idRueSuivante.coerceIn(0, PLACES_IMAGES))
         put16(out, 13, idResume.coerceIn(0, PLACES_IMAGES))
         out[31] = 0
@@ -429,6 +451,27 @@ object Guidage {
     const val IMAGE_ENVOYER = 1
     const val IMAGE_TERMINER = 2
 
+    /** V46 : opération « supprimer » du contrôle 0B (`FILE_NEGOTIATE_OPERATION_CODE.DELETE` de l'appli d'origine). */
+    const val IMAGE_EFFACER = 3
+
+    /**
+     * V46 : contrôle 0B qui efface l'image `idImage` du scooter, comme l'appli d'origine avant de réutiliser un numéro
+     * (`DeleteImageThread` → `deleteNavigationFile`) : sinon le scooter répond « existe déjà » et garde l'ancienne image.
+     * Même forme que [controleImage], sans somme de contrôle ni taille.
+     */
+    fun controleEffacer(tache: Int, transfert: Int, idImage: Int): ByteArray {
+        require(tache in 1..0xFFFF) { "numéro de tâche incorrect" }
+        require(transfert in 1..0xFFFF) { "numéro de transfert incorrect" }
+        require(idImage in 1..PLACES_IMAGES) { "numéro d'image incorrect" }
+        val out = ByteArray(32)
+        put16(out, 0, tache)
+        put16(out, 2, IMAGE_EFFACER)
+        put16(out, 4, transfert)
+        put16(out, 6, idImage)
+        // 8-21 : zéros ; 22-25 : pas de somme ; 26-29 : taille 0 ; 30-31 : pas de nom
+        return out
+    }
+
     /**
      * Message 0x0B pour une image de navigation (32 octets) : tâche, opération, numéro de transfert, numéro de l'image
      * (2 octets) suivi de 14 zéros à la place de la somme MD5 (comme l'appli d'origine, `mFileId` sans `mMd5`),
@@ -456,6 +499,172 @@ object Guidage {
      * complété par des zéros jusqu'à un multiple de 4 octets avant le calcul (le scooter compte par mots de 4 octets).
      * Sans ce complément, le scooter refuse l'image à la fin avec le code 8 « données incorrectes » (essai V37, 15:46).
      */
+    // ------------------------------------------------------------------ dessins de Google Maps reconnus (V46)
+
+    /**
+     * Noms des dessins de manœuvre de Google Maps (ses ressources « maneuver_… », d'après le projet libre PebbleNTN),
+     * comparés au dessin de la notification pour savoir quelle manœuvre il montre.
+     */
+    val NOMS_MANOEUVRES: List<String> = run {
+        val cotes = listOf("left", "right")
+        val tournants = listOf("normal", "slight", "sharp", "keep", "u_turn")
+        val n = mutableListOf("maneuver_depart", "maneuver_straight", "maneuver_merge", "maneuver_name_change",
+            "maneuver_destination", "maneuver_destination_left", "maneuver_destination_right", "maneuver_destination_straight")
+        for (c in cotes) {
+            n += listOf("maneuver_turn_normal_$c", "maneuver_turn_slight_$c", "maneuver_turn_sharp_$c", "maneuver_u_turn_$c",
+                "maneuver_fork_$c", "maneuver_keep_$c", "maneuver_merge_$c")
+            for (t in tournants) {
+                n += "maneuver_off_ramp_${t}_$c"
+                n += "maneuver_on_ramp_${t}_$c"
+            }
+        }
+        for (sens in listOf("ccw", "cw")) {
+            n += listOf("maneuver_roundabout_enter_$sens", "maneuver_roundabout_exit_$sens", "maneuver_roundabout_enter_and_exit_$sens",
+                "maneuver_roundabout_enter_and_exit_${sens}_straight", "maneuver_roundabout_enter_and_exit_${sens}_u_turn")
+            for (t in listOf("normal", "slight", "sharp")) for (c in cotes) n += "maneuver_roundabout_enter_and_exit_${sens}_${t}_$c"
+        }
+        n
+    }
+
+    /** La flèche (et donc le symbole du scooter) d'un dessin de Google Maps ; null si le nom est inconnu. */
+    fun flecheManoeuvre(nom: String): Fleche? {
+        val n = nom.removePrefix("maneuver_")
+        val gauche = n.endsWith("_left")
+        val droite = n.endsWith("_right")
+        fun cote(g: Fleche, d: Fleche): Fleche? = if (gauche) g else if (droite) d else null
+        return when {
+            n.startsWith("destination") -> Fleche.ARRIVEE
+            n.startsWith("roundabout") -> Fleche.ROND_POINT
+            n.startsWith("off_ramp") -> cote(Fleche.SORTIE_GAUCHE, Fleche.SORTIE_DROITE)
+            n.contains("u_turn") -> Fleche.DEMI_TOUR
+            n.startsWith("fork_") || n.startsWith("keep_") || n.startsWith("merge_") || n.contains("_keep_") ->
+                cote(Fleche.SERRER_GAUCHE, Fleche.SERRER_DROITE)
+            n.contains("sharp") -> cote(Fleche.FRANCHEMENT_GAUCHE, Fleche.FRANCHEMENT_DROITE)
+            n.contains("slight") -> cote(Fleche.LEGEREMENT_GAUCHE, Fleche.LEGEREMENT_DROITE)
+            n.contains("normal") -> cote(Fleche.GAUCHE, Fleche.DROITE)
+            n == "straight" || n == "depart" || n == "merge" || n == "name_change" -> Fleche.TOUT_DROIT
+            else -> null
+        }
+    }
+
+    /** En mots, pour le journal et l'écran de l'appli : « rond-point, sortie à droite », « serrez à gauche »… */
+    fun motManoeuvre(nom: String, fleche: Fleche): String {
+        val n = nom.removePrefix("maneuver_")
+        if (!n.startsWith("roundabout")) return fleche.mot
+        return when {
+            n.startsWith("roundabout_enter_") && !n.contains("and_exit") -> "entrée du rond-point"
+            n.startsWith("roundabout_exit_") -> "sortie du rond-point"
+            n.endsWith("_u_turn") -> "rond-point, demi-tour"
+            n.endsWith("_straight") -> "rond-point, tout droit"
+            n.endsWith("_left") || n.endsWith("_right") -> {
+                val cote = if (n.endsWith("_left")) "à gauche" else "à droite"
+                val combien = when {
+                    n.contains("_slight_") -> "légèrement "
+                    n.contains("_sharp_") -> "franchement "
+                    else -> ""
+                }
+                "rond-point, sortie $combien$cote"
+            }
+            else -> "rond-point"
+        }
+    }
+
+    /** Côté des formes comparées. */
+    const val COTE_FORME = 32
+
+    /**
+     * Forme d'un dessin pour la comparaison : la transparence (0 à 255, `largeur` par ligne) recadrée sur ce qui est
+     * dessiné, ramenée sur [COTE_FORME] x [COTE_FORME] sans la déformer. Null si le dessin est vide.
+     */
+    fun formeNormalisee(alpha: IntArray, largeur: Int): ByteArray? {
+        if (largeur <= 0 || alpha.isEmpty() || alpha.size % largeur != 0) return null
+        val hauteur = alpha.size / largeur
+        var x0 = largeur
+        var y0 = hauteur
+        var x1 = -1
+        var y1 = -1
+        for (y in 0 until hauteur) for (x in 0 until largeur) {
+            if (alpha[y * largeur + x] >= 64) {
+                if (x < x0) x0 = x
+                if (x > x1) x1 = x
+                if (y < y0) y0 = y
+                if (y > y1) y1 = y
+            }
+        }
+        if (x1 < 0) return null
+        val w = x1 - x0 + 1
+        val h = y1 - y0 + 1
+        val cote = maxOf(w, h).toDouble()
+        val dx = (cote - w) / 2.0
+        val dy = (cote - h) / 2.0
+        val somme = DoubleArray(COTE_FORME * COTE_FORME)
+        val poids = DoubleArray(COTE_FORME * COTE_FORME)
+        for (y in y0..y1) for (x in x0..x1) {
+            val fx = ((x - x0 + dx + 0.5) / cote * COTE_FORME).toInt().coerceIn(0, COTE_FORME - 1)
+            val fy = ((y - y0 + dy + 0.5) / cote * COTE_FORME).toInt().coerceIn(0, COTE_FORME - 1)
+            somme[fy * COTE_FORME + fx] += alpha[y * largeur + x].coerceIn(0, 255).toDouble()
+            poids[fy * COTE_FORME + fx] += 1.0
+        }
+        // Les cases sans pixel (dessin plus petit que 32 px) prennent la moyenne de la case correspondante.
+        return ByteArray(COTE_FORME * COTE_FORME) { i ->
+            (if (poids[i] > 0) somme[i] / poids[i] else 0.0).toInt().coerceIn(0, 255).toByte()
+        }
+    }
+
+    /** Écart entre deux formes : 0 identiques, 1 rien en commun. */
+    fun ecartFormes(a: ByteArray, b: ByteArray): Double {
+        var diff = 0.0
+        var total = 0.0
+        for (i in a.indices) {
+            val x = a[i].toInt() and 0xFF
+            val y = b[i].toInt() and 0xFF
+            diff += kotlin.math.abs(x - y)
+            total += maxOf(x, y)
+        }
+        return if (total <= 0.0) 1.0 else diff / total
+    }
+
+    /** Au-delà de cet écart, la forme n'est pas reconnue. */
+    const val ECART_MAX = 0.30
+
+    /**
+     * Le nom du dessin de Google Maps le plus proche de `forme`, s'il est assez proche ; null sinon, ou si deux dessins
+     * de manœuvres différentes sont presque aussi proches l'un que l'autre.
+     */
+    fun reconnaitre(forme: ByteArray, references: List<Pair<String, ByteArray>>): String? {
+        val tries = references.map { it.first to ecartFormes(forme, it.second) }.sortedBy { it.second }
+        val premier = tries.firstOrNull() ?: return null
+        if (premier.second > ECART_MAX) return null
+        val f = flecheManoeuvre(premier.first) ?: return null
+        val autre = tries.drop(1).firstOrNull { flecheManoeuvre(it.first) != f }
+        if (autre != null && autre.second - premier.second < 0.03) return null
+        return premier.first
+    }
+
+    // ------------------------------------------------------------------ nuit (V46)
+
+    /**
+     * Vrai si le soleil est couché (centre du soleil sous -0,833°, comme l'heure officielle du coucher) à cet endroit et à
+     * cet instant. Calcul astronomique simple (précision de l'ordre de la minute), sans Internet.
+     */
+    fun nuit(latitude: Double, longitude: Double, instantMs: Long): Boolean = hauteurSoleil(latitude, longitude, instantMs) < -0.833
+
+    /** Hauteur du soleil au-dessus de l'horizon, en degrés. */
+    fun hauteurSoleil(latitude: Double, longitude: Double, instantMs: Long): Double {
+        val d = instantMs / 86_400_000.0 + 2_440_587.5 - 2_451_545.0
+        val g = Math.toRadians((357.529 + 0.98560028 * d) % 360.0)
+        val q = (280.459 + 0.98564736 * d) % 360.0
+        val l = Math.toRadians(q + 1.915 * kotlin.math.sin(g) + 0.020 * kotlin.math.sin(2 * g))
+        val e = Math.toRadians(23.439 - 0.00000036 * d)
+        val ra = kotlin.math.atan2(kotlin.math.cos(e) * kotlin.math.sin(l), kotlin.math.cos(l))
+        val dec = kotlin.math.asin(kotlin.math.sin(e) * kotlin.math.sin(l))
+        val tsl = Math.toRadians(((280.46061837 + 360.98564736629 * d) % 360.0) + longitude)
+        val angle = tsl - ra
+        val lat = Math.toRadians(latitude)
+        val s = kotlin.math.sin(lat) * kotlin.math.sin(dec) + kotlin.math.cos(lat) * kotlin.math.cos(dec) * kotlin.math.cos(angle)
+        return Math.toDegrees(kotlin.math.asin(s.coerceIn(-1.0, 1.0)))
+    }
+
     fun crcScooter(octets: ByteArray): Long {
         val crc = CRC32()
         crc.update(octets)
