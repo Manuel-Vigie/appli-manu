@@ -312,7 +312,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                         if (o.groups.isNotEmpty()) androidx.compose.material3.TextButton(onClick = viewModel::reviewCleanDuplicates) { Text("Voir les doublons d'abord", fontWeight = FontWeight.Bold) }
                     }
                 },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = viewModel::confirmClean) { Text("Tout mettre à la corbeille", fontWeight = FontWeight.Bold) } },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = viewModel::confirmCleanAll) { Text("Tout mettre à la corbeille", fontWeight = FontWeight.Bold) } },
                 dismissButton = { androidx.compose.material3.TextButton(onClick = viewModel::dismissClean) { Text("Annuler") } },
             )
         }

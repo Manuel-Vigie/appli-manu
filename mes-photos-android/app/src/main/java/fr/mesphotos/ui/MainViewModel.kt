@@ -2170,7 +2170,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { showDupReview() }
     }
 
-    fun confirmClean() {
+    fun confirmCleanAll() {
         val offer = cleanOffer.value ?: return
         cleanOffer.value = null
         val current = place ?: return
