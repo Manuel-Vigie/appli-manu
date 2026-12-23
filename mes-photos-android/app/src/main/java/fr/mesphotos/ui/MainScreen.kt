@@ -318,6 +318,16 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                 dismissButton = { androidx.compose.material3.TextButton(onClick = viewModel::dismissClean) { Text("Annuler") } },
             )
         }
+        val stickers by viewModel.stickerOffer.collectAsStateWithLifecycle()
+        stickers?.let { list ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = viewModel::dismissStickers,
+                title = { Text("Supprimer les autocollants ?", fontWeight = FontWeight.Bold) },
+                text = { Text("${list.size} autocollant(s) WhatsApp trouvés. Ils vont à la corbeille : rien n'est effacé tout de suite, vous pouvez les remettre depuis la corbeille.", fontSize = 16.sp) },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = viewModel::confirmStickers) { Text("Tout mettre à la corbeille", fontWeight = FontWeight.Bold) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = viewModel::dismissStickers) { Text("Annuler") } },
+            )
+        }
         redating?.let { pending ->
             DateDialog(
                 count = pending.second.size,
@@ -355,6 +365,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                         onOpenVault = openVault,
                         onHealth = viewModel::startHealthCheck,
                         onCleanAll = viewModel::cleanAll,
+                        onStickers = viewModel::offerStickers,
                         onStorage = { askStorage = true },
                         onQuickSort = viewModel::openQuickSort,
                         onDuplicates = viewModel::findDuplicates,
@@ -507,6 +518,7 @@ private fun HomeScreen(
     onOpenVault: () -> Unit,
     onHealth: () -> Unit,
     onCleanAll: () -> Unit,
+    onStickers: () -> Unit,
     onStorage: () -> Unit,
     onQuickSort: () -> Unit,
     onDuplicates: () -> Unit,
@@ -598,6 +610,7 @@ private fun HomeScreen(
                         "Réparation",
                         buildList {
                             add(Tool(Icons.Default.Check, "Tout nettoyer", "Fichiers abîmés + doublons d'un seul coup (corbeille, rien d'effacé)", onClick = onCleanAll))
+            add(Tool(Icons.Default.Delete, "Supprimer les autocollants", "Les petits dessins WhatsApp (STK-…) vont à la corbeille", onClick = onStickers))
             add(Tool(Icons.Default.Check, "Vérifier les photos", "Repère les fichiers abîmés ou brouillés, et nettoie", onClick = onHealth))
                             if (state.hasUndo) add(Tool(Icons.Default.Refresh, "Annuler le rangement", "Tout remettre comme avant", onClick = onUndo))
                         },

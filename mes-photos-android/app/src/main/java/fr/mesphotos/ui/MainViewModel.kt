@@ -2129,6 +2129,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val cleanOffer = MutableStateFlow<CleanOffer?>(null)
 
+    /** Les autocollants WhatsApp trouvés (noms STK-…), proposés à la corbeille. */
+    val stickerOffer = MutableStateFlow<List<File>?>(null)
+
+    fun offerStickers() {
+        val current = place ?: return
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                PhotoFiles.list(current, includeSorted = true).map { it.file }.filter { it.name.startsWith("STK-", ignoreCase = true) }
+            }
+            if (found.isEmpty()) showNotice("Aucun autocollant WhatsApp trouvé.", isError = false)
+            else stickerOffer.value = found
+        }
+    }
+
+    fun dismissStickers() { stickerOffer.value = null }
+
+    fun confirmStickers() {
+        val files = stickerOffer.value ?: return
+        stickerOffer.value = null
+        val current = place ?: return
+        viewModelScope.launch {
+            try {
+                val label = "Mise à la corbeille des autocollants…"
+                _state.value = UiState.Working(label, 0, files.size)
+                val result = withContext(Dispatchers.IO) {
+                    trashOf(current).moveToTrash(files) { done, total ->
+                        if (done % 10 == 0 || done == total) _state.value = UiState.Working(label, done, total)
+                    }
+                }
+                lastMoved = result.entries
+                lastKind = MoveKind.TRASH
+                searchIndex = null
+                withContext(Dispatchers.IO) { refreshStashCounts(current) }
+                val msg = if (result.done == 0) "Rien n'a été déplacé."
+                else "${result.done} autocollant(s) mis à la corbeille. Rien n'est effacé : vous pouvez les remettre."
+                openTrash(MoveKind.TRASH, msg + if (result.failed > 0) "\n${result.failed} fichier(s) n'ont pas pu être déplacés." else "")
+            } catch (e: Exception) {
+                refresh("Impossible de mettre les autocollants à la corbeille : ${e.message}", true)
+            }
+        }
+    }
+
     fun cleanAll() {
         val current = place ?: return
         viewModelScope.launch {
