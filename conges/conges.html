@@ -318,6 +318,9 @@
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), inset 0 -5px 9px -3px rgba(0, 0, 0, .35), 0 6px 0 #064650, 0 14px 18px -9px rgba(0, 0, 0, .6); }
   .rb-case b { display: block; font-size: 1.75rem; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; text-shadow: 0 2px 0 rgba(0, 0, 0, .28); }
   .rb-case small { display: block; margin-top: 2px; font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; opacity: .92; }
+  .rb-modif { text-align: center; margin-top: 6px; }
+  .rb-modif .lien { font-size: .82rem; padding: 6px 10px; display: inline-flex; align-items: center; gap: 6px; text-align: center; }
+  .rb-modif .lien svg { width: 16px; height: 16px; }
   .rb-quand { margin-top: 14px; text-align: center; font-size: .88rem; font-weight: 700; color: var(--fg); }
   .rb-fete { margin-top: 4px; font-size: 1.5rem; font-weight: 800; color: var(--accent); text-shadow: 0 2px 0 var(--r-edge); }
   .rb-fete + .rb-quand { margin-top: 6px; font-weight: 600; color: var(--muted); }
@@ -412,6 +415,7 @@
     poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     gauche: '<path d="M15 5l-7 7 7 7"/>',
     droite: '<path d="M9 5l7 7-7 7"/>',
+    horloge: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
   };
   function ico(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICO[n] + '</svg>'; }
@@ -740,7 +744,8 @@
       el.hidden = false;
       el.innerHTML = '<div class="rb-titre">Début des vacances dans</div>' +
         '<div class="rb-cases" role="timer">' + caseRb("rbJ", "jours") + caseRb("rbH", "heures") + caseRb("rbM", "min") + caseRb("rbS", "sec") + '</div>' +
-        '<div class="rb-quand">' + fmtLong(cible) + (midi ? " à midi" : hf ? " à " + heureTxt(pad(cible.getHours()) + ":" + pad(cible.getMinutes())) : " au soir (" + heureTxt(pad(cible.getHours()) + ":" + pad(cible.getMinutes())) + ")") + '</div>';
+        '<div class="rb-quand">' + fmtLong(cible) + (midi ? " à midi" : hf ? " à " + heureTxt(pad(cible.getHours()) + ":" + pad(cible.getMinutes())) : " au soir (" + heureTxt(pad(cible.getHours()) + ":" + pad(cible.getMinutes())) + ")") + '</div>' +
+        '<div class="rb-modif"><button type="button" class="lien" data-rb-heure>' + ico("horloge") + 'Changer l\'heure de fin</button></div>';
       tickRebours();
       tRebours = setInterval(tickRebours, 1000);
     } else if (x.du > ja) {
@@ -1428,6 +1433,7 @@
     if (t.hasAttribute("data-selannule")) { SEL = null; rCalendrier(); return; }
     if (t.hasAttribute("data-id")) { ouvrirConge(t.getAttribute("data-id")); return; }
     if (t.hasAttribute("data-retraite")) { ouvrirRetraite(); return; }
+    if (t.hasAttribute("data-rb-heure")) { ouvrirReglages(false); var exa = $("#exDate"); if (exa) exa.scrollIntoView({ block: "center" }); return; }
     if (t.hasAttribute("data-ex-add")) {
       var exd = $("#exDate").value, exh = $("#exHeure").value, exm = $("#exMsg");
       if (!parse(exd)) { exm.textContent = "Choisis un jour."; return; }
@@ -1609,7 +1615,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V33", "date": "24/12/2026", "cache": "conges-app-", "nouveautes": ["Réglages › Compte à rebours : « Un jour différent (une seule fois) » pour finir plus tôt ou plus tard un jour précis (ex. 16 h aujourd'hui). Le lendemain, tes horaires habituels reprennent.", "Correction : le bandeau « Prochain congé » compte maintenant jusqu'au début des vacances (ex. « Ce soir ! »), comme le compte à rebours, au lieu du 1er jour posé.", "Ma retraite : une tuile « Il reste avant la retraite » en années et mois, et une frise de perles qui se dorent mois après mois (touche la tuile). La date se saisit dans l'appli.", "Compte à rebours : l'heure de fin de journée se règle pour chaque jour (17 h du lundi au jeudi, vendredi 12 h 15)."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V34", "date": "24/12/2026", "cache": "conges-app-", "nouveautes": ["Compte à rebours : un bouton « Changer l'heure de fin » ouvre directement les réglages à l'endroit où régler l'heure d'un jour précis.", "Réglages › Compte à rebours : « Un jour différent (une seule fois) » pour finir plus tôt ou plus tard un jour précis (ex. 16 h aujourd'hui). Le lendemain, tes horaires habituels reprennent.", "Correction : le bandeau « Prochain congé » compte maintenant jusqu'au début des vacances (ex. « Ce soir ! »), comme le compte à rebours, au lieu du 1er jour posé.", "Ma retraite : une tuile « Il reste avant la retraite » en années et mois, et une frise de perles qui se dorent mois après mois (touche la tuile). La date se saisit dans l'appli."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
