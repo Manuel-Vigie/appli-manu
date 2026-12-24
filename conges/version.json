@@ -1,17 +1,17 @@
 {
  "nom": "Congés",
- "version": "V32",
+ "version": "V33",
  "date": "24/12/2026",
  "nouveautes": [
+  "Réglages › Compte à rebours : « Un jour différent (une seule fois) » pour finir plus tôt ou plus tard un jour précis (ex. 16 h aujourd'hui). Le lendemain, tes horaires habituels reprennent.",
   "Correction : le bandeau « Prochain congé » compte maintenant jusqu'au début des vacances (ex. « Ce soir ! »), comme le compte à rebours, au lieu du 1er jour posé.",
   "Ma retraite : une tuile « Il reste avant la retraite » en années et mois, et une frise de perles qui se dorent mois après mois (touche la tuile). La date se saisit dans l'appli.",
-  "Compte à rebours : l'heure de fin de journée se règle pour chaque jour (17 h du lundi au jeudi, vendredi 12 h 15).",
-  "Compte à rebours jusqu'au début des vacances : le soir du dernier jour travaillé avant ton congé (ex. jeudi 24 au soir). L'heure de fin de journée se règle dans Réglages."
+  "Compte à rebours : l'heure de fin de journée se règle pour chaque jour (17 h du lundi au jeudi, vendredi 12 h 15)."
  ],
  "cache": "conges-app-",
  "sw": {
   "fichier": "conges-sw.js",
-  "cache": "conges-app-v32"
+  "cache": "conges-app-v33"
  },
  "fichiers": [
   "conges.html"
