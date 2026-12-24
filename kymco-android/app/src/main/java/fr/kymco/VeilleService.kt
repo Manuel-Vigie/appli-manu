@@ -63,6 +63,17 @@ class VeilleService : Service() {
             }
         }
 
+        @Volatile private var actif: VeilleService? = null
+
+        /**
+         * V51 : une navigation Google Maps commence alors que le scooter n'est pas connecté : on le cherche tout de suite,
+         * puis toutes les 15 s, pour que sa page GPS s'allume dès le contact.
+         */
+        fun accelerer() {
+            val s = actif ?: return
+            s.ui.post { s.relancer(1000L) }
+        }
+
         /** Adresse de l'appareil annoncé par un message Bluetooth du système. */
         @Suppress("DEPRECATION")
         fun adresseDe(i: Intent): String? {
@@ -80,6 +91,7 @@ class VeilleService : Service() {
     private var essais = 0
     private var recepteurPose = false
     private var texteAffiche = ""
+    private var navigationSignalee = false
 
     private val boucle = Runnable { cycle() }
 
@@ -99,6 +111,7 @@ class VeilleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        actif = this
         Liaison.init(applicationContext)
         NotifService.rebrancher(applicationContext)
     }
@@ -133,6 +146,7 @@ class VeilleService : Service() {
     }
 
     override fun onDestroy() {
+        if (actif === this) actif = null
         ui.removeCallbacks(boucle)
         if (recepteurPose) {
             try {
@@ -241,7 +255,12 @@ class VeilleService : Service() {
         } else if (essais % 20 == 0) {
             Liaison.journal("Veille : le scooter n'est pas là (" + essais + " essais).")
         }
+        val navigation = GuidageScooter.enCours
+        if (navigation && !navigationSignalee) {
+            Liaison.journal("Veille : navigation Google Maps en cours, je cherche le scooter toutes les 15 s.")
+        }
+        navigationSignalee = navigation
         Liaison.connecter(appareil, true)
-        ui.postDelayed(boucle, PlanVeille.delaiApresEssai(maintenant - debutRecherche))
+        ui.postDelayed(boucle, PlanVeille.delaiApresEssai(maintenant - debutRecherche, navigation))
     }
 }

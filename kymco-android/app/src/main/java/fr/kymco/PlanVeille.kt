@@ -12,6 +12,12 @@ object PlanVeille {
     /** Ensuite : un essai par minute, pour ménager la batterie. */
     const val DELAI_LENT_MS = 60_000L
 
+    /**
+     * V51 : pendant une navigation Google Maps (lancée avant de monter sur le scooter), un essai toutes les 15 s : la
+     * page GPS du scooter s'allume vite après le contact. Seulement le temps de la navigation (batterie).
+     */
+    const val DELAI_NAVIGATION_MS = 15_000L
+
     /** Liaison déjà ouverte : on regarde seulement de temps en temps si elle tient encore. */
     const val DELAI_LIAISON_MS = 15_000L
 
@@ -21,9 +27,12 @@ object PlanVeille {
     /** Après un « Déconnecter » demandé par la personne, la veille se tait un moment. */
     const val PAUSE_APRES_DECONNEXION_MS = 10L * 60L * 1000L
 
-    /** Temps à attendre avant le prochain essai, selon le temps déjà passé à chercher. */
-    fun delaiApresEssai(depuisDebutRechercheMs: Long): Long =
-        if (depuisDebutRechercheMs < RAPIDE_PENDANT_MS) DELAI_RAPIDE_MS else DELAI_LENT_MS
+    /** Temps à attendre avant le prochain essai, selon le temps déjà passé à chercher (et V51 : navigation en cours). */
+    fun delaiApresEssai(depuisDebutRechercheMs: Long, navigation: Boolean = false): Long = when {
+        navigation -> DELAI_NAVIGATION_MS
+        depuisDebutRechercheMs < RAPIDE_PENDANT_MS -> DELAI_RAPIDE_MS
+        else -> DELAI_LENT_MS
+    }
 
     /** Temps de pause qui reste après une déconnexion voulue (0 = pas de pause). `derniereVoulue` négatif : jamais. */
     fun pauseRestante(maintenantMs: Long, derniereVoulueMs: Long): Long {

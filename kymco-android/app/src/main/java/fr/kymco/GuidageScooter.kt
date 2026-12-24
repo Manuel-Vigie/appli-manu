@@ -186,6 +186,8 @@ object GuidageScooter {
             if (!attenteSignalee) {
                 attenteSignalee = true
                 Liaison.journal("Guidage : le scooter n'est pas connecté, j'attends la liaison pour envoyer les flèches.")
+                // V51 : navigation lancée avant de monter sur le scooter : on le cherche plus souvent (page GPS dès le contact).
+                VeilleService.accelerer()
             }
             return
         }

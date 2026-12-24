@@ -15,6 +15,9 @@ class PlanVeilleTest {
     fun apresCinqMinutesUnEssaiParMinute() {
         assertEquals(60_000L, PlanVeille.delaiApresEssai(5L * 60_000L))
         assertEquals(60_000L, PlanVeille.delaiApresEssai(3L * 60L * 60_000L))
+        // V51 : pendant une navigation Google Maps, un essai toutes les 15 s, même après des heures de recherche.
+        assertEquals(15_000L, PlanVeille.delaiApresEssai(3L * 60L * 60_000L, navigation = true))
+        assertEquals(15_000L, PlanVeille.delaiApresEssai(0L, navigation = true))
     }
 
     @Test

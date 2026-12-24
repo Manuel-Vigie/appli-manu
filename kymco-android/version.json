@@ -1,12 +1,12 @@
 {
   "nom": "Kymco CV3 (Android)",
-  "version": "V50",
+  "version": "V51",
   "date": "24/12/2026",
   "nouveautes": [
+    "Guidage GPS : lancez la navigation dans Google Maps avant de partir ; au contact du scooter, son écran GPS s'allume tout seul.",
     "Guidage GPS : la page GPS reste là quand on regarde un autre écran du compteur, et revient toute seule après un arrêt du scooter.",
     "Compteur : nouveau look du guidage (flèches en relief, noms de rues sur un panneau, écran Destination modernisé, sombre la nuit).",
-    "Guidage GPS : le virage s'affiche à 500 m ; avant, « tout droit ».",
-    "Guidage GPS : les images ne se bloquent plus en route (comme l'appli Kymco), nom de la rue où vous êtes, mode nuit, et les manœuvres de Google Maps reconnues."
+    "Guidage GPS : le virage s'affiche à 500 m ; avant, « tout droit »."
   ],
   "pastille": false,
   "fichiers": []
