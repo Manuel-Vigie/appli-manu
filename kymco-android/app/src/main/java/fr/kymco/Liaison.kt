@@ -401,11 +401,20 @@ object Liaison {
                 write = ecrire,
                 onPayload = { charge ->
                     for (c in commandes.feed(charge)) {
-                        val calme = c.id == Protocol.CMD_GET_LATEST_STATUS && gardeCompte > GARDE_VISIBLES
+                        // V50 : les réponses réussies à la « suite » du guidage (toutes les 10 s) : les 2 premières seulement.
+                        val suiteReussie = c.id == Transfert.CMD_NEGOCIATION &&
+                            Transfert.lireNegociation(c.data)?.attribut == Guidage.Ouverture.SUITE.code &&
+                            Transfert.codeReponse(c) == Transfert.REPONSE_REUSSI
+                        val calme = (c.id == Protocol.CMD_GET_LATEST_STATUS && gardeCompte > GARDE_VISIBLES) ||
+                            (suiteReussie && suitesVues++ >= 2)
                         if (!calme) journal("← " + c.toString())
                         if (c.id == Protocol.CMD_IS_VERSION_MATCHED) {
                             journal("Le tableau de bord a accepté l'appli : les autres boutons peuvent servir.")
                             pret = true
+                            numeroLiaison++
+                            suitesVues = 0
+                            // V50 : une navigation en cours reprend sur le scooter (redémarré, revenu à portée).
+                            ui.post { GuidageScooter.surLiaisonPrete() }
                             // Comme l'appli d'origine au démarrage : l'heure et l'état réel du téléphone (GPS, Internet, cartes).
                             ui.post { envoyerEtatTelephone() }
                             prochaineGarde = SystemClock.elapsedRealtime() + INTERVALLE_GARDE_MS
@@ -604,6 +613,11 @@ object Liaison {
     /** Guidage (V35) : reçoit aussi les réponses 0x0A, 0x0B, 0x0D (appelé sous le verrou : ne doit rien attendre). */
     @Volatile var ecouteTransfert: ((Protocol.Command) -> Unit)? = null
 
+    /** V50 : augmente à chaque prise de contact réussie (le guidage sait ainsi que le scooter a redémarré). */
+    @Volatile var numeroLiaison = 0
+        private set
+    private var suitesVues = 0
+
     /** Vrai si plus rien n'attend son accusé de réception. */
     fun lienLibre(): Boolean = link?.occupe() == false
 
@@ -618,6 +632,10 @@ object Liaison {
     /** Guidage (V33, essai) : ouvre ou ferme la tâche « navigation » du tableau de bord (négociation 0x0A, type données, 0x0100). */
     fun envoyerOuvertureGuidage(tache: Int, o: Guidage.Ouverture): Boolean {
         if (!connecte() || !pret || envoiEnCours()) return false
+        // V50 : la « suite » (toutes les 10 s) ne remplit pas le journal.
+        if (o == Guidage.Ouverture.SUITE) {
+            return envoyer("Guidage : suite", Transfert.CMD_NEGOCIATION, Protocol.ATTR_WRITE, Guidage.negociation(tache, o), SequenceLink.Journal.DISCRET, false)
+        }
         journal("Guidage : page navigation, " + (if (o == Guidage.Ouverture.DEBUT) "ouverture" else "fermeture") + " (tâche " + tache + ").")
         return envoyer("Guidage : navigation", Transfert.CMD_NEGOCIATION, Protocol.ATTR_WRITE, Guidage.negociation(tache, o), SequenceLink.Journal.NORMAL, false)
     }

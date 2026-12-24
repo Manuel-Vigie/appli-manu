@@ -71,7 +71,24 @@ object GuidageScooter {
 
     // Seulement sur le fil du guidage.
     @Volatile private var ouverte = false
-    private var tacheOuverte = 0
+    @Volatile private var tacheOuverte = 0
+    /** V50 : la liaison (son numéro) sur laquelle la page navigation a été ouverte ; une autre = le scooter a redémarré. */
+    @Volatile private var liaisonOuverte = -1
+    private var derniereReouverture = 0L
+
+    /** V50 : « suite » toutes les 10 s tant que la page navigation est ouverte, comme l'appli d'origine. */
+    private const val INTERVALLE_SUITE_MS = 10_000L
+    /** V50 : après une nouvelle prise de contact, on laisse passer l'heure et l'état du téléphone avant de rouvrir. */
+    private const val DELAI_REPRISE_MS = 3_000L
+    private const val REOUVERTURE_MIN_MS = 30_000L
+
+    private val entretien = object : Runnable {
+        override fun run() {
+            if (!ouverte || (!enCours && !essaiEnCours)) return
+            if (liaisonOuverte == Liaison.numeroLiaison) Liaison.envoyerOuvertureGuidage(tacheOuverte, Guidage.Ouverture.SUITE)
+            ui.postDelayed(this, INTERVALLE_SUITE_MS)
+        }
+    }
     private var compteurTache = 0
     private var compteurTransfert = 0
     private val imagesSurScooter = HashSet<Int>()
@@ -266,6 +283,56 @@ object GuidageScooter {
     }
 
     /** La notification de navigation de Google Maps a disparu : navigation finie, on ferme la page navigation. */
+    /**
+     * V50 : le scooter vient de (re)prendre contact (contact remis, retour à portée). Si Google Maps guide encore, on
+     * rouvre sa page navigation tout de suite (avant : rien jusqu'à la consigne suivante, et la page restait fermée).
+     */
+    fun surLiaisonPrete() {
+        attenteSignalee = false
+        if (!enCours || derniere == null) return
+        ui.postDelayed({
+            if (enCours && Liaison.connecte()) {
+                Liaison.journal("Guidage : le scooter est de nouveau là, je rouvre la page navigation.")
+                relancer()
+            }
+        }, DELAI_REPRISE_MS)
+    }
+
+    /** Remontre la dernière consigne sur le fil du guidage (la page navigation est rouverte si besoin). */
+    private fun relancer() {
+        val e = derniere ?: return
+        if (!enCours) return
+        dernierEnvoi = SystemClock.elapsedRealtime()
+        envoyee = e
+        aMontrer = e
+        if (!travailPrevu) {
+            travailPrevu = true
+            fil.execute { boucle() }
+        }
+    }
+
+    /**
+     * V50 : réponse du scooter à la « suite » (appelé par la liaison, sans attendre). Une erreur veut dire que la tâche
+     * navigation n'existe plus sur le scooter : on la rouvre (au plus une fois toutes les 30 s). Vrai si c'en était une.
+     */
+    private fun surReponseSuite(c: Protocol.Command): Boolean {
+        if (c.id != Transfert.CMD_NEGOCIATION) return false
+        val r = Transfert.lireNegociation(c.data) ?: return false
+        if (r.attribut != Guidage.Ouverture.SUITE.code) return false
+        val code = Transfert.codeReponse(c)
+        if (r.tache != tacheOuverte || !ouverte || code == Transfert.REPONSE_REUSSI || code == REPONSE_OCCUPE) return true
+        val maintenant = SystemClock.elapsedRealtime()
+        if (maintenant - derniereReouverture < REOUVERTURE_MIN_MS) return true
+        derniereReouverture = maintenant
+        Liaison.journal("Guidage : le scooter a fermé sa page navigation (" + Transfert.nomReponse(code) + "), je la rouvre.")
+        ouverte = false
+        ui.removeCallbacks(entretien)
+        relancer()
+        return true
+    }
+
+    private const val REPONSE_OCCUPE = 13
+
     fun finNavigation() {
         if (!enCours) return
         enCours = false
@@ -297,6 +364,8 @@ object GuidageScooter {
             ouverte = false
             return false
         }
+        // V50 : le scooter a redémarré depuis l'ouverture (nouvelle prise de contact) : la page est à rouvrir.
+        if (ouverte && liaisonOuverte != Liaison.numeroLiaison) ouverte = false
         if (!ouverte && !ouvrir()) return false
         if (SystemClock.elapsedRealtime() - dernierEtat >= INTERVALLE_ETAT_MS) envoyerEtat()
         // V47 : loin de la manœuvre, « tout droit » (comme l'appli d'origine) ; elle apparaît à 500 m (V48).
@@ -477,7 +546,8 @@ object GuidageScooter {
     }
 
     private fun ouvrir(): Boolean {
-        Liaison.ecouteTransfert = { c -> reponses.offer(c) }
+        ui.removeCallbacks(entretien)
+        Liaison.ecouteTransfert = { c -> if (!surReponseSuite(c)) reponses.offer(c) }
         reponses.clear()
         imagesSurScooter.clear()
         refus = 0
@@ -517,6 +587,9 @@ object GuidageScooter {
             Liaison.journal("Guidage : page navigation ouverte.")
         }
         ouverte = true
+        liaisonOuverte = Liaison.numeroLiaison
+        // V50 : « suite » toutes les 10 s, sinon le scooter ferme la page dès qu'on affiche un autre écran.
+        ui.postDelayed(entretien, INTERVALLE_SUITE_MS)
         return true
     }
 
@@ -534,6 +607,7 @@ object GuidageScooter {
     }
 
     private fun fermer() {
+        ui.removeCallbacks(entretien)
         if (!ouverte) return
         ouverte = false
         if (Liaison.connecte()) Liaison.envoyerOuvertureGuidage(tacheOuverte, Guidage.Ouverture.FIN)

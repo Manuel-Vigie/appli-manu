@@ -126,6 +126,10 @@ class GuidageTest {
         assertEquals(27, b.size)
         assertEquals("0700" + "0100" + "0001" + "00000000" + "01" + "00".repeat(16), hex(b))
         assertEquals(3, Guidage.negociation(7, Guidage.Ouverture.FIN)[10].toInt())
+        // V50 : la « suite » toutes les 10 s : même message que l'ouverture, seul l'attribut change (2).
+        val suite = Guidage.negociation(7, Guidage.Ouverture.SUITE)
+        assertEquals(2, suite[10].toInt())
+        for (i in suite.indices) if (i != 10) assertEquals(b[i], suite[i])
         // Jamais « supprimer » (4) ni « remise à zéro » (5).
         assertTrue(Guidage.Ouverture.values().none { it.code == 4 || it.code == 5 })
     }

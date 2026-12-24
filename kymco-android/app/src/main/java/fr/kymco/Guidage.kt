@@ -450,7 +450,12 @@ object Guidage {
         return out
     }
 
-    enum class Ouverture(val code: Int) { DEBUT(1), FIN(3), ANNULER(6) }
+    /**
+     * Attribut de la négociation de la tâche navigation. V50 : SUITE (2), envoyé toutes les 10 s tant que la page est
+     * ouverte, comme l'appli d'origine (`SEND_CONTINUE_TASK` de `SunrayTransferFileTaskHandler`) : sans lui, le scooter
+     * ferme la tâche dès que sa page n'est plus affichée (on change d'écran → la page GPS disparaît).
+     */
+    enum class Ouverture(val code: Int) { DEBUT(1), SUITE(2), FIN(3), ANNULER(6) }
 
     /**
      * Négociation 0x0A qui ouvre (ou ferme) la tâche « navigation » du tableau de bord, comme l'appli d'origine avant
