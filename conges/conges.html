@@ -689,9 +689,16 @@
       cl += " enconges"; etiq = "En ce moment"; gros = "Tu es en congés !";
       det = "Jusqu'à " + fmtLong(parse(x.au)) + ". Reprise : " + fmtLong(repriseApres(parse(x.au))) + ".";
     } else {
-      var n = ecart(auj, parse(x.du)); etiq = "Prochain congé";
-      gros = n === 1 ? "Demain" : "Dans " + n + " jours";
-      det = fmtPlage(x.du, x.au) + " · " + fmtJ(totalConge(x)) + " · " + esc(nomsConge(x));
+      /* même but que le compte à rebours : le début des vacances (soir du dernier jour travaillé), pas le 1er jour posé */
+      var dv = debutVacances(x), midi = dv.getHours() < 16;
+      if (dv.getTime() <= Date.now()) {
+        cl += " enconges"; etiq = "En ce moment"; gros = "Bonnes vacances !";
+        det = "Ton congé va jusqu'au " + fmtLong(parse(x.au)) + ". Reprise : " + fmtLong(repriseApres(parse(x.au))) + ".";
+      } else {
+        var n = ecart(auj, dv); etiq = "Prochain congé";
+        gros = n === 0 ? (midi ? "Ce midi !" : "Ce soir !") : n === 1 ? (midi ? "Demain midi" : "Demain soir") : "Dans " + n + " jours";
+        det = fmtPlage(x.du, x.au) + " · " + fmtJ(totalConge(x)) + " · " + esc(nomsConge(x));
+      }
     }
     $("#hero").innerHTML = '<div class="' + cl + '"><svg class="soleil" viewBox="0 0 24 24" aria-hidden="true">' + ICO.soleil + '</svg>' +
       '<div class="etiq">' + etiq + '</div><div class="gros">' + gros + '</div><div class="det">' + det + '</div></div>';
@@ -714,7 +721,7 @@
   function caseRb(id, lib) { return '<div class="rb-case"><b id="' + id + '">0</b><small id="' + id + 'L">' + lib + '</small></div>'; }
   function tickRebours() {
     var r = cibleRebours - Date.now();
-    if (r <= 0) { rRebours(); return; }
+    if (r <= 0) { rRebours(); rHero(); return; }
     var s = Math.floor(r / 1000), j = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
     function mettre(id, n, un, pl) { var b = $("#" + id), l = $("#" + id + "L"); if (b) b.textContent = id === "rbJ" ? n : pad(n); if (l) l.textContent = n > 1 ? pl : un; }
     mettre("rbJ", j, "jour", "jours"); mettre("rbH", h, "heure", "heures"); mettre("rbM", m, "min", "min"); mettre("rbS", sec, "sec", "sec");
@@ -1502,7 +1509,7 @@
     if (t.id === "rFichier") { importer(t.files && t.files[0]); t.value = ""; return; }
     if (t.hasAttribute && t.hasAttribute("data-epargne")) { compteur(t.getAttribute("data-epargne")).epargne = t.checked; sauver(); ouvrirReglages(false); return; }
     if (t.id === "rNaMois") { majTexteNA(); return; }
-    if (t.hasAttribute("data-fin")) { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.value)) { D.fins[+t.getAttribute("data-fin")] = t.value; sauver(); rRebours(); } return; }
+    if (t.hasAttribute("data-fin")) { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.value)) { D.fins[+t.getAttribute("data-fin")] = t.value; sauver(); rHero(); rRebours(); } return; }
     if (t.id === "rSemaine") { D.demiLibre = +t.value; sauver(); return; }
     if (t.id === "rDebut") {
       D.debut = +t.value; D.anneeEnCours = null; sauver(); cleVue = cleCourante(); moisVue = new Date(aujourdhui().getFullYear(), aujourdhui().getMonth(), 1); ouvrirReglages(false); return;
@@ -1540,7 +1547,7 @@
   }
   /* le système lâche le verrou quand l'appli passe en arrière-plan : on le reprend au retour */
   document.addEventListener("visibilitychange", function () { if (!document.hidden) garderEcran(); });
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && D) { rRebours(); rRetraite(); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && D) { rHero(); rRebours(); rRetraite(); } });
   /* si la demande du départ a été refusée, on réessaie au premier toucher */
   ["touchstart", "click", "keydown"].forEach(function (n) { document.addEventListener(n, garderEcran, { passive: true }); });
   garderEcran();
@@ -1579,7 +1586,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V31", "date": "14/12/2026", "cache": "conges-app-", "nouveautes": ["Ma retraite : une tuile « Il reste avant la retraite » en années et mois, et une frise de perles qui se dorent mois après mois (touche la tuile). La date se saisit dans l'appli.", "Compte à rebours : l'heure de fin de journée se règle pour chaque jour (17 h du lundi au jeudi, vendredi 12 h 15).", "Compte à rebours jusqu'au début des vacances : le soir du dernier jour travaillé avant ton congé (ex. jeudi 24 au soir). L'heure de fin de journée se règle dans Réglages.", "Relief 3D plus prononcé : dessus bombé et brillant, épaisseur plus marquée, calendrier légèrement couché en perspective."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V32", "date": "24/12/2026", "cache": "conges-app-", "nouveautes": ["Correction : le bandeau « Prochain congé » compte maintenant jusqu'au début des vacances (ex. « Ce soir ! »), comme le compte à rebours, au lieu du 1er jour posé.", "Ma retraite : une tuile « Il reste avant la retraite » en années et mois, et une frise de perles qui se dorent mois après mois (touche la tuile). La date se saisit dans l'appli.", "Compte à rebours : l'heure de fin de journée se règle pour chaque jour (17 h du lundi au jeudi, vendredi 12 h 15).", "Compte à rebours jusqu'au début des vacances : le soir du dernier jour travaillé avant ton congé (ex. jeudi 24 au soir). L'heure de fin de journée se règle dans Réglages."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
