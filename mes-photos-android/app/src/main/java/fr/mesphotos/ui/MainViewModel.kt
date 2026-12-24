@@ -1545,8 +1545,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (query.startsWith(FACE_PREFIX)) {
             val id = query.removePrefix(FACE_PREFIX).toIntOrNull() ?: -1
-            val files = people.firstOrNull { it.id == id }?.photos.orEmpty().map { File(it) }.filter { it.exists() }
-                .sortedByDescending { it.lastModified() }
+            val files = withContext(Dispatchers.IO) {
+                people.firstOrNull { it.id == id }?.photos.orEmpty().map { File(it) }.filter { it.exists() }
+                    .sortedByDescending { Gallery.takenKey(it) }
+            }
             _state.value = UiState.Search(query, files, message, undoCount, emptyList(), AllOrder.NEWEST, false, 0)
             return
         }
@@ -1555,12 +1557,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val order = allOrder
             val hide = hideRenamed && !videosOnly
             val renamedCount = if (videosOnly) 0 else index.count { isRenamed(it.file.name) && !isSticker(it.file) }
+            if (order == AllOrder.NEWEST || order == AllOrder.OLDEST) _state.value = UiState.Working("Classement par date de prise de vue…", 0, 0)
             val all = withContext(Dispatchers.IO) {
                 val everything = index.map { it.file }.filterNot { isSticker(it) }.let { all -> if (videosOnly) all.filter { PhotoFiles.isVideo(it) } else all } // déjà de la plus récente à la plus ancienne; autocollants WhatsApp cachés
                 val files = if (hide) everything.filterNot { isRenamed(it.name) } else everything
                 when (order) {
-                    AllOrder.NEWEST -> files
-                    AllOrder.OLDEST -> files.asReversed()
+                    // Vraie date de prise de vue (écrite dans la photo), pas la date du fichier.
+                    AllOrder.NEWEST -> files.sortedByDescending { Gallery.takenKey(it) }
+                    AllOrder.OLDEST -> files.sortedBy { Gallery.takenKey(it) }
                     AllOrder.NAME -> files.sortedBy { Gallery.normalize(it.name) }
                     AllOrder.BIGGEST -> files.sortedByDescending { it.length() }
                 }
