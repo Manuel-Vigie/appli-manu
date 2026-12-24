@@ -2,7 +2,7 @@
 
 ## Identité
 Appli pour **suivre mes congés** : combien de jours il reste (un anneau par compteur : congés payés, RTT…), le prochain congé en grand, un calendrier du mois et la liste de ce qui est posé. Pensée pour le téléphone, elle marche aussi sur PC.
-Version actuelle : **V34 · 24/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
+Version actuelle : **V35 · 24/12/2026** (affichée dans la pastille ↻ en haut de l'appli).
 
 ## Adresse
 https://manuel-vigie.github.io/appli-manu/conges/conges.html
@@ -12,7 +12,7 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 |---|---|
 | `conges.html` | L'appli entière |
 | `conges-manifest.webmanifest` | Nom, icônes, adresse de démarrage (`start_url`) |
-| `conges-sw.js` | Mode hors connexion : garde seulement l'enveloppe de l'appli. Contient `CACHE = 'conges-app-v34'` |
+| `conges-sw.js` | Mode hors connexion : garde seulement l'enveloppe de l'appli. Contient `CACHE = 'conges-app-v35'` |
 | `version.json` | Version et date lues par la pastille ↻ (voir CLAUDE.md) |
 | `conges-icon-192.png`, `-512.png`, `-masque-512.png`, `conges-apple-touch-icon.png` | Icônes (soleil sur la mer) |
 
@@ -35,6 +35,7 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 - **Calendrier du mois** (fond toujours gris clair `#d6dadf`, même si le téléphone est en mode sombre : variables CSS redéfinies sur `#calendrier`) : jours de congé en couleur (demi-journée = moitié), week-end/fériés d'un congé en teinte claire, case rouge remplie = jour férié (avec une barre de la couleur du congé en bas s'il tombe pendant un congé), cercle = aujourd'hui.
 - **Compte à rebours des vacances (V29)** : sous le bandeau « Prochain congé », une tuile avec jours / heures / minutes / secondes (cases 3D, mise à jour chaque seconde, `rRebours()` / `debutVacances()`). Le but est **le soir du dernier jour travaillé avant le prochain congé** : on remonte depuis la veille du premier jour en sautant week-ends, jours fériés et autres congés collés (ex. congé du 28 déc. → jeudi 24 déc. au soir, car le 25 est férié et les 26-27 un week-end). Si le congé commence l'après-midi (« Premier jour : seulement l'après-midi »), le but est midi ce jour-là. L'heure de fin de journée se règle **pour chaque jour de la semaine** dans Réglages › « Compte à rebours des vacances » (`fins` : 17:00 du lundi au jeudi et le samedi, 12:15 le vendredi ; le samedi n'apparaît qu'en mode « jours ouvrables ») ; le but prend l'heure du jour du dernier jour travaillé (ex. vendredi 18 déc. à 12 h 15). Quand le but est passé et que le congé n'a pas commencé, la tuile devient « Bonnes vacances ! » ; elle est masquée s'il n'y a aucun congé à venir ou si on est déjà dans le dernier congé.
 - **Un jour différent (V33)** : Réglages › « Compte à rebours des vacances » › « Un jour différent (une seule fois) » : une date + une heure de fin pour un jour précis (clé `finsJour` : `{"AAAA-MM-JJ": "HH:MM"}`, gardée seulement dans le téléphone). `heureFin(d)` la prend avant l'horaire habituel du jour de la semaine. Liste avec « Retirer » ; les jours passés sont effacés au chargement. Le compte à rebours et le bandeau du haut suivent tout de suite.
+- **Heures en deux listes (V35)** : les heures de fin de journée (semaine et « un jour différent ») n'utilisent plus `<input type="time">` : sur le téléphone de Manuel la fenêtre horloge d'Android débordait de l'écran (bouton « Définir » coupé). `champHeure()` fabrique deux listes (heures 0-23, minutes par 5, plus la minute exacte déjà enregistrée) et `lireHm()` relit « HH:MM ». Le jour différent se choisit dans une liste des 60 prochains jours (`exJours()`). Les champs date des autres fenêtres (congé, versement, retraite) restent des `<input type="date">`.
 - **Raccourci sur le compte à rebours (V34)** : sous la date du but, le bouton « Changer l'heure de fin » (`data-rb-heure`) ouvre les Réglages et fait défiler jusqu'au bloc « Un jour différent » (`#exDate`). Absent de la tuile « Bonnes vacances ! ».
 - **Bandeau « Prochain congé » (V32)** : il vise le même moment que le compte à rebours (`debutVacances()`, soir du dernier jour travaillé) et non le 1er jour posé : « Dans 10 jours », « Demain soir », « Ce soir ! » (« midi » si la fin de journée est avant 16 h, ex. vendredi 12 h 15). Une fois ce moment passé et avant le 1er jour posé (week-end, férié), il devient orange « Bonnes vacances ! » avec la date de reprise. Il se met à jour tout seul à l'heure pile (`tickRebours`).
 - **Relief 3D (V27, renforcé en V28)** : tout en CSS, sans bibliothèque 3D, dans le bloc « V28 : relief 3D prononcé » à la fin du `<style>` : dessus bombé et brillant (`--dome` : reflet en haut, ombre en bas), forte épaisseur sous les cartes/tuiles/boutons/tiroirs (celle des tiroirs prend leur couleur), anneaux avec disque bombé, champs en creux, jours du calendrier en tuiles bombées (`--ext` = épaisseur ; les jours vides restent à plat) et calendrier couché en perspective (`.cal` rotateX 8°). Au toucher les cartes s'enfoncent et s'inclinent (`:active`) ; tout est désactivé si le téléphone demande moins d'animations. Les couleurs et les fonctions n'ont pas changé. Pour atténuer : réduire les `0 6px 0` / `0 7px 0` (épaisseur) et `.cal { transform }`.
@@ -91,3 +92,4 @@ https://manuel-vigie.github.io/appli-manu/conges/conges.html
 - 24/12/2026 — V32 : correction du bandeau « Prochain congé » (comptait jusqu'au 1er jour posé au lieu du début des vacances, donc « Dans 4 jours » le soir du départ), à la demande de Manuel. Cache conges-app-v32.
 - 24/12/2026 — V33 : horaire de fin de journée pour un jour précis seulement (« Un jour différent » dans les réglages), à la demande de Manuel. Cache conges-app-v33.
 - 24/12/2026 — V34 : bouton « Changer l'heure de fin » sur le compte à rebours (raccourci vers « Un jour différent »), à la demande de Manuel. Cache conges-app-v34.
+- 24/12/2026 — V35 : heures de fin de journée choisies dans deux listes (la fenêtre horloge du téléphone dépassait de l'écran), à la demande de Manuel. Cache conges-app-v35.

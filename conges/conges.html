@@ -318,6 +318,9 @@
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), inset 0 -5px 9px -3px rgba(0, 0, 0, .35), 0 6px 0 #064650, 0 14px 18px -9px rgba(0, 0, 0, .6); }
   .rb-case b { display: block; font-size: 1.75rem; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; text-shadow: 0 2px 0 rgba(0, 0, 0, .28); }
   .rb-case small { display: block; margin-top: 2px; font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; opacity: .92; }
+  .hm { display: flex; gap: 6px; }
+  .hm select { height: 44px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; padding: 0 6px; min-width: 0; box-shadow: inset 0 3px 6px var(--r-in), inset 0 -1px 0 var(--r-hi); }
+  #exDate { height: 44px; max-width: 220px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; padding: 0 6px; box-shadow: inset 0 3px 6px var(--r-in), inset 0 -1px 0 var(--r-hi); }
   .rb-modif { text-align: center; margin-top: 6px; }
   .rb-modif .lien { font-size: .82rem; padding: 6px 10px; display: inline-flex; align-items: center; gap: 6px; text-align: center; }
   .rb-modif .lien svg { width: 16px; height: 16px; }
@@ -1292,6 +1295,21 @@
   }
 
   /* ----- réglages ----- */
+  /* heure en deux listes (heures / minutes) : la fenêtre « horloge » du téléphone déborde de l'écran sur certains téléphones */
+  function champHeure(attr, val) {
+    var p = String(val).split(":"), h = +p[0] || 0, m = +p[1] || 0, oh = "", om = "", ms = [];
+    for (var i = 0; i < 24; i++) oh += '<option value="' + pad(i) + '"' + (i === h ? " selected" : "") + '>' + i + ' h</option>';
+    for (var k = 0; k < 60; k += 5) ms.push(k);
+    if (ms.indexOf(m) < 0) { ms.push(m); ms.sort(function (a, b) { return a - b; }); }
+    ms.forEach(function (k) { om += '<option value="' + pad(k) + '"' + (k === m ? " selected" : "") + '>' + pad(k) + ' min</option>'; });
+    return '<span class="hm" ' + attr + '><select data-hm="h" aria-label="Heure">' + oh + '</select><select data-hm="m" aria-label="Minutes">' + om + '</select></span>';
+  }
+  function lireHm(el) { return el.querySelector('[data-hm="h"]').value + ":" + el.querySelector('[data-hm="m"]').value; }
+  function exJours() {
+    var o = "", ja = aujourdhui();
+    for (var i = 0; i < 60; i++) { var d = addJ(ja, i); o += '<option value="' + iso(d) + '">' + esc(i === 0 ? "Aujourd'hui · " + JOURS[d.getDay()] + " " + d.getDate() : cap(fmtLong(d))) + '</option>'; }
+    return o;
+  }
   function rExListe() {
     var el = $("#exListe"); if (!el) return;
     el.innerHTML = Object.keys(D.finsJour || {}).sort().map(function (k) {
@@ -1341,12 +1359,12 @@
       (bienvenue ? '' : '<div class="section"><h3>Compte à rebours des vacances</h3>' +
       '<p class="muted" style="margin:0 0 6px;font-size:.9rem">À quelle heure finis-tu ta journée ? Le compte à rebours des vacances s\'arrête à l\'heure du dernier jour travaillé avant ton congé.</p>' +
       [1, 2, 3, 4, 5, 6].filter(function (w) { return w < 6 || D.mode === "ouvrables"; }).map(function (w) {
-        return '<div class="vlig"><span class="vnom">' + cap(JOURS[w]) + '</span><div class="vsaisie"><input type="time" data-fin="' + w + '" value="' + esc(D.fins[w]) + '" style="width:120px" aria-label="Fin de journée du ' + JOURS[w] + '"></div></div>';
+        return '<div class="vlig"><span class="vnom">' + cap(JOURS[w]) + '</span><div class="vsaisie">' + champHeure('data-fin="' + w + '"', D.fins[w]) + '</div></div>';
       }).join("") +
       '<div class="titrechamp" style="margin:14px 0 2px">Un jour différent (une seule fois)</div>' +
       '<p class="muted" style="margin:0 0 6px;font-size:.9rem">Pour un jour où tu finis plus tôt ou plus tard que d\'habitude. Après ce jour, tes horaires habituels reprennent tout seuls.</p>' +
-      '<div class="vlig"><div class="vnom"><input type="date" id="exDate" value="' + iso(aujourdhui()) + '" aria-label="Jour différent" style="height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);font:inherit;font-size:16px;padding:0 8px"></div>' +
-      '<div class="vsaisie"><input type="time" id="exHeure" value="' + esc(heureFin(aujourdhui())) + '" style="width:110px" aria-label="Heure de fin ce jour-là"></div></div>' +
+      '<div class="vlig"><span class="vnom">Jour</span><div class="vsaisie"><select id="exDate" aria-label="Jour différent">' + exJours() + '</select></div></div>' +
+      '<div class="vlig"><span class="vnom">Fin de journée</span><div class="vsaisie">' + champHeure('id="exHeure"', heureFin(aujourdhui())) + '</div></div>' +
       '<div class="actions" style="margin-top:8px"><button type="button" class="btn sec" data-ex-add>Ajouter ce jour</button></div>' +
       '<p class="msg" id="exMsg" role="status"></p><div id="exListe"></div></div>') +
       (bienvenue ? '' : '<div class="section"><h3>Nouvelle année de congés</h3>' +
@@ -1435,7 +1453,7 @@
     if (t.hasAttribute("data-retraite")) { ouvrirRetraite(); return; }
     if (t.hasAttribute("data-rb-heure")) { ouvrirReglages(false); var exa = $("#exDate"); if (exa) exa.scrollIntoView({ block: "center" }); return; }
     if (t.hasAttribute("data-ex-add")) {
-      var exd = $("#exDate").value, exh = $("#exHeure").value, exm = $("#exMsg");
+      var exd = $("#exDate").value, exh = lireHm($("#exHeure")), exm = $("#exMsg");
       if (!parse(exd)) { exm.textContent = "Choisis un jour."; return; }
       if (exd < iso(aujourdhui())) { exm.textContent = "Ce jour est déjà passé."; return; }
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(exh)) { exm.textContent = "Choisis une heure de fin."; return; }
@@ -1538,7 +1556,8 @@
     if (t.id === "rFichier") { importer(t.files && t.files[0]); t.value = ""; return; }
     if (t.hasAttribute && t.hasAttribute("data-epargne")) { compteur(t.getAttribute("data-epargne")).epargne = t.checked; sauver(); ouvrirReglages(false); return; }
     if (t.id === "rNaMois") { majTexteNA(); return; }
-    if (t.hasAttribute("data-fin")) { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.value)) { D.fins[+t.getAttribute("data-fin")] = t.value; sauver(); rHero(); rRebours(); } return; }
+    var hmf = t.closest ? t.closest("[data-fin]") : null;
+    if (hmf) { D.fins[+hmf.getAttribute("data-fin")] = lireHm(hmf); sauver(); rHero(); rRebours(); return; }
     if (t.id === "rSemaine") { D.demiLibre = +t.value; sauver(); return; }
     if (t.id === "rDebut") {
       D.debut = +t.value; D.anneeEnCours = null; sauver(); cleVue = cleCourante(); moisVue = new Date(aujourdhui().getFullYear(), aujourdhui().getMonth(), 1); ouvrirReglages(false); return;
@@ -1615,7 +1634,7 @@
 
 </style>
 <script>
-window.MAJ_APPLI={"nom": "Congés", "version": "V34", "date": "24/12/2026", "cache": "conges-app-", "nouveautes": ["Compte à rebours : un bouton « Changer l'heure de fin » ouvre directement les réglages à l'endroit où régler l'heure d'un jour précis.", "Réglages › Compte à rebours : « Un jour différent (une seule fois) » pour finir plus tôt ou plus tard un jour précis (ex. 16 h aujourd'hui). Le lendemain, tes horaires habituels reprennent.", "Correction : le bandeau « Prochain congé » compte maintenant jusqu'au début des vacances (ex. « Ce soir ! »), comme le compte à rebours, au lieu du 1er jour posé.", "Ma retraite : une tuile « Il reste avant la retraite » en années et mois, et une frise de perles qui se dorent mois après mois (touche la tuile). La date se saisit dans l'appli."]};
+window.MAJ_APPLI={"nom": "Congés", "version": "V35", "date": "24/12/2026", "cache": "conges-app-", "nouveautes": ["Réglages des heures de fin de journée : on choisit l'heure et les minutes dans deux listes (la fenêtre horloge du téléphone dépassait de l'écran). Le jour différent se choisit aussi dans une liste.", "Compte à rebours : un bouton « Changer l'heure de fin » ouvre directement les réglages à l'endroit où régler l'heure d'un jour précis.", "Réglages › Compte à rebours : « Un jour différent (une seule fois) » pour finir plus tôt ou plus tard un jour précis (ex. 16 h aujourd'hui). Le lendemain, tes horaires habituels reprennent.", "Correction : le bandeau « Prochain congé » compte maintenant jusqu'au début des vacances (ex. « Ce soir ! »), comme le compte à rebours, au lieu du 1er jour posé."]};
 (function(){
   "use strict";
   var A=window.MAJ_APPLI; if(!A||document.getElementById("maj-pastille")) return;
