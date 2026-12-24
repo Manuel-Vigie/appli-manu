@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -319,6 +320,27 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                 dismissButton = { androidx.compose.material3.TextButton(onClick = viewModel::dismissClean) { Text("Annuler") } },
             )
         }
+        val personPick by viewModel.personPicker.collectAsStateWithLifecycle()
+        personPick?.let { pick ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = viewModel::dismissPersonPick,
+                title = { Text("Chez quelle personne ?", fontWeight = FontWeight.Bold) },
+                text = {
+                    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+                        modifier = Modifier.height(320.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        gridItems(pick.others, key = { it.id }) { person ->
+                            FaceCircle(person, Modifier.fillMaxWidth().aspectRatio(1f).clickable { viewModel.moveFacesTo(person.id) })
+                        }
+                    }
+                },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { viewModel.moveFacesTo(null) }) { Text("Personne de la liste", fontWeight = FontWeight.Bold) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = viewModel::dismissPersonPick) { Text("Annuler") } },
+            )
+        }
         val stickers by viewModel.stickerOffer.collectAsStateWithLifecycle()
         stickers?.let { list ->
             androidx.compose.material3.AlertDialog(
@@ -463,6 +485,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                 is UiState.Search -> if (s.query == ALL_QUERY || s.query == VIDEOS_QUERY || s.query.startsWith(FACE_PREFIX)) AllPhotosScreen(
                     s,
                     onBack = if (s.query.startsWith(FACE_PREFIX)) ({ viewModel.openFaces() }) else viewModel::openGallery,
+                    onOtherPerson = if (s.query.startsWith(FACE_PREFIX)) viewModel::askOtherPerson else null,
                     onOrder = viewModel::setAllOrder,
                     onHideRenamed = viewModel::setHideRenamed,
                     tabs = tabs(if (s.query == VIDEOS_QUERY) 0 else 1),

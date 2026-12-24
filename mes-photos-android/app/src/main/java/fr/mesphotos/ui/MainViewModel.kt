@@ -2173,12 +2173,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Triple(found, all.count { !faceIndex.isDone(it) }, all.size - all.count { !faceIndex.isDone(it) })
             }
             people = list
-            // Les personnes vues sur une seule photo sont trop incertaines : on montre celles qui ont au moins 2 photos.
-            val cards = list.filter { it.photos.size >= 2 }.map { p ->
-                val c = p.cover
-                PersonCard(p.id, p.photos.size, File(c.path), c.left, c.top, c.right, c.bottom)
-            }
-            _state.value = UiState.Faces(cards, pending, analysed, message)
+            _state.value = UiState.Faces(personCards(list), pending, analysed, message)
         }
     }
 
@@ -2215,6 +2210,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openPerson(id: Int) = search(FACE_PREFIX + id)
+
+    // Les personnes vues sur une seule photo sont trop incertaines : on montre celles qui ont au moins 2 photos.
+    private fun personCards(list: List<fr.mesphotos.faces.Person>) = list.filter { it.photos.size >= 2 }.map { p ->
+        val c = p.cover
+        PersonCard(p.id, p.photos.size, File(c.path), c.left, c.top, c.right, c.bottom)
+    }
+
+    /** Photos choisies dans une personne, à ranger chez une autre : la liste des autres personnes à choisir. */
+    class PersonPick(val files: List<File>, val others: List<PersonCard>)
+    val personPicker = MutableStateFlow<PersonPick?>(null)
+
+    fun askOtherPerson(files: List<File>) {
+        if (files.isEmpty()) return
+        val currentId = searchQuery.removePrefix(FACE_PREFIX).toIntOrNull() ?: return
+        personPicker.value = PersonPick(files, personCards(people.filter { it.id != currentId }))
+    }
+
+    fun dismissPersonPick() { personPicker.value = null }
+
+    /** [targetId] = la bonne personne ; nul = ce n'est personne de la liste (on retire ces photos de cette personne). */
+    fun moveFacesTo(targetId: Int?) {
+        val pick = personPicker.value ?: return
+        personPicker.value = null
+        val currentId = searchQuery.removePrefix(FACE_PREFIX).toIntOrNull() ?: return
+        val current = people.firstOrNull { it.id == currentId } ?: return
+        val target = targetId?.let { t -> people.firstOrNull { it.id == t } }
+        val paths = pick.files.map { it.absolutePath }.toSet()
+        viewModelScope.launch {
+            withContext(Dispatchers.Default) { faceIndex.reassign(current.faces.filter { it.path in paths }, target?.cover?.path) }
+            openFaces(if (target == null) "${pick.files.size} photo(s) retirée(s) de cette personne." else "${pick.files.size} photo(s) rangée(s) chez l'autre personne.")
+        }
+    }
 
     /** Les autocollants WhatsApp trouvés (noms STK-…), proposés à la corbeille. */
     val stickerOffer = MutableStateFlow<List<File>?>(null)

@@ -66,6 +66,7 @@ fun AllPhotosScreen(
     onRename: (Set<String>, List<File>) -> Unit,
     onDate: (Set<String>, List<File>) -> Unit = { _, _ -> },
     onShare: (List<File>) -> Unit = {},
+    onOtherPerson: ((List<File>) -> Unit)? = null,
     tabs: @Composable () -> Unit,
 ) {
     var selecting by remember(state) { mutableStateOf(false) }
@@ -202,6 +203,7 @@ fun AllPhotosScreen(
             onRename = { onRename(emptySet(), state.results.filter { it.absolutePath in selected }) },
             onDate = { onDate(emptySet(), state.results.filter { it.absolutePath in selected }) },
             onShare = { onShare(state.results.filter { it.absolutePath in selected }) },
+            onOtherPerson = onOtherPerson?.let { ask -> { ask(state.results.filter { it.absolutePath in selected }) } },
         )
         else tabs()
     }

@@ -99,7 +99,7 @@ fun FacesScreen(
 
 /** Le visage de la personne, recadré dans un rond. */
 @Composable
-private fun FaceCircle(person: PersonCard, modifier: Modifier) {
+internal fun FaceCircle(person: PersonCard, modifier: Modifier) {
     val bitmap by produceState<Bitmap?>(null, person.id) {
         value = withContext(Dispatchers.IO) {
             val full = Thumbs.load(person.cover, 900) ?: return@withContext null
