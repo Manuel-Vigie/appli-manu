@@ -64,6 +64,14 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
     private var rafraichissementAuto = false
     private lateinit var toucheMaj: Button3D
     private lateinit var pastilleVersion: TextView
+    /** V52 : la mise à jour n'apparaît que lorsqu'il se passe quelque chose (recherche, téléchargement, installation). */
+    private lateinit var blocMaj: LinearLayout
+    private var verificationDemandee = false
+    /** V52 : tout ce qui ne sert pas chaque jour, replié sous « Plus d'options ». */
+    private lateinit var plusOptions: LinearLayout
+    private lateinit var touchePlus: Button3D
+    /** V52 : un réglage de la connexion automatique manque : on le dit hors du menu replié. */
+    private lateinit var alerteReglages: TextView
 
     private var devices: List<BluetoothDevice> = emptyList()
 
@@ -143,6 +151,11 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
             MiseAJour.Etat.ERREUR -> "Version installée : $etiquette. $m"
         }
         statutMaj.text = texte
+        blocMaj.visibility = if (e == MiseAJour.Etat.INCONNU || e == MiseAJour.Etat.A_JOUR) View.GONE else View.VISIBLE
+        if (verificationDemandee && e != MiseAJour.Etat.VERIFICATION) {
+            verificationDemandee = false
+            if (e == MiseAJour.Etat.A_JOUR) Toast.makeText(this, "Vous avez la dernière version ($etiquette).", Toast.LENGTH_SHORT).show()
+        }
         statutMaj.setTextColor(
             when (e) {
                 MiseAJour.Etat.PRET -> Palette.vert
@@ -181,7 +194,10 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
                 }
             }
             MiseAJour.Etat.VERIFICATION, MiseAJour.Etat.TELECHARGEMENT -> {}
-            else -> MiseAJour.verifier(this, true)
+            else -> {
+                verificationDemandee = true
+                MiseAJour.verifier(this, true)
+            }
         }
     }
 
@@ -259,6 +275,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         lpCockpit.topMargin = dpi(6f)
         contenu.addView(cockpit, lpCockpit)
 
+        // V52 (demande de Manuel) : à l'écran, seulement ce qui sert chaque jour ; le reste est replié sous « Plus d'options ».
         // --- fonctions du téléphone (GPS, carnet) : ne demandent pas d'être connecté au scooter
         contenu.addView(legende("Mon scooter"))
         contenu.addView(
@@ -268,11 +285,6 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
                 touche("Trajets GPS", Icons.ROUTE, Palette.vert, true) { startActivity(Intent(this, TrajetsActivity::class.java)) },
                 touche("Où est-il ?", Icons.PIN, Palette.rose, true) { startActivity(Intent(this, ScooterActivity::class.java)) },
             ),
-        )
-        contenu.addView(
-            rangee(64f, touche("Infos et diagnostic", Icons.INFO, Palette.cyan, false) {
-                startActivity(Intent(this, InfosActivity::class.java))
-            }),
         )
 
         // --- ce que le téléphone envoie au tableau de bord
@@ -290,28 +302,49 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
             ),
         )
 
-        // --- mise à jour de l'appli
-        contenu.addView(legende("Mise à jour de l'appli"))
+        // --- mise à jour de l'appli : visible seulement pendant une recherche, un téléchargement ou une installation
+        // (sinon la pastille en haut à droite suffit : un appui cherche une nouvelle version).
+        blocMaj = LinearLayout(this)
+        blocMaj.orientation = LinearLayout.VERTICAL
+        blocMaj.addView(legende("Mise à jour de l'appli"))
         statutMaj = TextView(this)
         statutMaj.textSize = 13f
         statutMaj.setTextColor(Palette.discret)
         statutMaj.setPadding(dpi(4f), 0, dpi(4f), dpi(8f))
-        contenu.addView(statutMaj, LinearLayout.LayoutParams(MATCH, WRAP))
+        blocMaj.addView(statutMaj, LinearLayout.LayoutParams(MATCH, WRAP))
         toucheMaj = touche("Mettre à jour", Icons.REFRESH, Palette.bleu, false) { actionMiseAJour() }
-        contenu.addView(rangee(64f, toucheMaj))
+        blocMaj.addView(rangee(64f, toucheMaj))
+        blocMaj.visibility = View.GONE
+        contenu.addView(blocMaj, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        // --- choix de l'appareil
-        contenu.addView(legende("Tableau de bord"))
-        contenu.addView(creerChoixAppareil(), LinearLayout.LayoutParams(MATCH, dpi(54f)))
+        // --- le reste, replié
+        alerteReglages = Ui.texte(this, "", 12.5f, Palette.ambre, false)
+        alerteReglages.setPadding(dpi(4f), dpi(14f), dpi(4f), 0)
+        alerteReglages.visibility = View.GONE
+        contenu.addView(alerteReglages, LinearLayout.LayoutParams(MATCH, WRAP))
+        touchePlus = touche("Plus d'options", Icons.CHEVRON, Palette.ardoise, false) { basculerPlus() }
+        contenu.addView(rangee(56f, touchePlus), LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dpi(18f) })
+        plusOptions = LinearLayout(this)
+        plusOptions.orientation = LinearLayout.VERTICAL
+        plusOptions.clipChildren = false
+        plusOptions.visibility = View.GONE
+        contenu.addView(plusOptions, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        plusOptions.addView(legende("Informations"))
+        plusOptions.addView(
+            rangee(64f, touche("Infos et diagnostic", Icons.INFO, Palette.cyan, false) {
+                startActivity(Intent(this, InfosActivity::class.java))
+            }),
+        )
 
         // --- touches
-        contenu.addView(legende("Connexion"))
+        plusOptions.addView(legende("Connexion"))
         toucheConnecter = touche("Se connecter", Icons.BLUETOOTH, Palette.cyan, false) { connecter() }
         toucheDeconnecter = touche("Déconnecter", Icons.POWER, Palette.rouge, false) { deconnecter() }
-        contenu.addView(rangee(64f, toucheConnecter, toucheDeconnecter))
+        plusOptions.addView(rangee(64f, toucheConnecter, toucheDeconnecter))
 
         // --- connexion automatique (la veille)
-        contenu.addView(legende("Connexion automatique"))
+        plusOptions.addView(legende("Connexion automatique"))
         val panneauAuto = Ui.panneau(this)
         interrupteurAuto = Switch(this)
         interrupteurAuto.text = "Se connecter tout seul au scooter"
@@ -332,25 +365,29 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         texteAuto = Ui.texte(this, "", 12.5f, Palette.ambre, false)
         texteAuto.setPadding(0, dpi(6f), 0, 0)
         panneauAuto.addView(texteAuto)
-        contenu.addView(panneauAuto, LinearLayout.LayoutParams(MATCH, WRAP))
-        contenu.addView(
+        plusOptions.addView(panneauAuto, LinearLayout.LayoutParams(MATCH, WRAP))
+        plusOptions.addView(
             rangee(64f, touche("Autoriser en arrière-plan", Icons.CHECK, Palette.vert, false) { autoriserArrierePlan() }),
             LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dpi(8f) },
         )
 
-        contenu.addView(legende("Essais"))
+        // --- choix de l'appareil
+        plusOptions.addView(legende("Tableau de bord"))
+        plusOptions.addView(creerChoixAppareil(), LinearLayout.LayoutParams(MATCH, dpi(54f)))
+
+        plusOptions.addView(legende("Essais"))
         val toucheDemarrage = touche("Démarrage complet", Icons.PLAY, Palette.ambre, false) { demarrageComplet() }
         touchesCommande.add(toucheDemarrage)
-        contenu.addView(rangee(64f, toucheDemarrage))
+        plusOptions.addView(rangee(64f, toucheDemarrage))
         val toucheInfos = touche("Lire infos", Icons.INFO, Palette.bleu, true) { lireInfos() }
         val toucheHeure = touche("Heure", Icons.CLOCK, Palette.violet, true) { envoyerHeure() }
         val toucheNotif = touche("Notification", Icons.BELL, Palette.rose, true) { notificationTest() }
         val toucheCompat = touche("Compatible", Icons.CHECK, Palette.vert, true) { direCompatible() }
         touchesCommande.addAll(listOf(toucheInfos, toucheHeure, toucheNotif, toucheCompat))
-        contenu.addView(rangee(78f, toucheInfos, toucheHeure, toucheNotif, toucheCompat))
+        plusOptions.addView(rangee(78f, toucheInfos, toucheHeure, toucheNotif, toucheCompat))
 
-        contenu.addView(legende("Outils"))
-        contenu.addView(
+        plusOptions.addView(legende("Outils"))
+        plusOptions.addView(
             rangee(
                 74f,
                 touche("Actualiser la liste", Icons.REFRESH, Palette.ardoise, true) { chargerAppareils() },
@@ -360,7 +397,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         )
 
         // --- journal
-        contenu.addView(creerJournal(), LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dpi(18f) })
+        plusOptions.addView(creerJournal(), LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dpi(18f) })
 
         val note = TextView(this)
         note.text = "Ce qui touche le scooter et vos messages reste en Bluetooth sur le téléphone. Internet sert seulement à chercher les mises à jour de l'appli."
@@ -368,7 +405,7 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         note.setTextColor(Palette.discret)
         note.gravity = Gravity.CENTER
         note.setPadding(0, dpi(14f), 0, 0)
-        contenu.addView(note, LinearLayout.LayoutParams(MATCH, WRAP))
+        plusOptions.addView(note, LinearLayout.LayoutParams(MATCH, WRAP))
 
         val defilement = ScrollView(this)
         defilement.isVerticalScrollBarEnabled = false
@@ -443,6 +480,19 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         // On ne coupe PAS la liaison ici : elle doit continuer écran fermé (bouton « Déconnecter » ou notification pour l'arrêter).
         ui.removeCallbacks(refresher)
         super.onDestroy()
+    }
+
+    /** V52 : ouvre ou replie « Plus d'options ». */
+    private fun basculerPlus() {
+        val ouvrir = plusOptions.visibility != View.VISIBLE
+        plusOptions.visibility = if (ouvrir) View.VISIBLE else View.GONE
+        touchePlus.libelle = if (ouvrir) "Moins d'options" else "Plus d'options"
+        touchePlus.invalidate()
+        if (ouvrir) {
+            plusOptions.alpha = 1f
+            plusOptions.translationY = 0f
+            logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
+        }
     }
 
     private fun legende(texte: String): TextView = Ui.legende(this, texte)
@@ -725,6 +775,11 @@ class MainActivity : Activity(), Liaison.Ecoute, MiseAJour.Ecoute {
         }
         texteAuto.text = t
         texteAuto.setTextColor(c)
+        // V52 : visible sans ouvrir « Plus d'options » quand il manque quelque chose.
+        if (::alerteReglages.isInitialized) {
+            alerteReglages.text = "Connexion automatique à régler : ouvrez « Plus d'options ». $t"
+            alerteReglages.visibility = if (c == Palette.ambre) View.VISIBLE else View.GONE
+        }
     }
 
     /** Demande à Android de ne pas endormir l'appli (sinon la veille peut être coupée par l'économie de batterie). */
