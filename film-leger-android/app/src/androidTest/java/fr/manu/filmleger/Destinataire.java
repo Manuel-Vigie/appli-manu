@@ -8,6 +8,8 @@ import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.widget.TextView;
 import java.io.InputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * Joue le rôle de WhatsApp. Reçoit un film partagé ou, ouverte normalement, demande un « document » avec le
@@ -40,6 +42,19 @@ public class Destinataire extends Activity {
     }
   }
 
+  /** Extrait le zip, comme le fera le contact ; une erreur d'intégrité ferait échouer la lecture. */
+  private String contenu(Uri uri) throws Exception {
+    try (ZipInputStream zip = new ZipInputStream(getContentResolver().openInputStream(uri))) {
+      ZipEntry film = zip.getNextEntry();
+      long lus = 0;
+      byte[] tampon = new byte[65536];
+      for (int n = zip.read(tampon); n >= 0; n = zip.read(tampon)) {
+        lus += n;
+      }
+      return "contient " + film.getName() + " " + lus;
+    }
+  }
+
   private void lire(Uri uri) {
     try (InputStream flux = getContentResolver().openInputStream(uri);
         Cursor c = getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
@@ -49,7 +64,8 @@ public class Destinataire extends Activity {
       for (int n = flux.read(tampon); n >= 0; n = flux.read(tampon)) {
         lus += n;
       }
-      vue.setText("RECU " + lus + " " + getContentResolver().getType(uri) + " " + c.getString(0));
+      String dedans = c.getString(0).endsWith(".zip") ? " " + contenu(uri) : "";
+      vue.setText("RECU " + lus + " " + getContentResolver().getType(uri) + " " + c.getString(0) + dedans);
     } catch (Exception e) {
       vue.setText("ECHEC " + e);
     }

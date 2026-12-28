@@ -5,15 +5,13 @@ import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import java.io.File
 
 object Partage {
     /** Modifiable seulement par les essais automatiques, qui jouent le rôle du destinataire. */
     internal var paquets = listOf("com.whatsapp", "com.whatsapp.w4b")
-
-    /** WhatsApp ne prend pas plus gros en vidéo ordinaire. */
-    const val MAX_VIDEO_DIRECTE = 100_000_000L
 
     /** WhatsApp installés : (nom de paquet, libellé). Deux si WhatsApp Business est là aussi. */
     fun installes(context: Context): List<Pair<String, String>> {
@@ -22,10 +20,13 @@ object Partage {
     }
 
     /**
-     * Ouvre WhatsApp ; la personne joint ensuite le film par « Document ».
-     * C'est le seul chemin qui garde à la fois la qualité et le « .mp4 » : donné directement comme document,
-     * WhatsApp l'envoyait en « .bin », illisible (V1) ; donné comme vidéo, il le recompresse.
+     * Ouvre WhatsApp sur le choix du contact, avec le film dans un zip : envoi direct, image intacte.
+     * Un film donné directement arrivait en « .bin » (V1) ou recompressé (V2) ; un zip garde son type et WhatsApp n'y touche pas.
      */
+    fun zip(context: Context, paquet: String, zip: File): Boolean =
+        essayer(context, envoi(FilmProvider.pourZip(zip), zip.name, FilmProvider.TYPE_ZIP).setPackage(paquet))
+
+    /** Ouvre WhatsApp ; la personne joint elle-même le film par « Document » : il arrive en .mp4, image intacte. */
     fun ouvrir(context: Context, paquet: String, nom: String): Boolean {
         val intent = context.packageManager.getLaunchIntentForPackage(paquet) ?: return false
         if (!essayer(context, intent)) return false
@@ -33,12 +34,9 @@ object Partage {
         return true
     }
 
-    /** Joint le film comme une vidéo ordinaire : un seul geste, mais WhatsApp réduit l'image. */
-    fun enVideo(context: Context, paquet: String, f: File): Boolean = essayer(context, envoi(f).setPackage(paquet))
-
     /** Toutes les applis sauf WhatsApp, qui abîmerait le film par ce chemin. */
     fun autreAppli(context: Context, f: File): Boolean {
-        val intent = envoi(f)
+        val intent = envoi(FilmProvider.pourFichier(f), f.name, FilmProvider.TYPE)
         val exclues = context.packageManager.queryIntentActivities(intent, 0)
             .filter { it.activityInfo.packageName in paquets }
             .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
@@ -56,14 +54,11 @@ object Partage {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
     )
 
-    private fun envoi(f: File): Intent {
-        val uri = FilmProvider.pourFichier(f)
-        return Intent(Intent.ACTION_SEND)
-            .setType(FilmProvider.TYPE)
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .apply { clipData = ClipData.newRawUri(f.name, uri) }
-    }
+    private fun envoi(uri: Uri, nom: String, type: String): Intent = Intent(Intent.ACTION_SEND)
+        .setType(type)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .apply { clipData = ClipData.newRawUri(nom, uri) }
 
     private fun essayer(context: Context, intent: Intent): Boolean = try {
         context.startActivity(intent)

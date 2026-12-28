@@ -1,8 +1,9 @@
 {
   "nom": "Film Léger (Android)",
-  "version": "V2",
+  "version": "V3",
   "date": "28/12/2026",
   "nouveautes": [
+    "Envoi direct par WhatsApp sans perte : le film part dans un fichier zip, que WhatsApp ne peut pas réduire. Votre contact n'a qu'à l'extraire.",
     "Correction : les films envoyés par WhatsApp arrivaient en « .bin », illisibles. Ils partent maintenant en .mp4. L'accueil montre les films déjà prêts, à renvoyer sans recompresser.",
     "Première version : réduit un film pour qu'il passe dans WhatsApp, en gardant la meilleure image possible, ou le coupe en parties sans aucune perte."
   ],

@@ -7,5 +7,5 @@ Compilée par GitHub Actions (`.github/workflows/film-leger-android.yml`), publi
 - `logique/Calcul.kt` : tailles, débits, note de qualité, nombre de parties (testé).
 - `moteur/` : fiche du film (`Sonde`), compression avec Media3 Transformer et la puce vidéo du téléphone (`Compresseur`), sons Dolby/DTS/TrueHD par FFmpeg (`Codecs`, `SonFfmpeg`).
 - `CompressionService` : travail en arrière-plan, écran éteint.
-- `Partage` : ouvre WhatsApp et guide vers trombone › Document, seul chemin qui garde la qualité et le `.mp4`. `FilmProvider` : lecture d'un film par une autre appli (regarder, envoi direct).
+- `Paquet` + `Partage` : met le film dans un zip et le donne à WhatsApp, ou guide vers trombone › Document. Ce sont les deux chemins qui gardent la qualité. `FilmProvider` : lecture d'un film par une autre appli (regarder, envoi direct).
 - `essais/` : fabrique de petits films, les compresse vraiment sur un téléphone simulé, compare avec les originaux. Lancé à chaque publication.

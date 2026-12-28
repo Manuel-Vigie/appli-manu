@@ -22,6 +22,7 @@ import fr.manu.filmleger.moteur.Capacites
 import fr.manu.filmleger.moteur.Compresseur
 import fr.manu.filmleger.moteur.Demande
 import fr.manu.filmleger.moteur.Dossier
+import fr.manu.filmleger.moteur.Paquet
 import fr.manu.filmleger.moteur.Resultat
 import fr.manu.filmleger.moteur.Sonde
 import kotlinx.coroutines.CancellationException
@@ -214,6 +215,7 @@ class EssaiReel {
         }
         // Le sélecteur du téléphone simulé abandonne parfois sa première recherche : on le rouvre alors, comme on le ferait à la main.
         for (essai in 1..4) {
+            if (!telephone.hasObject(By.text("Ouvrir WhatsApp"))) telephone.wait(Until.findObject(By.scrollable(true)), 5_000)?.scroll(Direction.DOWN, 1f)
             attendre(By.text("Ouvrir WhatsApp"), 10_000).click()
             if (telephone.wait(Until.hasObject(By.text(f.name)), 12_000) || essai == 4) break
             Log.w("Essai", "liste vide à l'ouverture $essai")
@@ -227,21 +229,26 @@ class EssaiReel {
         assertEquals(attendu, attendre(By.textStartsWith("RECU"), 15_000).text)
         telephone.pressBack()
 
-        // L'envoi direct, comme une vidéo ordinaire.
-        attendre(By.text("Prêt à envoyer"), 10_000)
-        telephone.findObject(By.text("Envoyer directement")).click()
-        assertEquals(attendu, attendre(By.textStartsWith("RECU"), 15_000).text)
+        // L'envoi direct dans un zip : le contact retrouve exactement le film en l'ouvrant.
+        telephone.wait(Until.findObject(By.scrollable(true)), 10_000)?.scroll(Direction.UP, 3f)
+        attendre(By.text("Envoyer par WhatsApp"), 10_000).click()
+        val titre = f.name.removeSuffix(".mp4")
+        assertEquals(
+            "RECU ${f.length() + Paquet.surplus(f.name)} application/zip $titre.zip contient ${f.name} ${f.length()}",
+            attendre(By.textStartsWith("RECU"), 30_000).text,
+        )
         telephone.pressBack()
 
         // Plus tard : le film est dans la liste de l'accueil, sans recompresser.
-        attendre(By.text("Prêt à envoyer"), 10_000)
-        telephone.findObject(By.scrollable(true)).scroll(Direction.DOWN, 3f)
+        telephone.wait(Until.findObject(By.scrollable(true)), 10_000).scroll(Direction.DOWN, 3f)
         attendre(By.text("Un autre film"), 5_000).click()
         attendre(By.text("Films prêts à envoyer"), 10_000)
         photo("7-accueil-films-prets")
         telephone.findObject(By.text(f.name.removeSuffix(".mp4"))).click()
-        attendre(By.text("Ouvrir WhatsApp"), 10_000)
+        attendre(By.text("Envoyer par WhatsApp"), 10_000)
         photo("8-renvoyer")
+        telephone.findObject(By.scrollable(true)).scroll(Direction.DOWN, 3f)
+        photo("8b-renvoyer-bas")
     }
 
     /** Un long film, pour voir les vrais choix proposés (sans le compresser). */

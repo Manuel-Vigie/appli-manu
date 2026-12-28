@@ -8,14 +8,17 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import fr.manu.filmleger.moteur.Dossier
+import fr.manu.filmleger.moteur.Paquet
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Donne aux autres applis le droit de lire un film du dossier de l'appli, et lui seul. */
+/** Donne aux autres applis le droit de lire un film du dossier de l'appli, ou son zip, et lui seul. */
 class FilmProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
-    override fun getType(uri: Uri): String = TYPE
+    override fun getType(uri: Uri): String = if (estZip(uri)) TYPE_ZIP else TYPE
+
+    private fun estZip(uri: Uri) = uri.pathSegments.firstOrNull() == ZIP
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r") throw FileNotFoundException("Lecture seule")
@@ -31,10 +34,10 @@ class FilmProvider : ContentProvider() {
         }
     }
 
-    /** Uniquement les fichiers directement dans le dossier de l'appli. */
+    /** Uniquement les fichiers directement dans les deux dossiers de l'appli. */
     private fun fichier(uri: Uri): File {
         val nom = uri.lastPathSegment ?: throw FileNotFoundException()
-        val f = File(Dossier.films(), nom)
+        val f = File(if (estZip(uri)) Paquet.dossier(context!!) else Dossier.films(), nom)
         if (nom.contains('/') || nom == ".." || !f.isFile) throw FileNotFoundException(nom)
         return f
     }
@@ -45,8 +48,14 @@ class FilmProvider : ContentProvider() {
 
     companion object {
         const val TYPE = "video/mp4"
+        const val TYPE_ZIP = "application/zip"
+        private const val ZIP = "zip"
 
-        fun pourFichier(f: File): Uri =
-            Uri.Builder().scheme("content").authority("fr.manu.filmleger.films").appendPath("film").appendPath(f.name).build()
+        fun pourFichier(f: File): Uri = adresse("film", f)
+
+        fun pourZip(f: File): Uri = adresse(ZIP, f)
+
+        private fun adresse(genre: String, f: File): Uri =
+            Uri.Builder().scheme("content").authority("fr.manu.filmleger.films").appendPath(genre).appendPath(f.name).build()
     }
 }
