@@ -15,6 +15,7 @@ ATTENDU = {
     "hevc10-1.mp4": ("hevc10_eac3.mkv", 0, 8, 1920, 804, 700, False),
     "copie-1.mp4": ("stereo.mp4", 0, 6, 1280, 720, 800, True),
     "copie-2.mp4": ("stereo.mp4", 6, 6, 1280, 720, 800, True),
+    "petit-1.mp4": ("petit.mp4", 0, 6, 480, 270, 500, False),
     "deux-1.mp4": ("dolby_dts.mkv", 0, None, 1920, 1080, 440, False),
     "deux-2.mp4": ("dolby_dts.mkv", None, None, 1920, 1080, 440, False),
 }
@@ -44,6 +45,14 @@ def ssim(film, source, debut, largeur, hauteur):
                         "-f", "null", "-"], capture_output=True, text=True)
     m = re.search(r"SSIM Y:([\d.]+).*?U:([\d.]+).*?V:([\d.]+)", r.stderr)
     return tuple(float(x) for x in m.groups()) if m else None
+
+
+def images(f, debut, nombre):
+    """Empreinte de chaque image décodée : une copie sans perte donne exactement les mêmes."""
+    avant = ["-ss", str(debut)] if debut else []
+    r = subprocess.run(["ffmpeg", "-v", "error", *avant, "-i", f, "-map", "0:v", "-frames:v", str(nombre), "-f", "framemd5", "-"],
+                       capture_output=True, text=True, check=True).stdout
+    return [l.split(",")[-1].strip() for l in r.splitlines() if not l.startswith("#")]
 
 
 erreurs = []
@@ -82,9 +91,18 @@ for nom, (source, debut, duree, l, h, note, copie) in ATTENDU.items():
         erreurs.append(f"{nom} : son à {hz:.0f} Hz au lieu de {note} (mauvaise piste ?)")
     if volume < 0.05:
         erreurs.append(f"{nom} : son presque muet")
+    if nom == "petit-1.mp4" and v[0]["codec_tag_string"] != "hvc1":
+        erreurs.append(f"{nom} : H.265 attendu (lisible aussi sur iPhone), obtenu {v[0]['codec_tag_string']}")
     if ecart > 0.1:
         erreurs.append(f"{nom} : son et image décalés de {ecart:.2f} s")
-    if s and min(s) < (0.999 if copie else 0.90):
+    if copie:
+        n = int(v[0]["nb_frames"])
+        a_moi, a_lui = images(chemin, 0, n), images(os.path.join(SOURCES, source), debut, n)
+        pareilles = sum(x == y for x, y in zip(a_moi, a_lui))
+        print(f"{'':16} copie : {pareilles} images identiques sur {n}")
+        if pareilles != n:
+            erreurs.append(f"{nom} : {n - pareilles} image(s) modifiée(s) alors que la copie doit être sans perte")
+    elif s and min(s) < 0.90:
         erreurs.append(f"{nom} : image trop différente (ssim {s})")
 
 if "deux-1.mp4" in durees and "deux-2.mp4" in durees and abs(durees["deux-1.mp4"] + durees["deux-2.mp4"] - 10) > 0.4:

@@ -32,6 +32,10 @@ $FF -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=6" -f lavfi -i "$(son 6
 $FF -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=12" -f lavfi -i "sine=frequency=800:duration=12,aformat=channel_layouts=stereo" \
   -c:v libx264 -preset veryfast -b:v 4M -g 50 -bf 2 -pix_fmt yuv420p -c:a aac -b:a 160k "$D/stereo.mp4"
 
+# Petite image : le téléphone simulé ne fabrique du H.265 qu'à cette taille.
+$FF -f lavfi -i "testsrc2=size=480x270:rate=25:duration=6" -f lavfi -i "sine=frequency=500:duration=6,aformat=channel_layouts=stereo" \
+  -c:v libx264 -preset veryfast -b:v 2M -pix_fmt yuv420p -c:a aac -b:a 160k "$D/petit.mp4"
+
 # « Film entier » : 1 h 58 mais image fixe, pour voir l'écran des choix ; sa taille est gonflée dans le test par un gros fichier creux.
 $FF -f lavfi -i "color=c=navy:size=1920x804:rate=1:duration=7080" -f lavfi -i "anullsrc=r=48000:cl=stereo:duration=7080" -f lavfi -i "anullsrc=r=48000:cl=stereo:duration=7080" \
   -map 0:v -map 1:a -map 2:a -c:v libx264 -preset ultrafast -crf 51 -g 250 -pix_fmt yuv420p -c:a ac3 -b:a 32k -ac 1 -ar 32000 \

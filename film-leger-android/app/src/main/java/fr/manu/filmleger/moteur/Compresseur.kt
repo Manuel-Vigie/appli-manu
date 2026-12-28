@@ -113,10 +113,7 @@ class Compresseur(private val context: Context) {
             }
             val titre = Textes.titre(film.nom)
             val definitifs = withContext(Dispatchers.IO) {
-                bruts.mapIndexed { i, brut ->
-                    val final = Dossier.libre(Textes.nomPartie(titre, i + 1, bruts.size))
-                    if (brut.renameTo(final)) final else error("Impossible de nommer le fichier final")
-                }
+                bruts.mapIndexed { i, brut -> Dossier.nommer(brut, Textes.nomPartie(titre, i + 1, bruts.size)) }
             }
             Dossier.signaler(context, definitifs)
             return Resultat(

@@ -19,13 +19,17 @@ object Dossier {
         return File(dossier, "en-cours-${System.nanoTime()}$PARTIEL")
     }
 
-    /** Nom libre dans le dossier : « Titre.mp4 », puis « Titre (2).mp4 »… */
-    fun libre(nom: String): File {
-        val dossier = films()
+    /**
+     * Donne son nom définitif au film : « Titre.mp4 », sinon « Titre (2).mp4 »…
+     * Android refuse parfois un nom pourtant libre (souvenir d'un fichier effacé) : on passe alors au suivant.
+     */
+    fun nommer(brut: File, nom: String): File {
         val base = nom.removeSuffix(".mp4")
-        return generateSequence(1) { it + 1 }
-            .map { File(dossier, if (it == 1) "$base.mp4" else "$base ($it).mp4") }
-            .first { !it.exists() }
+        for (n in 1..200) {
+            val final = File(films(), if (n == 1) "$base.mp4" else "$base ($n).mp4")
+            if (!final.exists() && brut.renameTo(final)) return final
+        }
+        error("Impossible de nommer le fichier final")
     }
 
     fun placeLibre(): Long = try {

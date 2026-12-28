@@ -58,12 +58,12 @@ class EssaiReel {
         return Uri.fromFile(f)
     }
 
-    private fun compresser(nom: String, mode: Mode, parties: Int = 1, langue: String? = null, vers: String): Resultat = runBlocking {
+    private fun compresser(nom: String, mode: Mode, parties: Int = 1, langue: String? = null, vers: String, h265: Boolean? = null): Resultat = runBlocking {
         val lu = Sonde.lire(context, film(nom))
         Log.i("Essai", "$nom → ${lu.film}")
         val son = lu.film.sons.firstOrNull { langue == null || it.langue == langue } ?: Calcul.sonPropose(lu.film.sons)
         val (l, h) = Calcul.dimensions(lu.film, mode)
-        val hevc = Capacites.hevc(l, h)
+        val hevc = h265 ?: Capacites.hevc(l, h)
         val devis = Calcul.devis(lu.film, mode, parties, son, hevc).let { if (mode == Mode.ORIGINALE) it.copy(parties = parties) else it }
         val r = Compresseur(context).executer(Demande(lu, devis, son, hevc)) { _, _ -> }
         r.fichiers.forEachIndexed { i, f -> f.renameTo(File(f.parentFile, "$vers-${i + 1}.mp4")) }
@@ -101,6 +101,11 @@ class EssaiReel {
             Log.w("Essai", "10 bits refusé", e)
             assertTrue(Compresseur.expliquer(e), Compresseur.expliquer(e).startsWith("La puce vidéo"))
         }
+    }
+
+    @Test
+    fun fabriqueDuH265() {
+        compresser("petit.mp4", Mode.MAXIMALE, vers = "petit", h265 = true)
     }
 
     @Test
