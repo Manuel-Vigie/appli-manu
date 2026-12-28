@@ -241,16 +241,20 @@ private fun EcranReglages(modele: Modele, choisi: FilmChoisi) {
                 if (enMp4 || copiable) {
                     Spacer(Modifier.height(16.dp))
                     Encadre {
-                        Text("Inutile de le réduire", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            if (enMp4) "Il pèse moins de 2 Go : il peut partir tel quel, dans un fichier zip, sans aucune perte."
-                            else "Il pèse moins de 2 Go. L'appli peut juste le mettre en MP4, sans toucher à l'image, pour que tout le monde puisse le lire.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                        )
-                        if (enMp4) EnvoiZip("Envoyer tel quel", choisi.uri, film.nom, film.taille)
-                        else GrandBouton("Préparer sans perte") { modele.choisirMode(choisi, Mode.ORIGINALE); demarrer() }
+                        if (enMp4) {
+                            Text("Inutile de le réduire", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(10.dp))
+                            EnvoiDocument(film.nom, film.taille, "Choisissez « ${film.nom} ».")
+                        } else {
+                            Text("Inutile de le réduire", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Il pèse moins de 2 Go. L'appli peut juste le mettre en MP4, sans toucher à l'image, pour que tout le monde puisse le lire.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                            )
+                            GrandBouton("Préparer sans perte") { modele.choisirMode(choisi, Mode.ORIGINALE); demarrer() }
+                        }
                     }
                 }
             }
@@ -430,39 +434,28 @@ private fun EcranEnvoi(titre: String, fichiers: List<File>, avant: Long, avertis
 
         Spacer(Modifier.height(12.dp))
         Encadre {
-            Text("Envoi direct, sans perte", style = MaterialTheme.typography.titleMedium)
+            EnvoiDocument(
+                nom = fichiers.first().name,
+                taille = fichiers.maxOf { it.length() },
+                choisir = if (fichiers.size > 1) "Choisissez les ${fichiers.size} parties du film. Elles sont dans Téléchargements, dossier ${Dossier.NOM}."
+                else "Choisissez le film. Il est dans Téléchargements, dossier ${Dossier.NOM}.",
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Encadre {
+            Text("Ou dans un zip", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Le film part dans un fichier zip : WhatsApp n'y touche pas.",
+                "Sans perte aussi, et rien à chercher dans WhatsApp. Mais votre contact devra toucher le zip et choisir Extraire avant de regarder le film.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
             fichiers.forEachIndexed { i, f ->
                 if (i > 0) Spacer(Modifier.height(8.dp))
-                EnvoiZip(if (fichiers.size > 1) "Envoyer la partie ${i + 1}" else "Envoyer par WhatsApp", Uri.fromFile(f), f.name, f.length())
+                EnvoiZip(if (fichiers.size > 1) "Envoyer la partie ${i + 1} en zip" else "Envoyer en zip", Uri.fromFile(f), f.name, f.length())
             }
-            Text(
-                "Votre contact touche le zip, choisit Extraire, puis regarde le film.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp),
-            )
             TextButton(onClick = { copierModeDEmploi(context) }) { Text("Copier l'explication pour lui") }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Encadre {
-            Text("Ou en .mp4, plus simple pour lui", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            Etape(1, "Ouvrez WhatsApp et choisissez la conversation.")
-            Etape(2, "Touchez le trombone, puis l'icône Document. Pas les vidéos affichées en dessous : WhatsApp les réduit.")
-            Etape(
-                3,
-                if (fichiers.size > 1) "Choisissez les ${fichiers.size} parties du film. Elles sont dans Téléchargements, dossier ${Dossier.NOM}."
-                else "Choisissez le film. Il est dans Téléchargements, dossier ${Dossier.NOM}.",
-            )
-            Spacer(Modifier.height(12.dp))
-            OuvrirWhatsApp(fichiers.first().name)
         }
 
         fichiers.forEachIndexed { i, f ->
@@ -533,8 +526,8 @@ private fun EnvoiZip(texte: String, source: Uri, nom: String, taille: Long) {
     installes.forEachIndexed { i, (paquet, appli) ->
         if (i > 0) Spacer(Modifier.height(8.dp))
         val libelle = if (installes.size > 1) "$texte ($appli)" else texte
-        GrandBouton(avance?.let { "Préparation… ${(it * 100).toInt()} %" } ?: libelle) {
-            if (avance != null) return@GrandBouton
+        SecondBouton(avance?.let { "Préparation… ${(it * 100).toInt()} %" } ?: libelle) {
+            if (avance != null) return@SecondBouton
             avance = 0f
             portee.launch {
                 try {
@@ -554,19 +547,42 @@ private fun EnvoiZip(texte: String, source: Uri, nom: String, taille: Long) {
     }
 }
 
-/** Ouvre WhatsApp, sans rien joindre. `nom` : film à retrouver, rappelé par-dessus WhatsApp. */
+/**
+ * Envoi conseillé : par « Document », la vidéo part entière et intacte, et le contact la regarde d'un geste.
+ * WhatsApp ne permet pas à une autre appli de joindre un document vidéo à sa place : on l'ouvre et on guide.
+ */
 @Composable
-private fun OuvrirWhatsApp(nom: String) {
+private fun EnvoiDocument(nom: String, taille: Long, choisir: String) {
     val context = LocalContext.current
     val installes = remember { Partage.installes(context) }
+    Text("Vidéo entière, sans perte de qualité", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Taille : ${Textes.taille(taille)}. WhatsApp accepte jusqu'à 2 Go en Document.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+    )
+    Etape(1, "Touchez le bouton, puis choisissez la conversation.")
+    Etape(2, "Touchez le trombone, puis l'icône Document. Pas les vidéos affichées en dessous : WhatsApp les réduit.")
+    Etape(3, choisir)
+    Spacer(Modifier.height(12.dp))
+    if (installes.isEmpty()) {
+        Text("WhatsApp n'est pas installé sur ce téléphone.", color = MaterialTheme.colorScheme.error)
+        return
+    }
     installes.forEachIndexed { i, (paquet, appli) ->
         if (i > 0) Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { if (!Partage.ouvrir(context, paquet, nom)) rate(context, "WhatsApp n'a pas pu s'ouvrir.") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        ) { Text("Ouvrir $appli") }
+        GrandBouton("Envoyer en Document, sans perte" + if (installes.size > 1) " ($appli)" else "") {
+            if (!Partage.ouvrir(context, paquet, nom)) rate(context, "WhatsApp n'a pas pu s'ouvrir.")
+        }
     }
 }
+
+@Composable
+private fun SecondBouton(texte: String, action: () -> Unit) = OutlinedButton(
+    onClick = action,
+    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+) { Text(texte, textAlign = TextAlign.Center) }
 
 @Composable
 private fun GrandBouton(texte: String, action: () -> Unit) = Button(

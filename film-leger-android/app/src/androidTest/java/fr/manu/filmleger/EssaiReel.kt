@@ -215,8 +215,8 @@ class EssaiReel {
         }
         // Le sélecteur du téléphone simulé abandonne parfois sa première recherche : on le rouvre alors, comme on le ferait à la main.
         for (essai in 1..4) {
-            if (!telephone.hasObject(By.text("Ouvrir WhatsApp"))) telephone.wait(Until.findObject(By.scrollable(true)), 5_000)?.scroll(Direction.DOWN, 1f)
-            attendre(By.text("Ouvrir WhatsApp"), 10_000).click()
+            if (!telephone.hasObject(By.text("Envoyer en Document, sans perte"))) telephone.wait(Until.findObject(By.scrollable(true)), 5_000)?.scroll(Direction.DOWN, 1f)
+            attendre(By.text("Envoyer en Document, sans perte"), 10_000).click()
             if (telephone.wait(Until.hasObject(By.text(f.name)), 12_000) || essai == 4) break
             Log.w("Essai", "liste vide à l'ouverture $essai")
             telephone.pressBack()
@@ -230,8 +230,8 @@ class EssaiReel {
         telephone.pressBack()
 
         // L'envoi direct dans un zip : le contact retrouve exactement le film en l'ouvrant.
-        telephone.wait(Until.findObject(By.scrollable(true)), 10_000)?.scroll(Direction.UP, 3f)
-        attendre(By.text("Envoyer par WhatsApp"), 10_000).click()
+        telephone.wait(Until.findObject(By.scrollable(true)), 10_000)?.scroll(Direction.DOWN, 3f)
+        attendre(By.text("Envoyer en zip"), 10_000).click()
         val titre = f.name.removeSuffix(".mp4")
         assertEquals(
             "RECU ${f.length() + Paquet.surplus(f.name)} application/zip $titre.zip contient ${f.name} ${f.length()}",
@@ -245,7 +245,7 @@ class EssaiReel {
         attendre(By.text("Films prêts à envoyer"), 10_000)
         photo("7-accueil-films-prets")
         telephone.findObject(By.text(f.name.removeSuffix(".mp4"))).click()
-        attendre(By.text("Envoyer par WhatsApp"), 10_000)
+        attendre(By.text("Envoyer en Document, sans perte"), 10_000)
         photo("8-renvoyer")
         telephone.findObject(By.scrollable(true)).scroll(Direction.DOWN, 3f)
         photo("8b-renvoyer-bas")
@@ -255,6 +255,14 @@ class EssaiReel {
     @Test
     fun ecranPourUnFilmEntier() {
         Travail.effacer()
+        Partage.paquets = listOf(instrumentation.context.packageName)
+        // Vidéo du téléphone, déjà sous 2 Go : proposée telle quelle.
+        context.startActivity(
+            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("video/mp4")
+                .putExtra(Intent.EXTRA_STREAM, film("stereo.mp4")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        attendre(By.text("Envoyer en Document, sans perte"), 60_000)
+        photo("9-deja-sous-2-go")
         // Image fixe, gonflée à 8,4 Go avec du vide : la fiche est celle d'un vrai film.
         val long = File(context.cacheDir, "Le Grand Voyage (2019) 1080p VF VO.mkv")
         File(film("long.mkv").path!!).renameTo(long)
