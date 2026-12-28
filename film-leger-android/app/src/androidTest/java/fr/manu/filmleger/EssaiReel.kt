@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
 import android.util.Log
 import androidx.media3.transformer.ExportException
 import androidx.test.core.app.ApplicationProvider
@@ -202,8 +203,25 @@ class EssaiReel {
         val attendu = "RECU ${f.length()} video/mp4 ${f.name}"
 
         // Le chemin conseillé : trombone, Document, choisir le film dans la liste d'Android.
-        telephone.findObject(By.text("Ouvrir WhatsApp")).click()
-        attendre(By.text(f.name), 20_000)
+        // Dès « Prêt à envoyer », le film doit être connu d'Android, avec le bon type.
+        context.contentResolver.query(
+            MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE),
+            "${MediaStore.MediaColumns.DATA}=?", arrayOf(f.path), null,
+        )!!.use {
+            assertTrue("film inconnu d'Android", it.moveToFirst())
+            assertEquals("video/mp4", it.getString(0))
+            assertEquals(f.length(), it.getLong(1))
+        }
+        // Le sélecteur du téléphone simulé abandonne parfois sa première recherche : on le rouvre alors, comme on le ferait à la main.
+        for (essai in 1..4) {
+            attendre(By.text("Ouvrir WhatsApp"), 10_000).click()
+            if (telephone.wait(Until.hasObject(By.text(f.name)), 12_000) || essai == 4) break
+            Log.w("Essai", "liste vide à l'ouverture $essai")
+            telephone.pressBack()
+            attendre(By.textStartsWith("ECHEC"), 5_000)
+            telephone.pressBack()
+        }
+        attendre(By.text(f.name), 5_000)
         photo("6-choix-du-document")
         telephone.findObject(By.text(f.name)).click()
         assertEquals(attendu, attendre(By.textStartsWith("RECU"), 15_000).text)

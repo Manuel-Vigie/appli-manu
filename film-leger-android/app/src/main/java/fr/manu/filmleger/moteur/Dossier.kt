@@ -4,7 +4,11 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.os.Environment
 import android.os.StatFs
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
 
 /** Où vont les films compressés : Téléchargements/Film Leger, facile à retrouver depuis WhatsApp. */
 object Dossier {
@@ -47,13 +51,20 @@ object Dossier {
     fun prets(): List<File> =
         films().listFiles { f -> f.isFile && f.name.endsWith(".mp4") }.orEmpty().sortedByDescending { it.lastModified() }
 
-    /** Pour que la galerie et le sélecteur de fichiers voient tout de suite les nouveaux films. */
-    fun signaler(context: Context, fichiers: List<File>) {
-        MediaScannerConnection.scanFile(
-            context.applicationContext,
-            fichiers.map { it.path }.toTypedArray(),
-            fichiers.map { "video/mp4" }.toTypedArray(),
-            null,
-        )
+    /**
+     * Fait connaître les nouveaux films à Android et attend que ce soit fait (15 s au plus) :
+     * sinon la liste « Document » de WhatsApp peut s'ouvrir vide.
+     */
+    suspend fun signaler(context: Context, fichiers: List<File>) {
+        withTimeoutOrNull(15_000) {
+            suspendCancellableCoroutine { suite ->
+                val reste = AtomicInteger(fichiers.size)
+                MediaScannerConnection.scanFile(
+                    context.applicationContext,
+                    fichiers.map { it.path }.toTypedArray(),
+                    fichiers.map { "video/mp4" }.toTypedArray(),
+                ) { _, _ -> if (reste.decrementAndGet() == 0 && suite.isActive) suite.resume(Unit) }
+            }
+        }
     }
 }

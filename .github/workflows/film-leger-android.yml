@@ -1,7 +1,8 @@
 name: Film Léger (APK Android)
 
 # Se lance seulement quand le dossier film-leger-android change : les autres applis ne sont pas concernées.
-# Branche « film-leger » : essais seulement. Branche « main » : essais puis publication.
+# Branche « film-leger » : essais seulement. Branche « main » : publication, précédée des essais
+# sauf si le message du commit contient « [essais faits] » (même code déjà passé sur « film-leger »).
 on:
   push:
     branches: [main, film-leger]
@@ -20,6 +21,7 @@ defaults:
 jobs:
   # Vraies compressions de petits films sur un téléphone simulé, puis comparaison avec les originaux.
   essais:
+    if: ${{ !(github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[essais faits]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -95,6 +97,7 @@ jobs:
 
   apk:
     needs: essais
+    if: ${{ !cancelled() && (needs.essais.result == 'success' || needs.essais.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
