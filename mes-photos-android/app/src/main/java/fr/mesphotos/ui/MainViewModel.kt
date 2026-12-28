@@ -77,6 +77,9 @@ const val FACE_PREFIX = "\u2605visage:"
 /** Une personne pour l'écran des visages : son plus beau visage (photo + cadre) et son nombre de photos. */
 class PersonCard(val id: Int, val photoCount: Int, val cover: File, val left: Float, val top: Float, val right: Float, val bottom: Float)
 
+/** Recherche spéciale : les photos intimes repérées, à mettre au coffre-fort. */
+const val SENSITIVE_QUERY = "\u2605intimes"
+
 const val ALL_QUERY = "\u2605toutes"
 
 /** Recherche spéciale : toutes les vidéos, à la suite (l'album « Vidéos » ; rien n'est déplacé). */
@@ -1543,6 +1546,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Working("Préparation de la recherche…", 0, 0)
             withContext(Dispatchers.IO) { buildSearchIndex(current) }
         }
+        if (query == SENSITIVE_QUERY) {
+            // Les plus probables en premier (pas de classement par date).
+            val files = withContext(Dispatchers.IO) { sensitiveIndex.flagged(0.5f) }
+            _state.value = UiState.Search(query, files, message, undoCount, emptyList(), AllOrder.NAME, false, 0)
+            return
+        }
         if (query.startsWith(FACE_PREFIX)) {
             val id = query.removePrefix(FACE_PREFIX).toIntOrNull() ?: -1
             val files = withContext(Dispatchers.IO) {
@@ -2158,6 +2167,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val cleanOffer = MutableStateFlow<CleanOffer?>(null)
+
+    // ---- Photos intimes -----------------------------------------------------------------------
+    private val sensitiveIndex by lazy { fr.mesphotos.detect.SensitiveIndex(getApplication()) }
+
+    /** Regarde les photos pas encore analysées (arrêtable, reprise possible), puis montre celles qui semblent intimes. */
+    fun findSensitive() {
+        val current = place ?: return
+        viewModelScope.launch {
+            var stop = false
+            val label = "Recherche des photos intimes… (tout reste sur le téléphone)"
+            _state.value = UiState.Working(label, 0, 0, onStop = { stop = true })
+            val engine = fr.mesphotos.detect.SensitiveEngine(getApplication())
+            try {
+                val todo = withContext(Dispatchers.IO) { facePhotos(current).filter { !sensitiveIndex.isDone(it) } }
+                var done = 0
+                withContext(Dispatchers.IO) {
+                    for (file in todo) {
+                        if (stop) break
+                        val bitmap = Thumbs.loadUncached(file, 640)
+                        if (bitmap != null) {
+                            val score = runCatching { engine.score(bitmap) }.getOrNull()
+                            if (score != null) sensitiveIndex.add(file, score)
+                        }
+                        done++
+                        if (done % 5 == 0 || done == todo.size) _state.value = UiState.Working(label, done, todo.size, onStop = { stop = true })
+                    }
+                }
+                showSearch(
+                    SENSITIVE_QUERY,
+                    (if (stop) "Analyse arrêtée : ce qui est déjà regardé est gardé. " else "") +
+                        "Voici les photos qui semblent intimes ou sexy, les plus probables en premier. Touchez « Choisir », cochez celles que vous voulez, puis « Coffre-fort ». L'appli peut se tromper : vérifiez avant.",
+                )
+            } catch (e: Throwable) {
+                refresh("La recherche s'est arrêtée : ${e.message}. Ce qui est déjà regardé est gardé.", isError = true)
+            } finally {
+                runCatching { engine.close() }
+            }
+        }
+    }
 
     // ---- Visages ------------------------------------------------------------------------------
     private val faceIndex by lazy { fr.mesphotos.faces.FaceIndex(getApplication()) }
