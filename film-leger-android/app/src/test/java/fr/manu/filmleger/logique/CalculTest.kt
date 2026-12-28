@@ -54,7 +54,8 @@ class CalculTest {
         val d = Calcul.devis(film(4.5, 120), Mode.ORIGINALE, 1, fr, true)
         assertEquals(5, d.note)
         assertTrue("${d.parties}", d.parties in 2..3)
-        assertEquals(1, Calcul.devis(film(1.4, 100), Mode.ORIGINALE, 1, fr, true).parties)
+        // Un film déjà sous 2 Go reste en un seul fichier.
+        for (go in listOf(1.4, 1.9, 1.99)) assertEquals(1, Calcul.devis(film(go, 100), Mode.ORIGINALE, 1, fr, true).parties)
     }
 
     @Test

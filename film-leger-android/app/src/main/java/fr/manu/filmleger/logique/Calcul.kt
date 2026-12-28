@@ -147,7 +147,7 @@ object Calcul {
         if (film.dureeMs <= 0) return 1
         if (mode == Mode.ORIGINALE) {
             val total = tailleCopie(film, son)
-            return if (total <= CIBLE_FICHIER) 1 else ceil(total.toDouble() / CIBLE_COPIE).toInt()
+            return if (total <= LIMITE_WHATSAPP - 50_000_000) 1 else ceil(total.toDouble() / CIBLE_COPIE).toInt()
         }
         val total = (debitIdeal(film, mode, hevc) + debitSonFinal(son)) * film.dureeMs / 8000.0
         return ceil(total / CIBLE_FICHIER).toInt().coerceIn(1, PARTIES_MAX)

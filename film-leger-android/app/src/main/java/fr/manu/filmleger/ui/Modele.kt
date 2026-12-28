@@ -24,11 +24,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 sealed interface Page {
     data object Accueil : Page
     data object Lecture : Page
     data class Reglages(val choisi: FilmChoisi) : Page
+    data class Envoi(val fichier: File) : Page
     data class Illisible(val message: String, val detail: String) : Page
 }
 
@@ -65,6 +67,11 @@ class Modele(application: Application) : AndroidViewModel(application) {
                 Page.Illisible(Compresseur.expliquer(e), Compresseur.detail(e))
             }
         }
+    }
+
+    /** Renvoyer un film déjà prêt, sans le recompresser. */
+    fun renvoyer(f: File) {
+        page = Page.Envoi(f)
     }
 
     fun retour() {
