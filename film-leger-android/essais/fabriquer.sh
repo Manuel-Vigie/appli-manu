@@ -17,10 +17,12 @@ $FF -f lavfi -i "testsrc2=size=1920x1080:rate=24:duration=10" \
   -c:a:0 ac3 -b:a:0 448k -c:a:1 dca -strict -2 -b:a:1 1509k -c:s srt \
   -metadata:s:a:0 language=fre -metadata:s:a:1 language=eng -disposition:a:1 default -disposition:a:0 0 "$D/dolby_dts.mkv"
 
-# HEVC 10 bits en large, Dolby Digital Plus.
-$FF -f lavfi -i "testsrc2=size=1920x804:rate=24000/1001:duration=8" -f lavfi -i "$(son 700 8 '5.1' "$SIX51")" \
-  -c:v libx265 -preset ultrafast -x265-params log-level=error -b:v 6M -pix_fmt yuv420p10le \
-  -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a eac3 -b:a 640k "$D/hevc10_eac3.mkv"
+# HEVC en large, Dolby Digital Plus : en 8 bits, puis en 10 bits.
+for BITS in 8:yuv420p 10:yuv420p10le; do
+  $FF -f lavfi -i "testsrc2=size=1920x804:rate=24000/1001:duration=8" -f lavfi -i "$(son 700 8 '5.1' "$SIX51")" \
+    -c:v libx265 -preset ultrafast -x265-params log-level=error -b:v 6M -pix_fmt ${BITS#*:} \
+    -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a eac3 -b:a 640k "$D/hevc${BITS%%:*}_eac3.mkv"
+done
 
 # TrueHD.
 $FF -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=6" -f lavfi -i "$(son 600 6 '5.1(side)' "$SIX51")" \

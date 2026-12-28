@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import androidx.media3.transformer.ExportException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -86,8 +87,19 @@ class EssaiReel {
     }
 
     @Test
+    fun mkvHevc8Bits() {
+        compresser("hevc8_eac3.mkv", Mode.MAXIMALE, vers = "hevc8")
+    }
+
+    /** Le téléphone simulé ne sait pas toujours afficher du 10 bits (les vrais, si) : l'échec doit au moins être bien expliqué. */
+    @Test
     fun mkvHevc10Bits() {
-        compresser("hevc10_eac3.mkv", Mode.MAXIMALE, vers = "hevc10")
+        try {
+            compresser("hevc10_eac3.mkv", Mode.MAXIMALE, vers = "hevc10")
+        } catch (e: ExportException) {
+            Log.w("Essai", "10 bits refusé", e)
+            assertTrue(Compresseur.expliquer(e), Compresseur.expliquer(e).startsWith("La puce vidéo"))
+        }
     }
 
     @Test

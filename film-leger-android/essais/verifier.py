@@ -11,6 +11,7 @@ ATTENDU = {
     "dolby-fr-1.mp4": ("dolby_dts.mkv", 0, 10, 1920, 1080, 440, False),
     "dts-en-1.mp4": ("dolby_dts.mkv", 0, 10, 1280, 720, 1000, False),
     "truehd-1.mp4": ("truehd.mkv", 0, 6, 1280, 720, 600, False),
+    "hevc8-1.mp4": ("hevc8_eac3.mkv", 0, 8, 1920, 804, 700, False),
     "hevc10-1.mp4": ("hevc10_eac3.mkv", 0, 8, 1920, 804, 700, False),
     "copie-1.mp4": ("stereo.mp4", 0, 6, 1280, 720, 800, True),
     "copie-2.mp4": ("stereo.mp4", 6, 6, 1280, 720, 800, True),
@@ -36,9 +37,10 @@ def frequence(f):
 
 
 def ssim(film, source, debut, largeur, hauteur):
+    """Ressemblance image par image (1 = identique). Les images sont appariées par leur numéro."""
     avant = ["-ss", str(debut)] if debut else []
     r = subprocess.run(["ffmpeg", "-hide_banner", "-i", film, *avant, "-i", source, "-lavfi",
-                        f"[1:v]scale={largeur}:{hauteur}:flags=bicubic,format=yuv420p,setpts=PTS-STARTPTS[r];[0:v]format=yuv420p,setpts=PTS-STARTPTS[f];[f][r]ssim=shortest=1",
+                        f"[1:v]scale={largeur}:{hauteur}:flags=bicubic,format=yuv420p,settb=1/1000,setpts=N*40[r];[0:v]format=yuv420p,settb=1/1000,setpts=N*40[f];[f][r]ssim=shortest=1",
                         "-f", "null", "-"], capture_output=True, text=True)
     m = re.search(r"SSIM Y:([\d.]+).*?U:([\d.]+).*?V:([\d.]+)", r.stderr)
     return tuple(float(x) for x in m.groups()) if m else None
@@ -49,6 +51,9 @@ durees = {}
 for nom, (source, debut, duree, l, h, note, copie) in ATTENDU.items():
     chemin = os.path.join(FILMS, nom)
     if not os.path.exists(chemin):
+        if nom == "hevc10-1.mp4":
+            print(f"{nom} : non lisible par ce téléphone simulé (ignoré)")
+            continue
         erreurs.append(f"{nom} : absent")
         continue
     p = sonder(chemin)
@@ -59,6 +64,8 @@ for nom, (source, debut, duree, l, h, note, copie) in ATTENDU.items():
     if len(v) != 1 or len(a) != 1:
         erreurs.append(f"{nom} : {len(v)} image(s), {len(a)} son(s)")
         continue
+    if nom == "deux-2.mp4":
+        debut = durees.get("deux-1.mp4")
     hz, volume = frequence(chemin)
     s = ssim(chemin, os.path.join(SOURCES, source), debut, l, h) if debut is not None else None
     ecart = abs(float(v[0].get("start_time", 0)) - float(a[0].get("start_time", 0)))
