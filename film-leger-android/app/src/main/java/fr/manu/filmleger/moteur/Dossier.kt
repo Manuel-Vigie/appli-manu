@@ -43,6 +43,10 @@ object Dossier {
         films().listFiles { f -> f.name.endsWith(PARTIEL) }?.forEach { it.delete() }
     }
 
+    /** Films déjà prêts, du plus récent au plus ancien. */
+    fun prets(): List<File> =
+        films().listFiles { f -> f.isFile && f.name.endsWith(".mp4") }.orEmpty().sortedByDescending { it.lastModified() }
+
     /** Pour que la galerie et le sélecteur de fichiers voient tout de suite les nouveaux films. */
     fun signaler(context: Context, fichiers: List<File>) {
         MediaScannerConnection.scanFile(

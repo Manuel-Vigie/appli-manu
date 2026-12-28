@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
 import androidx.media3.transformer.ExportException
 import androidx.test.core.app.ApplicationProvider
@@ -199,18 +198,32 @@ class EssaiReel {
         photo("4-compression")
         attendre(By.text("Prêt à envoyer"), 300_000)
         photo("5-pret")
-        telephone.findObject(By.text("Envoyer par WhatsApp")).click()
-        val recu = attendre(By.textStartsWith("RECU"), 15_000)
-        val fini = Travail.etat.value as Etat.Fini
-        val f = fini.resultat.fichiers.single()
-        assertEquals("RECU ${f.length()} application/octet-stream application/octet-stream", recu.text)
-        context.contentResolver.query(FilmProvider.pourFichier(f), null, null, null, null)!!.use {
-            it.moveToFirst()
-            assertEquals(f.name, it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)))
-        }
+        val f = (Travail.etat.value as Etat.Fini).resultat.fichiers.single()
+        val attendu = "RECU ${f.length()} video/mp4 ${f.name}"
+
+        // Le chemin conseillé : trombone, Document, choisir le film dans la liste d'Android.
+        telephone.findObject(By.text("Ouvrir WhatsApp")).click()
+        attendre(By.text(f.name), 20_000)
+        photo("6-choix-du-document")
+        telephone.findObject(By.text(f.name)).click()
+        assertEquals(attendu, attendre(By.textStartsWith("RECU"), 15_000).text)
         telephone.pressBack()
-        telephone.wait(Until.findObject(By.scrollable(true)), 5_000)?.scroll(Direction.DOWN, 3f)
-        photo("6-pret-bas")
+
+        // L'envoi direct, comme une vidéo ordinaire.
+        attendre(By.text("Prêt à envoyer"), 10_000)
+        telephone.findObject(By.text("Envoyer directement")).click()
+        assertEquals(attendu, attendre(By.textStartsWith("RECU"), 15_000).text)
+        telephone.pressBack()
+
+        // Plus tard : le film est dans la liste de l'accueil, sans recompresser.
+        attendre(By.text("Prêt à envoyer"), 10_000)
+        telephone.findObject(By.scrollable(true)).scroll(Direction.DOWN, 3f)
+        attendre(By.text("Un autre film"), 5_000).click()
+        attendre(By.text("Films prêts à envoyer"), 10_000)
+        photo("7-accueil-films-prets")
+        telephone.findObject(By.text(f.name.removeSuffix(".mp4"))).click()
+        attendre(By.text("Ouvrir WhatsApp"), 10_000)
+        photo("8-renvoyer")
     }
 
     /** Un long film, pour voir les vrais choix proposés (sans le compresser). */
@@ -226,10 +239,8 @@ class EssaiReel {
                 .putExtra(Intent.EXTRA_STREAM, Uri.fromFile(long)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
         attendre(By.text("Qualité maximale"), 60_000)
-        photo("7-film-entier")
+        photo("9a-film-entier")
         telephone.findObject(By.scrollable(true)).scroll(Direction.DOWN, 1f)
-        photo("8-film-entier-suite")
-        telephone.findObject(By.scrollable(true)).scroll(Direction.DOWN, 3f)
-        photo("9-film-entier-bas")
+        photo("9b-film-entier-suite")
     }
 }

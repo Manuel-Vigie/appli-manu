@@ -15,6 +15,10 @@
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
         <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="video/mp4" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="video/mp4" />
         </intent>
@@ -51,7 +55,7 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Donne à WhatsApp le droit de lire le film choisi, et lui seul. -->
+        <!-- Donne à une autre appli le droit de lire le film choisi, et lui seul. -->
         <provider
             android:name=".FilmProvider"
             android:authorities="fr.manu.filmleger.films"

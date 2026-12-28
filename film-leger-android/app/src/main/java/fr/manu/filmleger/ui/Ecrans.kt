@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.manu.filmleger.Etat
-import fr.manu.filmleger.FilmProvider
 import fr.manu.filmleger.Partage
 import fr.manu.filmleger.Travail
 import fr.manu.filmleger.VersionInstallee
@@ -74,6 +75,9 @@ import fr.manu.filmleger.logique.Mode
 import fr.manu.filmleger.logique.Textes
 import fr.manu.filmleger.moteur.Dossier
 import fr.manu.filmleger.moteur.FilmChoisi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.sqrt
 
 @Composable
@@ -83,12 +87,13 @@ fun Appli(modele: Modele) {
         Box(Modifier.systemBarsPadding()) {
             when (val e = etat) {
                 is Etat.EnCours -> EcranTravail(e)
-                is Etat.Fini -> EcranFini(e)
+                is Etat.Fini -> EcranEnvoi(e.titre, e.resultat.fichiers, e.resultat.tailleAvant, e.resultat.avertissement, "Un autre film") { Travail.effacer() }
                 is Etat.Echec -> EcranEchec(e.message, e.detail) { Travail.effacer() }
                 Etat.Repos -> when (val p = modele.page) {
                     Page.Accueil -> EcranAccueil(modele)
                     Page.Lecture -> EcranLecture(modele)
                     is Page.Reglages -> EcranReglages(modele, p.choisi)
+                    is Page.Envoi -> EcranEnvoi(p.fichier.name.removeSuffix(".mp4"), listOf(p.fichier), 0L, null, "Retour") { modele.retour() }
                     is Page.Illisible -> EcranEchec(p.message, p.detail) { modele.retour() }
                 }
             }
@@ -118,9 +123,13 @@ private fun EcranAccueil(modele: Modele) {
         GrandBouton("Choisir un film") {
             choix.launch(arrayOf("video/*", "application/x-matroska", "application/octet-stream"))
         }
+        val prets by produceState(emptyList<File>()) { value = withContext(Dispatchers.IO) { runCatching { Dossier.prets() }.getOrDefault(emptyList()) } }
+        if (prets.isNotEmpty()) {
+            Titre("Films prêts à envoyer")
+            prets.take(8).forEach { f -> FilmPret(f) { modele.renvoyer(f) } }
+        }
         Spacer(Modifier.height(28.dp))
         Explication("WhatsApp accepte des fichiers jusqu'à 2 Go, envoyés comme documents. Il n'y touche pas : le destinataire reçoit exactement votre fichier.")
-        Explication("Un film déjà sous 2 Go peut partir tel quel, sans aucune perte.")
         Explication("Tout se passe sur le téléphone. Vos films ne vont sur aucun serveur, et l'original n'est jamais modifié.")
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -136,6 +145,22 @@ private fun EcranAccueil(modele: Modele) {
                 else runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apk))) }
             }) { Text(modele.miseAJour ?: "Chercher une mise à jour", style = MaterialTheme.typography.bodyMedium) }
         }
+    }
+}
+
+@Composable
+private fun FilmPret(f: File, action: () -> Unit) = Surface(
+    color = MaterialTheme.colorScheme.surfaceVariant,
+    shape = MaterialTheme.shapes.medium,
+    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+) {
+    Row(
+        Modifier.clickable(role = Role.Button, onClick = action).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(f.name.removeSuffix(".mp4"), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Text(Textes.taille(f.length()), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -204,16 +229,22 @@ private fun EcranReglages(modele: Modele, choisi: FilmChoisi) {
             )
 
             if (Calcul.dejaAssezLeger(film)) {
-                Spacer(Modifier.height(16.dp))
-                Encadre {
-                    Text("Ce film passe déjà", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Il pèse moins de 2 Go : il peut partir tel quel, sans aucune perte.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                    )
-                    BoutonsWhatsApp("Envoyer tel quel") { FilmProvider.pourOriginal(choisi.uri, film.nom, film.taille) to film.nom }
+                val enMp4 = film.nom.endsWith(".mp4", ignoreCase = true)
+                val copiable = Mode.ORIGINALE in modele.modes(choisi)
+                if (enMp4 || copiable) {
+                    Spacer(Modifier.height(16.dp))
+                    Encadre {
+                        Text("Inutile de le réduire", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (enMp4) "Il pèse moins de 2 Go. Dans WhatsApp, touchez le trombone, puis Document, et choisissez ce film : il partira sans aucune perte."
+                            else "Il pèse moins de 2 Go. L'appli peut juste le mettre en MP4, sans toucher à l'image, pour que tout le monde puisse le lire.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                        )
+                        if (enMp4) BoutonsWhatsApp(film.nom)
+                        else GrandBouton("Préparer sans perte") { modele.choisirMode(choisi, Mode.ORIGINALE); demarrer() }
+                    }
                 }
             }
 
@@ -371,62 +402,88 @@ private fun resteEnviron(e: Etat.EnCours): String {
 // ---------------------------------------------------------------- Après
 
 @Composable
-private fun EcranFini(e: Etat.Fini) {
-    BackHandler { Travail.effacer() }
+private fun EcranEnvoi(titre: String, fichiers: List<File>, avant: Long, avertissement: String?, sortie: String, quitter: () -> Unit) {
+    BackHandler(onBack = quitter)
     val context = LocalContext.current
-    val fichiers = e.resultat.fichiers
-    val total = remember(e) { fichiers.sumOf { it.length() } }
+    val total = remember(fichiers) { fichiers.sumOf { it.length() } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
         Text("Prêt à envoyer", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(horizontal = 4.dp))
-        Text(e.titre, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
-        Spacer(Modifier.height(12.dp))
-        val avant = e.resultat.tailleAvant
+        Text(titre, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
         if (avant > 0) {
-            Faisceau(1f, (total.toFloat() / avant).coerceIn(0.05f, 1f), Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 4.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), Arrangement.SpaceBetween) {
+            Spacer(Modifier.height(8.dp))
+            Faisceau(1f, (total.toFloat() / avant).coerceIn(0.05f, 1f), Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), Arrangement.SpaceBetween) {
                 Text(Textes.taille(avant), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(Textes.taille(total), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
-        e.resultat.avertissement?.let {
+        avertissement?.let {
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Encadre {
+            Text("Envoyer par WhatsApp", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Etape(1, "Ouvrez WhatsApp et choisissez la conversation.")
+            Etape(2, "Touchez le trombone, puis Document.")
+            Etape(
+                3,
+                if (fichiers.size > 1) "Choisissez les ${fichiers.size} parties du film. Elles sont dans Téléchargements, dossier ${Dossier.NOM}."
+                else "Choisissez le film. Il est dans Téléchargements, dossier ${Dossier.NOM}.",
+            )
+            Spacer(Modifier.height(12.dp))
+            BoutonsWhatsApp(fichiers.first().name)
+            Text(
+                "Votre contact n'aura qu'à toucher le film pour le regarder, avec la même image que chez vous.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+
+        val paquet = remember { Partage.installes(context).firstOrNull()?.first }
+        if (paquet != null && fichiers.size == 1 && total <= Partage.MAX_VIDEO_DIRECTE) {
+            Spacer(Modifier.height(12.dp))
+            Encadre {
+                Text("Plus rapide, mais moins beau", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Le film part directement, comme une vidéo ordinaire. WhatsApp réduit alors l'image.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                )
+                OutlinedButton(
+                    onClick = { if (!Partage.enVideo(context, paquet, fichiers.first())) rate(context, "WhatsApp n'a pas pu s'ouvrir.") },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) { Text("Envoyer directement") }
+            }
         }
 
         fichiers.forEachIndexed { i, f ->
             Spacer(Modifier.height(12.dp))
-            Encadre {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (fichiers.size > 1) "Partie ${i + 1} sur ${fichiers.size} · ${Textes.taille(f.length())}" else Textes.taille(f.length()),
+                    if (fichiers.size > 1) "Partie ${i + 1} · ${Textes.taille(f.length())}" else Textes.taille(f.length()),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 10.dp),
+                    modifier = Modifier.weight(1f),
                 )
-                BoutonsWhatsApp("Envoyer par WhatsApp") { FilmProvider.pourFichier(f) to f.name }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween) {
-                    TextButton(onClick = { if (!Partage.regarder(context, f)) rate(context, "Aucun lecteur vidéo trouvé.") }) { Text("Regarder") }
-                    TextButton(onClick = { Partage.autreAppli(context, f) }) { Text("Autre appli") }
-                }
+                TextButton(onClick = { if (!Partage.regarder(context, f)) rate(context, "Aucun lecteur vidéo trouvé.") }) { Text("Regarder") }
+                TextButton(onClick = { Partage.autreAppli(context, f) }) { Text("Autre appli") }
             }
         }
-
         Spacer(Modifier.height(20.dp))
-        Column(Modifier.padding(horizontal = 4.dp)) {
-            Text("À vérifier dans WhatsApp", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Le film doit apparaître comme un document, avec son nom. Si vous voyez un aperçu vidéo à découper, revenez en arrière : WhatsApp réduirait la qualité.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            Text(
-                "Dans ce cas : dans la conversation, touchez le trombone, puis Document, et prenez le film dans Téléchargements › ${Dossier.NOM}.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        Spacer(Modifier.height(24.dp))
-        OutlinedButton(onClick = { Travail.effacer() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Un autre film") }
+        OutlinedButton(onClick = quitter, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(sortie) }
     }
+}
+
+@Composable
+private fun Etape(numero: Int, texte: String) = Row(Modifier.padding(vertical = 5.dp)) {
+    Box(Modifier.size(26.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+        Text("$numero", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+    }
+    Spacer(Modifier.width(12.dp))
+    Text(texte, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
 }
 
 @Composable
@@ -450,21 +507,18 @@ private fun EcranEchec(message: String, detail: String, retour: () -> Unit) {
 
 private fun rate(context: android.content.Context, texte: String) = Toast.makeText(context, texte, Toast.LENGTH_LONG).show()
 
-/** Un bouton par WhatsApp installé ; un message sinon. */
+/** Un bouton par WhatsApp installé ; un message sinon. `nom` : film à retrouver, rappelé par-dessus WhatsApp. */
 @Composable
-private fun BoutonsWhatsApp(texte: String, fichier: () -> Pair<Uri, String>) {
+private fun BoutonsWhatsApp(nom: String) {
     val context = LocalContext.current
     val installes = remember { Partage.installes(context) }
     if (installes.isEmpty()) {
         Text("WhatsApp n'est pas installé sur ce téléphone.", color = MaterialTheme.colorScheme.error)
         return
     }
-    installes.forEachIndexed { i, (paquet, nom) ->
+    installes.forEachIndexed { i, (paquet, appli) ->
         if (i > 0) Spacer(Modifier.height(8.dp))
-        GrandBouton(if (installes.size > 1) "$texte ($nom)" else texte) {
-            val (uri, titre) = fichier()
-            if (!Partage.versWhatsApp(context, paquet, uri, titre)) rate(context, "WhatsApp n'a pas pu s'ouvrir.")
-        }
+        GrandBouton("Ouvrir $appli") { if (!Partage.ouvrir(context, paquet, nom)) rate(context, "WhatsApp n'a pas pu s'ouvrir.") }
     }
 }
 

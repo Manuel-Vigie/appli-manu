@@ -13,8 +13,8 @@ android {
         minSdk = 26
         // 34 et pas 35 : à partir de 35, Android coupe une compression en arrière-plan au bout de 6 h.
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
