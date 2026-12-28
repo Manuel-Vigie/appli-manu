@@ -25,7 +25,7 @@ class SensitiveEngine(private val context: Context) {
         env.createSession(model.absolutePath, OrtSession.SessionOptions())
     }
 
-    /** Note de 0 à 1 : la plus forte probabilité qu'une partie intime soit visible dans [bitmap]. */
+    /** Note de 0 à 1 : plus elle est haute, plus il est probable que la photo soit intime ou très dénudée. */
     fun score(bitmap: Bitmap): Float {
         val size = 320
         // Image carrée (bords noirs en bas et à droite), puis réduite à 320 x 320.
@@ -53,14 +53,19 @@ class SensitiveEngine(private val context: Context) {
                 // Sortie YOLO : 4 nombres de cadre puis un score par type ; selon la version, rangée par colonnes ou par lignes.
                 val channelsFirst = out.size < out[0].size
                 val count = if (channelsFirst) out[0].size else out.size
-                var best = 0f
-                for (cls in EXPOSED) {
+                fun top(cls: Int): Float {
+                    var m = 0f
                     for (a in 0 until count) {
                         val v = if (channelsFirst) out[4 + cls][a] else out[a][4 + cls]
-                        if (v > best) best = v
+                        if (v > m) m = v
                     }
+                    return m
                 }
-                return best
+                // Seins, sexe, anus à découvert : très fiable. Fesses : le petit modèle les confond avec des formes rondes
+                // (tasses, pelage…), donc on les compte moins. Parties couvertes (« sexy ») : moins fiable encore.
+                val strong = maxOf(top(3), top(4), top(14), top(6), top(2) * 0.6f)
+                val soft = maxOf(top(0), top(16), top(17)) * 0.85f
+                return maxOf(strong, soft)
             }
         } finally {
             tensor.close()
@@ -71,15 +76,11 @@ class SensitiveEngine(private val context: Context) {
         runCatching { session.close() }
     }
 
-    companion object {
-        /** Types « partie intime visible » de NudeNet : fesses, seins, sexe féminin, anus, sexe masculin (à découvert). */
-        private val EXPOSED = intArrayOf(2, 3, 4, 6, 14)
-    }
 }
 
-/** Mémoire des photos déjà regardées et de leur note (fichier privé `intimes.tsv`, jamais envoyé). */
+/** Mémoire des photos déjà regardées et de leur note (fichier privé `intimes2.tsv`, jamais envoyé). */
 class SensitiveIndex(context: Context) {
-    private val file = File(context.filesDir, "intimes.tsv")
+    private val file = File(context.filesDir, "intimes2.tsv")
     private val scores = HashMap<String, Float>()
 
     init {
@@ -103,7 +104,8 @@ class SensitiveIndex(context: Context) {
 
     /** Les photos dont la note atteint [threshold] et qui existent encore à la même place. */
     fun flagged(threshold: Float): List<File> =
-        scores.filter { it.value >= threshold }.keys.map { File(it.substringBefore('|')) }.filter { it.isFile }.distinct()
+        scores.entries.filter { it.value >= threshold }.sortedByDescending { it.value }
+            .map { File(it.key.substringBefore('|')) }.filter { it.isFile }.distinct()
 
     fun forgetAll() {
         scores.clear()

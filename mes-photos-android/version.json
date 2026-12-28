@@ -1,12 +1,12 @@
 {
   "nom": "Mes Photos (Android)",
-  "version": "V100",
+  "version": "V101",
   "date": "28/12/2026",
   "nouveautes": [
+    "Photos intimes : beaucoup moins d'erreurs (plus de chiens ni d'oiseaux), et les photos les plus probables (y compris « sexy ») sont montrées en premier. Il faut relancer l'analyse.",
     "Outils > « Photos intimes » : l'appli cherche sur le téléphone les photos osées et vous les montre ; vous cochez celles à mettre au coffre-fort.",
     "Doublons : l'appli dit maintenant combien de photos elle a regardées et dans quel dossier, pour comprendre pourquoi un doublon n'est pas trouvé.",
-    "Nouveau bouton « Copier sur une clé USB » : cochez des photos, touchez le bouton, choisissez la clé, et elles y sont copiées (rien n'est effacé sur le téléphone).",
-    "Visages : dans une personne, choisissez des photos puis « Pas la bonne personne : déplacer… » pour les ranger chez une autre personne ou les retirer. L'appli s'en souvient."
+    "Nouveau bouton « Copier sur une clé USB » : cochez des photos, touchez le bouton, choisissez la clé, et elles y sont copiées (rien n'est effacé sur le téléphone)."
   ],
   "pastille": false,
   "fichiers": []

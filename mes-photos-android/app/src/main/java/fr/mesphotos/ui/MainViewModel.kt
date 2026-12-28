@@ -1547,8 +1547,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { buildSearchIndex(current) }
         }
         if (query == SENSITIVE_QUERY) {
-            val files = withContext(Dispatchers.IO) { sensitiveIndex.flagged(0.35f).sortedByDescending { Gallery.takenKey(it) } }
-            _state.value = UiState.Search(query, files, message, undoCount, emptyList(), AllOrder.NEWEST, false, 0)
+            // Les plus probables en premier (pas de classement par date).
+            val files = withContext(Dispatchers.IO) { sensitiveIndex.flagged(0.5f) }
+            _state.value = UiState.Search(query, files, message, undoCount, emptyList(), AllOrder.NAME, false, 0)
             return
         }
         if (query.startsWith(FACE_PREFIX)) {
@@ -2196,7 +2197,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 showSearch(
                     SENSITIVE_QUERY,
                     (if (stop) "Analyse arrêtée : ce qui est déjà regardé est gardé. " else "") +
-                        "Voici les photos qui semblent intimes. Touchez « Choisir », cochez celles que vous voulez, puis « Coffre-fort ». L'appli peut se tromper : vérifiez avant.",
+                        "Voici les photos qui semblent intimes ou sexy, les plus probables en premier. Touchez « Choisir », cochez celles que vous voulez, puis « Coffre-fort ». L'appli peut se tromper : vérifiez avant.",
                 )
             } catch (e: Throwable) {
                 refresh("La recherche s'est arrêtée : ${e.message}. Ce qui est déjà regardé est gardé.", isError = true)
