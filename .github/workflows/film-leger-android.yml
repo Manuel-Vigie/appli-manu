@@ -1,0 +1,136 @@
+name: Film Léger (APK Android)
+
+# Se lance seulement quand le dossier film-leger-android change : les autres applis ne sont pas concernées.
+# Branche « film-leger » : essais seulement. Branche « main » : essais puis publication.
+on:
+  push:
+    branches: [main, film-leger]
+    paths:
+      - "film-leger-android/**"
+      - ".github/workflows/film-leger-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: film-leger-android
+
+jobs:
+  # Vraies compressions de petits films sur un téléphone simulé, puis comparaison avec les originaux.
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Films d'essai
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          essais/fabriquer.sh
+
+      - name: Tests de calcul et compilation
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest --console=plain 2>&1 | tee /tmp/gradle.log
+          exit "${PIPESTATUS[0]}"
+
+      # En cas d'échec : écrit les erreurs de compilation et les tests ratés en clair dans les annotations du lancement.
+      - name: Résumé des erreurs
+        if: failure()
+        shell: bash
+        run: |
+          grep -E '^e: |error:|FAILED' /tmp/gradle.log | head -20 | sed 's/^/::error title=Erreur de compilation::/' || true
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              for tc in ET.parse(f).getroot().iter('testcase'):
+                  for fl in list(tc.findall('failure')) + list(tc.findall('error')):
+                      msg = (fl.get('message') or '')[:300].replace('\n', ' ')
+                      print(f"::error title=Test échoué::{tc.get('classname')}.{tc.get('name')} : {msg}")
+          PY
+
+      - name: Accélération du téléphone simulé
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Essais sur téléphone simulé
+        id: telephone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8192M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: film-leger-android
+          script: essais/essai.sh
+
+      - name: Comparaison avec les originaux
+        if: ${{ !cancelled() && steps.telephone.outcome != 'skipped' }}
+        run: python3 essais/verifier.py
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.telephone.outcome != 'skipped' }}
+        with:
+          name: essais
+          path: film-leger-android/essais/sortie
+
+  apk:
+    needs: essais
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compiler l'APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --console=plain
+
+      - name: Préparer l'APK
+        id: apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk FilmLeger.apk
+          echo "version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FilmLeger-apk
+          path: film-leger-android/FilmLeger.apk
+
+      # L'APK est publié dans « Releases » : lien de téléchargement permanent, utilisable depuis le téléphone.
+      - name: Publier l'APK
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: film-leger-v${{ steps.apk.outputs.version }}
+          name: Film Léger ${{ steps.apk.outputs.version }}
+          body: |
+            Réduit les films pour qu'ils passent dans WhatsApp (2 Go par fichier, envoyés comme documents), en gardant la meilleure image possible. Tout se fait sur le téléphone.
+            Téléchargez FilmLeger.apk sur le téléphone, ouvrez-le et autorisez l'installation depuis cette source.
+            Une nouvelle version s'installe par-dessus l'ancienne.
+          files: film-leger-android/FilmLeger.apk

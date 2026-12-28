@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Faisceau du projecteur, qui se resserre -->
+    <path android:fillColor="#FFC857" android:pathData="M28,34 L66,48 L66,60 L28,74 Z" />
+    <!-- Le petit film qui en sort -->
+    <path android:fillColor="#F4F1EA" android:pathData="M69,46 h12 a2,2 0 0 1 2,2 v12 a2,2 0 0 1 -2,2 h-12 Z" />
+    <path android:fillColor="#14172A" android:pathData="M78.5,48.5h2v2h-2z M78.5,53h2v2h-2z M78.5,57.5h2v2h-2z" />
+</vector>

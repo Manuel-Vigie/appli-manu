@@ -1,0 +1,10 @@
+{
+  "nom": "Film Léger (Android)",
+  "version": "V1",
+  "date": "28/12/2026",
+  "nouveautes": [
+    "Première version : réduit un film pour qu'il passe dans WhatsApp, en gardant la meilleure image possible, ou le coupe en parties sans aucune perte."
+  ],
+  "pastille": false,
+  "fichiers": []
+}
