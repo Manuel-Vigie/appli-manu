@@ -259,6 +259,19 @@ private fun EcranReglages(modele: Modele, choisi: FilmChoisi) {
                 }
             }
 
+            if (film.taille > Calcul.LIMITE_WHATSAPP) {
+                Spacer(Modifier.height(16.dp))
+                Encadre {
+                    Text("Trop gros pour WhatsApp : 2 Go maximum", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        "Cette vidéo fait ${Textes.taille(film.taille)}. Coupez-la sans perte, ou réduisez-la : chaque fichier obtenu fera moins de 2 Go.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+
             Titre("Image")
             for (m in modele.modes(choisi)) {
                 val d = modele.devisConseille(choisi, m)
@@ -557,10 +570,16 @@ private fun EnvoiDocument(nom: String, taille: Long, choisir: String) {
     val installes = remember { Partage.installes(context) }
     Text("Vidéo entière, sans perte de qualité", style = MaterialTheme.typography.titleMedium)
     Text(
-        "Taille : ${Textes.taille(taille)}. WhatsApp accepte jusqu'à 2 Go en Document.",
+        "Limite de WhatsApp : 2 Go par fichier",
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+    Text(
+        "Cette vidéo fait ${Textes.taille(taille)} : elle passe.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
     )
     Etape(1, "Touchez le bouton, puis choisissez la conversation.")
     Etape(2, "Touchez le trombone, puis l'icône Document. Pas les vidéos affichées en dessous : WhatsApp les réduit.")
