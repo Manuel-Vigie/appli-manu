@@ -1,12 +1,12 @@
 {
   "nom": "Mes Photos (Android)",
-  "version": "V99",
+  "version": "V100",
   "date": "28/12/2026",
   "nouveautes": [
+    "Outils > « Photos intimes » : l'appli cherche sur le téléphone les photos osées et vous les montre ; vous cochez celles à mettre au coffre-fort.",
     "Doublons : l'appli dit maintenant combien de photos elle a regardées et dans quel dossier, pour comprendre pourquoi un doublon n'est pas trouvé.",
     "Nouveau bouton « Copier sur une clé USB » : cochez des photos, touchez le bouton, choisissez la clé, et elles y sont copiées (rien n'est effacé sur le téléphone).",
-    "Visages : dans une personne, choisissez des photos puis « Pas la bonne personne : déplacer… » pour les ranger chez une autre personne ou les retirer. L'appli s'en souvient.",
-    "Les photos sont classées par leur vraie date de prise de vue (Mes photos et photos d'une personne), plus par la date du fichier."
+    "Visages : dans une personne, choisissez des photos puis « Pas la bonne personne : déplacer… » pour les ranger chez une autre personne ou les retirer. L'appli s'en souvient."
   ],
   "pastille": false,
   "fichiers": []

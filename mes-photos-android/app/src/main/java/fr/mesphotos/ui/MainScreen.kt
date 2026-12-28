@@ -405,6 +405,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                         onCleanAll = viewModel::cleanAll,
                         onStickers = viewModel::offerStickers,
                         onFaces = { viewModel.openFaces() },
+                        onSensitive = viewModel::findSensitive,
                         onStorage = { askStorage = true },
                         onQuickSort = viewModel::openQuickSort,
                         onDuplicates = viewModel::findDuplicates,
@@ -497,7 +498,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onRestore = viewModel::restoreFromVault,
                     onDeleteForever = viewModel::deleteFromVault,
                 )
-                is UiState.Search -> if (s.query == ALL_QUERY || s.query == VIDEOS_QUERY || s.query.startsWith(FACE_PREFIX)) AllPhotosScreen(
+                is UiState.Search -> if (s.query == ALL_QUERY || s.query == VIDEOS_QUERY || s.query == SENSITIVE_QUERY || s.query.startsWith(FACE_PREFIX)) AllPhotosScreen(
                     s,
                     onBack = if (s.query.startsWith(FACE_PREFIX)) ({ viewModel.openFaces() }) else viewModel::openGallery,
                     onOtherPerson = if (s.query.startsWith(FACE_PREFIX)) viewModel::askOtherPerson else null,
@@ -568,6 +569,7 @@ private fun HomeScreen(
     onCleanAll: () -> Unit,
     onStickers: () -> Unit,
     onFaces: () -> Unit,
+    onSensitive: () -> Unit,
     onStorage: () -> Unit,
     onQuickSort: () -> Unit,
     onDuplicates: () -> Unit,
@@ -641,7 +643,10 @@ private fun HomeScreen(
                     ),
                     ToolGroup(
                         "Visages",
-                        listOf(Tool(Icons.Default.Face, "Visages", "Toutes les personnes ; un appui montre leurs photos", onClick = onFaces)),
+                        listOf(
+                            Tool(Icons.Default.Face, "Visages", "Toutes les personnes ; un appui montre leurs photos", onClick = onFaces),
+                            Tool(Icons.Default.Lock, "Photos intimes", "Retrouver les photos osées pour les mettre au coffre-fort", onClick = onSensitive),
+                        ),
                     ),
                     ToolGroup(
                         "Photos introuvables",

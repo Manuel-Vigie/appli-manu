@@ -97,15 +97,15 @@ fun AllPhotosScreen(
             )
         } else {
             TopBar(
-                title = if (state.query == VIDEOS_QUERY) "Vidéos" else if (state.query.startsWith(FACE_PREFIX)) "Personne" else "Mes photos",
+                title = if (state.query == VIDEOS_QUERY) "Vidéos" else if (state.query == SENSITIVE_QUERY) "Photos intimes" else if (state.query.startsWith(FACE_PREFIX)) "Personne" else "Mes photos",
                 subtitle = if (state.query == VIDEOS_QUERY) "${spaced(state.results.size)} vidéo(s), classées par date" else "${spaced(state.results.size)} photos et vidéos",
-                onBack = if (state.query == VIDEOS_QUERY || state.query.startsWith(FACE_PREFIX)) onBack else null,
+                onBack = if (state.query == VIDEOS_QUERY || state.query == SENSITIVE_QUERY || state.query.startsWith(FACE_PREFIX)) onBack else null,
                 actions = { if (state.results.isNotEmpty()) TopAction("Choisir") { selecting = true } },
             )
         }
 
         // L'ordre : un appui sur une puce change tout de suite la liste.
-        if (!state.query.startsWith(FACE_PREFIX)) Row(
+        if (!state.query.startsWith(FACE_PREFIX) && state.query != SENSITIVE_QUERY) Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
