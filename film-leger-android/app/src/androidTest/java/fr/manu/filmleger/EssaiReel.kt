@@ -11,8 +11,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import fr.manu.filmleger.logique.Calcul
 import fr.manu.filmleger.logique.Mode
@@ -28,7 +30,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -153,6 +154,16 @@ class EssaiReel {
         assertEquals(emptyList<String>(), Dossier.films().list { _, n -> n.endsWith(".partiel") }.orEmpty().toList())
     }
 
+    /** Attend un texte à l'écran, en fermant au passage les alertes du téléphone simulé (trop lent au démarrage). */
+    private fun attendre(choix: BySelector, ms: Long): UiObject2 {
+        val fin = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < fin) {
+            telephone.wait(Until.findObject(choix), 2_000)?.let { return it }
+            telephone.findObject(By.res("android:id/aerr_wait"))?.click()
+        }
+        throw AssertionError("Introuvable à l'écran : $choix")
+    }
+
     private fun photo(nom: String) {
         Thread.sleep(700)
         val dossier = File(context.getExternalFilesDir(null), "captures").apply { mkdirs() }
@@ -166,26 +177,25 @@ class EssaiReel {
         val destinataire = instrumentation.context.packageName
         Partage.paquets = listOf(destinataire)
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        assertNotNull(telephone.wait(Until.findObject(By.text("Choisir un film")), 20_000))
+        attendre(By.text("Choisir un film"), 20_000)
         photo("1-accueil")
 
         context.startActivity(
             Intent(context, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("video/x-matroska")
                 .putExtra(Intent.EXTRA_STREAM, film("dolby_dts.mkv")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-        assertNotNull(telephone.wait(Until.findObject(By.text("Qualité maximale")), 30_000))
+        attendre(By.text("Qualité maximale"), 30_000)
         photo("2-reglages")
         telephone.findObject(By.scrollable(true)).scroll(Direction.DOWN, 3f)
         photo("3-reglages-bas")
         telephone.findObject(By.text("Compresser")).click()
-        assertNotNull(telephone.wait(Until.findObject(By.text("Arrêter")), 10_000))
+        attendre(By.text("Arrêter"), 10_000)
         Thread.sleep(9_000)
         photo("4-compression")
-        assertNotNull(telephone.wait(Until.findObject(By.text("Prêt à envoyer")), 300_000))
+        attendre(By.text("Prêt à envoyer"), 300_000)
         photo("5-pret")
         telephone.findObject(By.text("Envoyer par WhatsApp")).click()
-        val recu = telephone.wait(Until.findObject(By.textStartsWith("RECU")), 15_000)
-        assertNotNull("le destinataire n'a rien pu lire", recu)
+        val recu = attendre(By.textStartsWith("RECU"), 15_000)
         val fini = Travail.etat.value as Etat.Fini
         val f = fini.resultat.fichiers.single()
         assertEquals("RECU ${f.length()} application/octet-stream application/octet-stream", recu.text)
@@ -210,7 +220,7 @@ class EssaiReel {
             Intent(context, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("video/x-matroska")
                 .putExtra(Intent.EXTRA_STREAM, Uri.fromFile(long)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
-        assertNotNull(telephone.wait(Until.findObject(By.text("Qualité maximale")), 60_000))
+        attendre(By.text("Qualité maximale"), 60_000)
         photo("7-film-entier")
         telephone.findObject(By.scrollable(true)).scroll(Direction.DOWN, 1f)
         photo("8-film-entier-suite")

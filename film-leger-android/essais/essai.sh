@@ -22,6 +22,8 @@ for f in $SORTIE/captures/*.png; do
   ffmpeg -v error -y -i "$f" -vf scale=540:-1 -q:v 6 /tmp/capture.jpg
   base64 -w 3000 /tmp/capture.jpg | sed "s|^|CAPTURE $(basename "$f" .png) |"
 done
+# Temporaire : le film copié sans perte, pour l'examiner.
+base64 -w 3000 $SORTIE/films/copie-1.mp4 | sed "s|^|CAPTURE film-copie |"
 if ! grep -q "^OK (" $SORTIE/instrument.txt; then
   echo "::error title=Essais sur téléphone simulé::au moins un essai a échoué"
   exit 1
