@@ -25,8 +25,8 @@ class SensitiveEngine(private val context: Context) {
         env.createSession(model.absolutePath, OrtSession.SessionOptions())
     }
 
-    /** Note de 0 à 1 : plus elle est haute, plus il est probable que la photo soit intime ou très dénudée. */
-    fun score(bitmap: Bitmap): Float {
+    /** Trois notes de 0 à 1 (voir plus bas) : plus elles sont hautes, plus il est probable qu'une personne soit dénudée. */
+    fun score(bitmap: Bitmap): FloatArray {
         val size = 320
         // Image carrée (bords noirs en bas et à droite), puis réduite à 320 x 320.
         val side = maxOf(bitmap.width, bitmap.height)
@@ -61,11 +61,10 @@ class SensitiveEngine(private val context: Context) {
                     }
                     return m
                 }
-                // Seins, sexe, anus à découvert : très fiable. Fesses : le petit modèle les confond avec des formes rondes
-                // (tasses, pelage…), donc on les compte moins. Parties couvertes (« sexy ») : moins fiable encore.
-                val strong = maxOf(top(3), top(4), top(14), top(6), top(2) * 0.6f)
-                val soft = maxOf(top(0), top(16), top(17)) * 0.85f
-                return maxOf(strong, soft)
+                // Trois notes gardées séparément (pour pouvoir régler sans tout ré-analyser) :
+                // [0] seins, sexe, anus à découvert ; [1] fesses à découvert (souvent confondues avec des formes rondes) ;
+                // [2] parties couvertes (non utilisé pour l'instant).
+                return floatArrayOf(maxOf(top(3), top(4), top(14), top(6)), top(2), maxOf(top(0), top(16), top(17)))
             }
         } finally {
             tensor.close()
@@ -78,16 +77,19 @@ class SensitiveEngine(private val context: Context) {
 
 }
 
-/** Mémoire des photos déjà regardées et de leur note (fichier privé `intimes2.tsv`, jamais envoyé). */
+/** Mémoire des photos déjà regardées et de leurs notes (fichier privé `intimes3.tsv`, jamais envoyé). */
 class SensitiveIndex(context: Context) {
-    private val file = File(context.filesDir, "intimes2.tsv")
-    private val scores = HashMap<String, Float>()
+    private val file = File(context.filesDir, "intimes3.tsv")
+    private val scores = HashMap<String, FloatArray>()
 
     init {
         if (file.exists()) runCatching {
             file.forEachLine { line ->
                 val p = line.split('\t')
-                if (p.size == 2) p[1].toFloatOrNull()?.let { scores[p[0]] = it }
+                if (p.size == 4) {
+                    val v = floatArrayOf(p[1].toFloat(), p[2].toFloat(), p[3].toFloat())
+                    scores[p[0]] = v
+                }
             }
         }
     }
@@ -96,15 +98,18 @@ class SensitiveIndex(context: Context) {
 
     fun isDone(f: File) = key(f) in scores
 
-    fun add(f: File, score: Float) {
+    fun add(f: File, v: FloatArray) {
         val k = key(f)
-        scores[k] = score
-        runCatching { file.appendText("$k\t%.3f\n".format(java.util.Locale.US, score)) }
+        scores[k] = v
+        runCatching { file.appendText("$k\t%.3f\t%.3f\t%.3f\n".format(java.util.Locale.US, v[0], v[1], v[2])) }
     }
 
-    /** Les photos dont la note atteint [threshold] et qui existent encore à la même place. */
-    fun flagged(threshold: Float): List<File> =
-        scores.entries.filter { it.value >= threshold }.sortedByDescending { it.value }
+    /** Note de classement : les parties intimes à découvert comptent plein ; les fesses seules, moins (et il en faut beaucoup). */
+    private fun rank(v: FloatArray) = maxOf(v[0], v[1] * 0.6f)
+
+    /** Les photos probablement dénudées, les plus probables d'abord, qui existent encore à la même place. */
+    fun flagged(): List<File> =
+        scores.entries.filter { it.value[0] >= 0.45f || it.value[1] >= 0.75f }.sortedByDescending { rank(it.value) }
             .map { File(it.key.substringBefore('|')) }.filter { it.isFile }.distinct()
 
     fun forgetAll() {

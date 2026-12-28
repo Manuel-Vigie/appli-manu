@@ -645,7 +645,7 @@ private fun HomeScreen(
                         "Visages",
                         listOf(
                             Tool(Icons.Default.Face, "Visages", "Toutes les personnes ; un appui montre leurs photos", onClick = onFaces),
-                            Tool(Icons.Default.Lock, "Photos intimes", "Retrouver les photos osées pour les mettre au coffre-fort", onClick = onSensitive),
+                            Tool(Icons.Default.Lock, "Photos intimes", "Retrouver les personnes dénudées pour les mettre au coffre-fort", onClick = onSensitive),
                         ),
                     ),
                     ToolGroup(
