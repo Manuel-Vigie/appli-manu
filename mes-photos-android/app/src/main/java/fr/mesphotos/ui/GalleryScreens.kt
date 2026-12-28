@@ -136,7 +136,7 @@ internal fun SelectionHeader(selectedCount: Int, allSelected: Boolean, onCancel:
 
 /** Barre du bas en mode « Choisir » : « À l'écart » (rangées à part) ou « Corbeille ». */
 @Composable
-internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNotThat: (() -> Unit)? = null, onVault: (() -> Unit)? = null, onRename: (() -> Unit)? = null, onBackground: (() -> Unit)? = null, backgroundEnabled: Boolean = false, onRenameFolder: (() -> Unit)? = null, onDate: (() -> Unit)? = null, onCarnet: (() -> Unit)? = null, onShare: (() -> Unit)? = null, onOtherPerson: (() -> Unit)? = null) {
+internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNotThat: (() -> Unit)? = null, onVault: (() -> Unit)? = null, onRename: (() -> Unit)? = null, onBackground: (() -> Unit)? = null, backgroundEnabled: Boolean = false, onRenameFolder: (() -> Unit)? = null, onDate: (() -> Unit)? = null, onCarnet: (() -> Unit)? = null, onShare: (() -> Unit)? = null, onOtherPerson: (() -> Unit)? = null, onUsb: (() -> Unit)? = null) {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp, tonalElevation = 2.dp) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).navigationBarsPadding(),
@@ -199,6 +199,12 @@ internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNot
                     }
                 }
             }
+            if (onUsb != null) FilledTonalButton(
+                onClick = onUsb,
+                enabled = count > 0,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(18.dp),
+            ) { Text("Copier sur une clé USB", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             if (onShare != null) {
                 FilledTonalButton(
                     onClick = onShare,
@@ -324,6 +330,7 @@ fun BrowseScreen(
     onCarnet: (Set<String>, List<File>, String) -> Unit = { _, _, _ -> },
 ) {
     val shareContext = LocalContext.current
+    val usbCopy = LocalUsbCopy.current
     var askBackground by remember { mutableStateOf(false) }
     if (askBackground) {
         AlertDialog(
@@ -503,6 +510,7 @@ fun BrowseScreen(
                 else onShare(chosen)
             },
             onCarnet = { carnetAsk = true },
+            onUsb = { usbCopy(state.files.filter { it.absolutePath in selectedFiles }) },
             onBackground = {
                 state.files.firstOrNull { it.absolutePath in selectedFiles }?.let(onSetBackground)
                 stopSelecting()
@@ -755,6 +763,7 @@ fun ViewerScreen(
     var confirm by remember { mutableStateOf<MoveKind?>(null) }
     var renaming by remember { mutableStateOf(false) }
     var shortcutDialog by remember { mutableStateOf(false) }
+    val usbCopy = LocalUsbCopy.current
     var menuOpen by remember { mutableStateOf(false) }
     val pager = rememberPagerState(initialPage = state.index.coerceIn(0, (state.files.size - 1).coerceAtLeast(0))) { state.files.size }
     // Photo agrandie : le doigt fait glisser la photo au lieu de passer à la suivante.
@@ -845,6 +854,7 @@ fun ViewerScreen(
                     RoundAction("Plus", Icons.Default.MoreVert) { menuOpen = true }
                     androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         if (!PhotoFiles.isVideo(current)) androidx.compose.material3.DropdownMenuItem(text = { Text("Tourner la photo") }, onClick = { menuOpen = false; onRotate(current) })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Copier sur une clé USB") }, onClick = { menuOpen = false; usbCopy(listOf(current)) })
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Renommer") }, onClick = { menuOpen = false; renaming = true })
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Créer un raccourci") }, onClick = { menuOpen = false; shortcutDialog = true })
                         if (!PhotoFiles.isVideo(current)) androidx.compose.material3.DropdownMenuItem(text = { Text("Mettre en fond de la page d'accueil") }, onClick = { menuOpen = false; onSetBackground(current) })

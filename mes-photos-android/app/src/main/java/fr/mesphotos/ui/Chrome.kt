@@ -119,6 +119,9 @@ fun TopAction(text: String, onClick: () -> Unit) {
     TextButton(onClick = onClick) { Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
 }
 
+/** Copier des fichiers sur une clé USB (fourni par MainScreen, utilisé par les barres d'actions). */
+val LocalUsbCopy = androidx.compose.runtime.staticCompositionLocalOf<(List<java.io.File>) -> Unit> { {} }
+
 /**
  * Un seul bouton rond « + » en bas. Il ouvre une fenêtre avec de grosses phrases simples :
  * Mes photos, Mes albums, Ranger les nouvelles, Nettoyer, Autres outils. [selected] n'est plus utilisé (gardé pour ne rien casser).

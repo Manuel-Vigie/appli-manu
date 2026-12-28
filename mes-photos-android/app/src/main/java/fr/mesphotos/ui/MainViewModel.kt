@@ -2257,6 +2257,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Clé USB ------------------------------------------------------------------------------
+    /** Copie (sans rien déplacer ni effacer) les fichiers choisis dans le dossier de la clé USB choisi par Manuel. */
+    fun copyToUsb(tree: android.net.Uri, files: List<File>) {
+        if (files.isEmpty()) return
+        val before = _state.value
+        viewModelScope.launch {
+            var stop = false
+            val label = "Copie sur la clé USB… (ne la débranchez pas)"
+            _state.value = UiState.Working(label, 0, files.size, onStop = { stop = true })
+            val app = getApplication<Application>()
+            var ok = 0
+            var failed = 0
+            var firstError: String? = null
+            withContext(Dispatchers.IO) {
+                val resolver = app.contentResolver
+                try {
+                    val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
+                    for ((i, file) in files.withIndex()) {
+                        if (stop) break
+                        try {
+                            val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+                            val target = android.provider.DocumentsContract.createDocument(resolver, parent, mime, file.name)
+                                ?: throw java.io.IOException("la clé a refusé de créer « ${file.name} »")
+                            val out = resolver.openOutputStream(target) ?: throw java.io.IOException("impossible d'écrire sur la clé")
+                            out.use { o -> file.inputStream().use { it.copyTo(o, 256 * 1024) } }
+                            ok++
+                        } catch (e: Exception) {
+                            failed++
+                            if (firstError == null) firstError = e.message
+                        }
+                        _state.value = UiState.Working(label, i + 1, files.size, onStop = { stop = true })
+                    }
+                } catch (e: Exception) {
+                    failed = files.size - ok
+                    firstError = e.message
+                }
+            }
+            _state.value = before
+            val msg = buildString {
+                append("$ok fichier(s) copié(s) sur la clé USB. Rien n'a été déplacé ni effacé sur le téléphone.")
+                if (stop) append(" Copie arrêtée.")
+                if (failed > 0) append(" $failed fichier(s) non copiés" + (firstError?.let { " ($it)" } ?: "") + ".")
+            }
+            android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun dismissStickers() { stickerOffer.value = null }
 
     fun confirmStickers() {

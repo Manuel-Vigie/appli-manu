@@ -190,6 +190,20 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
     val sendToCarnet: (List<File>) -> Unit = { list -> shareFiles(list, "Envoyer au carnet de rando") }
     val shareAny: (List<File>) -> Unit = { list -> shareFiles(list, "Partager avec…") }
 
+    // Copier sur une clé USB : le téléphone ouvre son choix de dossier (on choisit la clé), puis l'appli y copie les fichiers.
+    var usbFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    val pickUsb = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) viewModel.copyToUsb(uri, usbFiles)
+    }
+    val usbCopy: (List<File>) -> Unit = { list ->
+        if (list.isEmpty()) android.widget.Toast.makeText(context, "Cochez d'abord des photos (pas des dossiers).", android.widget.Toast.LENGTH_LONG).show()
+        else {
+            usbFiles = list
+            android.widget.Toast.makeText(context, "Choisissez la clé USB (ou un dossier dessus), puis « Utiliser ce dossier ».", android.widget.Toast.LENGTH_LONG).show()
+            pickUsb.launch(null)
+        }
+    }
+
     val takePhoto: (String) -> Unit = { label ->
         val file = viewModel.newShotFile(label)
         if (file == null) {
@@ -375,6 +389,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
             )
         }
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalUsbCopy provides usbCopy) {
             when (val s = state) {
                 is UiState.Home -> {
                     updateTick.let { }
@@ -521,6 +536,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onTrash = { files -> viewModel.moveSelection(MoveKind.TRASH, emptySet(), files) },
                     onUndoMove = viewModel::undoMove,
                 )
+            }
             }
         }
     }

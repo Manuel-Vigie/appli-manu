@@ -76,6 +76,7 @@ fun SearchScreen(
     tabs: @Composable () -> Unit,
 ) {
     var text by remember { mutableStateOf(state.query) }
+    val usbCopy = LocalUsbCopy.current
     var selecting by remember(state) { mutableStateOf(false) }
     var selected by remember(state) { mutableStateOf(emptySet<String>()) }
     var confirm by remember(state) { mutableStateOf<MoveKind?>(null) }
@@ -257,6 +258,7 @@ fun SearchScreen(
             onVault = { confirm = MoveKind.VAULT },
             onRename = { onRename(emptySet(), state.results.filter { it.absolutePath in selected }) },
             onDate = { onDate(emptySet(), state.results.filter { it.absolutePath in selected }) },
+            onUsb = { usbCopy(state.results.filter { it.absolutePath in selected }) },
             onShare = { onShare(state.results.filter { it.absolutePath in selected }) },
         )
         else tabs()

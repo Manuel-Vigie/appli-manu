@@ -69,6 +69,7 @@ fun AllPhotosScreen(
     onOtherPerson: ((List<File>) -> Unit)? = null,
     tabs: @Composable () -> Unit,
 ) {
+    val usbCopy = LocalUsbCopy.current
     var selecting by remember(state) { mutableStateOf(false) }
     var selected by remember(state) { mutableStateOf(emptySet<String>()) }
     var confirm by remember(state) { mutableStateOf<MoveKind?>(null) }
@@ -202,6 +203,7 @@ fun AllPhotosScreen(
             onVault = { confirm = MoveKind.VAULT },
             onRename = { onRename(emptySet(), state.results.filter { it.absolutePath in selected }) },
             onDate = { onDate(emptySet(), state.results.filter { it.absolutePath in selected }) },
+            onUsb = { usbCopy(state.results.filter { it.absolutePath in selected }) },
             onShare = { onShare(state.results.filter { it.absolutePath in selected }) },
             onOtherPerson = onOtherPerson?.let { ask -> { ask(state.results.filter { it.absolutePath in selected }) } },
         )
