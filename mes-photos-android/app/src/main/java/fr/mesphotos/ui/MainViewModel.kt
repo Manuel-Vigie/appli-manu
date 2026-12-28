@@ -2120,7 +2120,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 _state.value = UiState.Working("Recherche des doublons…", 0, 0)
                 dupGroups = computeDuplicates(current, paths, loose)
-                showDupReview()
+                val where = current.outputDir.absolutePath
+                showDupReview("$lastDupScanned photos et vidéos regardées dans « $where ». Les photos pas encore rangées (restées dans le dossier de l'appareil photo) ne sont pas regardées : touchez d'abord « Ranger les nouvelles ».")
             } catch (e: Exception) {
                 refresh("La recherche des doublons a échoué : ${e.message ?: e.javaClass.simpleName}", isError = true)
             }
@@ -2128,10 +2129,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Cherche les groupes de doublons dans [paths] (vide = toute la galerie). Utilise et met à jour la mémoire des empreintes. */
+    private var lastDupScanned = 0
+
     private suspend fun computeDuplicates(current: Place, paths: List<List<String>>, loose: Boolean): List<DupGroup> = withContext(Dispatchers.IO) {
         var computed = 0
         val everything = Gallery.allMedia(current.outputDir)
         val all = if (paths.any { it.isEmpty() }) everything else paths.flatMap { p -> Gallery.media(p.fold(current.outputDir) { acc, name -> File(acc, name) }) }.distinct()
+        lastDupScanned = all.size
         val cache = fr.mesphotos.gallery.ImageHash.Cache(File(getApplication<Application>().filesDir, "empreintes.tsv"))
         val found = DuplicateReview.find(
             all, current.outputDir,
