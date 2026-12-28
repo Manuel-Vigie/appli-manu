@@ -12,15 +12,25 @@ import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.SonFfmpeg
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.transformer.Codec
 import androidx.media3.transformer.DefaultDecoderFactory
 import androidx.media3.transformer.EncoderUtil
 import androidx.media3.transformer.ExportException
 
-/** Image : puce du téléphone. Son de cinéma : FFmpeg, fourni avec l'appli. */
+/**
+ * Image : puce du téléphone. Son de cinéma : FFmpeg, fourni avec l'appli.
+ * `sansPuce` : lit l'image par logiciel (plus lent), quand la puce bute sur un film.
+ */
 @OptIn(UnstableApi::class)
-class Decodeurs(context: Context) : Codec.DecoderFactory {
-    private val telephone = DefaultDecoderFactory.Builder(context).setEnableDecoderFallback(true).build()
+class Decodeurs(context: Context, sansPuce: Boolean = false) : Codec.DecoderFactory {
+    private val telephone = DefaultDecoderFactory.Builder(context)
+        .setEnableDecoderFallback(true)
+        .setMediaCodecSelector { mime, securise, tunnel ->
+            val tous = MediaCodecUtil.getDecoderInfos(mime, securise, tunnel)
+            if (sansPuce) tous.sortedByDescending { it.softwareOnly } else tous
+        }
+        .build()
 
     override fun createForAudioDecoding(format: Format, logSessionId: LogSessionId?): Codec {
         val mime = format.sampleMimeType

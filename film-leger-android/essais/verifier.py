@@ -38,7 +38,7 @@ def frequence(f):
 def ssim(film, source, debut, largeur, hauteur):
     avant = ["-ss", str(debut)] if debut else []
     r = subprocess.run(["ffmpeg", "-hide_banner", "-i", film, *avant, "-i", source, "-lavfi",
-                        f"[1:v]scale={largeur}:{hauteur}:flags=bicubic,format=yuv420p,setpts=PTS-STARTPTS[r];[0:v]format=yuv420p,setpts=PTS-STARTPTS[f];[f][r]ssim",
+                        f"[1:v]scale={largeur}:{hauteur}:flags=bicubic,format=yuv420p,setpts=PTS-STARTPTS[r];[0:v]format=yuv420p,setpts=PTS-STARTPTS[f];[f][r]ssim=shortest=1",
                         "-f", "null", "-"], capture_output=True, text=True)
     m = re.search(r"SSIM Y:([\d.]+).*?U:([\d.]+).*?V:([\d.]+)", r.stderr)
     return tuple(float(x) for x in m.groups()) if m else None

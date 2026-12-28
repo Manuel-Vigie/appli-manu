@@ -75,6 +75,7 @@ class Compresseur(private val context: Context) {
 
         val bruts = mutableListOf<File>()
         var hevc = d.hevc
+        var sansPuce = false
         var tropCourt = false
         try {
             tranches.forEachIndexed { i, tranche ->
@@ -84,14 +85,22 @@ class Compresseur(private val context: Context) {
                 avance(0f)
                 val sortie = Dossier.nouveauPartiel()
                 bruts += sortie
-                val export = try {
-                    exporter(d, clip, sansPerte, hevc, sortie, avance)
-                } catch (e: ExportException) {
-                    // La puce refuse le H.265 pour ce film : on recommence cette partie en H.264.
-                    if (sansPerte || !hevc || e.errorCode / 1000 != 4) throw e
-                    Log.w("FilmLeger", "H.265 refusé, essai en H.264", e)
-                    hevc = false
-                    exporter(d, clip, false, false, sortie, avance)
+                var export: ExportResult? = null
+                while (export == null) {
+                    try {
+                        export = exporter(d, clip, sansPerte, hevc, sansPuce, sortie, avance)
+                    } catch (e: ExportException) {
+                        // Chaque secours n'est tenté qu'une fois ; sinon l'erreur est montrée.
+                        when {
+                            sansPerte -> throw e
+                            // La puce ne fabrique pas ce H.265 : on passe au H.264.
+                            e.errorCode / 1000 == 4 && hevc -> hevc = false
+                            // La puce bute sur l'image d'origine : on la lit par logiciel.
+                            e.errorCode / 1000 == 3 && e.codecInfo?.isVideo == true && !sansPuce -> sansPuce = true
+                            else -> throw e
+                        }
+                        Log.w("FilmLeger", "Nouvel essai (hevc=$hevc, sansPuce=$sansPuce)", e)
+                    }
                 }
                 val attendu = (tranche.last - tranche.first) / 1000
                 if (export.approximateDurationMs > 0 && export.approximateDurationMs < attendu * 0.97 - 1000) tropCourt = true
@@ -137,7 +146,7 @@ class Compresseur(private val context: Context) {
                     choisi.film.sons.firstOrNull(),
                     true,
                 )
-                exporter(copie, tranche, true, true, sortie) {}
+                exporter(copie, tranche, sansPerte = true, hevc = true, sansPuce = false, sortie = sortie) {}
             }
         } catch (e: Throwable) {
             morceaux.forEach { it.delete() }
@@ -152,11 +161,12 @@ class Compresseur(private val context: Context) {
         clip: LongRange?,
         sansPerte: Boolean,
         hevc: Boolean,
+        sansPuce: Boolean,
         sortie: File,
         avance: (Float) -> Unit,
     ): ExportResult = withContext(Dispatchers.Main) {
         val fin = CompletableDeferred<ExportResult>()
-        val transformer = transformateur(d, sansPerte, hevc)
+        val transformer = transformateur(d, sansPerte, hevc, sansPuce)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     fin.complete(exportResult)
@@ -187,7 +197,7 @@ class Compresseur(private val context: Context) {
         }
     }
 
-    private fun transformateur(d: Demande, sansPerte: Boolean, hevc: Boolean): Transformer.Builder {
+    private fun transformateur(d: Demande, sansPerte: Boolean, hevc: Boolean, sansPuce: Boolean): Transformer.Builder {
         val reglages = DefaultEncoderFactory.Builder(context)
         if (!sansPerte) {
             val debit = if (d.hevc && !hevc) minOf(d.devis.debitImage * 3L / 2, plafond(d)).toInt() else d.devis.debitImage
@@ -205,7 +215,7 @@ class Compresseur(private val context: Context) {
         val encodeurs = EncodeursCadence(reglages.build(), d.choisi.film.imagesParSeconde)
         val chargeur = ExoPlayerAssetLoader.Factory(
             context,
-            Decodeurs(context),
+            Decodeurs(context, sansPuce),
             Clock.DEFAULT,
             Sonde.usineSources(context),
             choixDesPistes(d),

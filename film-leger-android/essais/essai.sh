@@ -13,6 +13,13 @@ adb pull "/sdcard/Download/Film Leger" $SORTIE/films || true
 adb pull /sdcard/Android/data/fr.manu.filmleger/files/captures $SORTIE/captures || true
 grep -E "INSTRUMENTATION_STATUS: (test|stack)=|INSTRUMENTATION_STATUS_CODE|^OK|^Tests run|^FAILURES|Error|expected" $SORTIE/instrument.txt | awk '!vu[$0]++' | head -80
 grep -E "Essai|FilmLeger" $SORTIE/logcat.txt | head -60
+grep -E "ActivityTaskManager.*(manu|START|Displayed)|AndroidRuntime|ANR in|Force finishing" $SORTIE/logcat.txt | cut -c1-300 | tail -60
+# Captures dans le journal (en texte) : c'est le seul endroit que Claude peut lire à distance.
+for f in $SORTIE/captures/*.png; do
+  [ -f "$f" ] || continue
+  ffmpeg -v error -y -i "$f" -vf scale=540:-1 -q:v 6 /tmp/capture.jpg
+  base64 -w 3000 /tmp/capture.jpg | sed "s|^|CAPTURE $(basename "$f" .png) |"
+done
 if ! grep -q "^OK (" $SORTIE/instrument.txt; then
   echo "::error title=Essais sur téléphone simulé::au moins un essai a échoué"
   exit 1

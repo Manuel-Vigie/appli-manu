@@ -30,7 +30,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 import org.junit.runner.RunWith
 import java.io.File
 
@@ -40,6 +43,12 @@ class EssaiReel {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val telephone = UiDevice.getInstance(instrumentation)
+
+    /** Photo de l'écran quand un essai rate. */
+    @get:Rule
+    val temoin = object : TestWatcher() {
+        override fun failed(e: Throwable?, description: Description) = photo("echec-${description.methodName}")
+    }
 
     private fun film(nom: String): Uri {
         val f = File(context.cacheDir, nom)
