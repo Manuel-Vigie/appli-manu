@@ -105,7 +105,7 @@ final class MiseAJour {
                 if (!v.complete()) throw new Refus("La nouvelle version n'est pas encore complète sur GitHub. Réessaie dans quelques minutes.");
                 ui.post(new Runnable() { @Override public void run() { dispo = v; } });
                 changer(TELECHARGE, "");
-                byte[] b = ouvrir(base + v.apk + "?v=" + v.code, v.taille);
+                byte[] b = ouvrir(base + v.apk + "?v=" + v.sha256, v.taille);
                 if (b.length != v.taille || !Version.empreinte(b).equals(v.sha256)) throw new Refus("Le fichier reçu n'est pas le bon. Réessaie dans quelques minutes.");
                 File f = fichier(c);
                 f.getParentFile().mkdirs();

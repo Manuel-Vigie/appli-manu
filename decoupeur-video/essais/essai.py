@@ -71,6 +71,13 @@ print("ancienne :", version())
 adb("shell", "appops", "set", PAQUET, "REQUEST_INSTALL_PACKAGES", "allow")
 ouvrir()
 p = attendre(r"^Nouvelle version", 90)
+if not p:  # ce que l'application répond quand on cherche à la main
+    q = attendre(r"Version 0\.1$", 5)
+    if q:
+        toucher(q[1])
+        time.sleep(20)
+        print("REPONSE", [t for t, _ in ecran() if t][:4])
+        capture("0_reponse")
 verifier("la pastille annonce la nouvelle version", bool(p) and ATTENDU in p[0], str(p))
 capture("1_pastille")
 if p:
