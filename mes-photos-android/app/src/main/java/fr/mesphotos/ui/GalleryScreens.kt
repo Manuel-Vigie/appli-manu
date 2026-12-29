@@ -115,163 +115,68 @@ internal fun describeSelection(files: Int, folders: Int, total: Int): String {
 /** Bandeau du mode « Choisir » : combien de choisis, Annuler, Tout sélectionner. */
 @Composable
 internal fun SelectionHeader(selectedCount: Int, allSelected: Boolean, onCancel: () -> Unit, onToggleAll: () -> Unit) {
-    Header(
-        title = if (selectedCount == 0) "Choisissez" else if (selectedCount > 1) "$selectedCount choisis" else "1 choisi",
-        subtitle = "Touchez les photos (et les dossiers) à mettre de côté.",
-        top = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onCancel) {
-                    Icon(Icons.Default.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Annuler", color = Color.White, fontSize = 16.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onToggleAll) {
-                    Text(if (allSelected) "Tout désélectionner" else "Tout sélectionner", color = Color.White, fontSize = 16.sp)
-                }
-            }
-        },
-    )
+    // Une seule ligne fine : on voit tout de suite les photos.
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onCancel) { Icon(Icons.Default.Close, contentDescription = "Annuler") }
+            Text(
+                if (selectedCount == 0) "Touchez des photos" else if (selectedCount > 1) "$selectedCount choisies" else "1 choisie",
+                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onToggleAll) { Text(if (allSelected) "Aucune" else "Toutes", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
 }
 
-/** Barre du bas en mode « Choisir » : « À l'écart » (rangées à part) ou « Corbeille ». */
+/** Un gros bouton de la barre du bas : un dessin et un mot. */
+@Composable
+private fun BarAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
+    val container = if (danger) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (danger) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    Column(
+        modifier = modifier.height(64.dp).clip(RoundedCornerShape(18.dp)).background(container.copy(alpha = if (enabled) 1f else 0.4f))
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = content.copy(alpha = if (enabled) 1f else 0.5f), modifier = Modifier.size(24.dp))
+        Text(label, color = content.copy(alpha = if (enabled) 1f else 0.5f), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/**
+ * Barre du bas en mode « Choisir » : quatre gros boutons (Partager, Coffre-fort, Corbeille, Plus). Tout le reste est sous « Plus ».
+ */
 @Composable
 internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNotThat: (() -> Unit)? = null, onVault: (() -> Unit)? = null, onRename: (() -> Unit)? = null, onBackground: (() -> Unit)? = null, backgroundEnabled: Boolean = false, onRenameFolder: (() -> Unit)? = null, onDate: (() -> Unit)? = null, onCarnet: (() -> Unit)? = null, onShare: (() -> Unit)? = null, onOtherPerson: (() -> Unit)? = null, onUsb: (() -> Unit)? = null) {
+    var more by remember { mutableStateOf(false) }
+    val enabled = count > 0
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp, tonalElevation = 2.dp) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).navigationBarsPadding(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (onOtherPerson != null) Button(
-                onClick = onOtherPerson,
-                enabled = count > 0,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(18.dp),
-            ) { Text("Pas la bonne personne : déplacer…", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(
-                    onClick = onAside,
-                    enabled = count > 0,
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("À l'écart", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                }
-                Button(
-                    onClick = onTrash,
-                    enabled = count > 0,
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Corbeille", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            if (onShare != null) BarAction("Partager", Icons.Default.Share, Modifier.weight(1f), enabled) { onShare() }
+            if (onVault != null) BarAction("Coffre-fort", AppIcons.Shield, Modifier.weight(1f), enabled) { onVault() }
+            else BarAction("À l'écart", Icons.Default.Lock, Modifier.weight(1f), enabled) { onAside() }
+            BarAction("Corbeille", Icons.Default.Delete, Modifier.weight(1f), enabled, danger = true) { onTrash() }
+            Box(Modifier.weight(1f)) {
+                BarAction("Plus", Icons.Default.MoreVert, Modifier.fillMaxWidth(), true) { more = true }
+                androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    @Composable
+                    fun item(text: String, on: Boolean = enabled, action: () -> Unit) =
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(text, fontSize = 16.sp) }, enabled = on, onClick = { more = false; action() })
+                    if (onOtherPerson != null) item("Pas la bonne personne : déplacer…") { onOtherPerson() }
+                    if (onVault != null) item("Mettre à l'écart") { onAside() }
+                    if (onRename != null) item("Mettre dans un raccourci") { onRename() }
+                    if (onUsb != null) item("Copier sur une clé USB") { onUsb() }
+                    if (onDate != null) item("Changer la date") { onDate() }
+                    if (onCarnet != null) item("Envoyer au carnet de rando") { onCarnet() }
+                    if (onRenameFolder != null) item("Renommer ce dossier", on = true) { onRenameFolder() }
+                    if (onBackground != null) item(if (backgroundEnabled) "Mettre cette photo en fond" else "Fond : touchez UNE seule photo", on = backgroundEnabled) { onBackground() }
+                    if (onNotThat != null) item("Ce n'est pas ça : retirer de la liste") { onNotThat() }
                 }
             }
-            if (onVault != null || onRename != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (onVault != null) {
-                        FilledTonalButton(
-                            onClick = onVault,
-                            enabled = count > 0,
-                            modifier = Modifier.weight(1f).height(52.dp),
-                            shape = RoundedCornerShape(18.dp),
-                        ) {
-                            Icon(AppIcons.Shield, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Coffre-fort", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    if (onRename != null) {
-                        FilledTonalButton(
-                            onClick = onRename,
-                            enabled = count > 0,
-                            modifier = Modifier.weight(1f).height(52.dp),
-                            shape = RoundedCornerShape(18.dp),
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Mettre dans un raccourci", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-            if (onUsb != null) FilledTonalButton(
-                onClick = onUsb,
-                enabled = count > 0,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(18.dp),
-            ) { Text("Copier sur une clé USB", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-            if (onShare != null) {
-                FilledTonalButton(
-                    onClick = onShare,
-                    enabled = count > 0,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Partager (autre appli, Claude…)", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            if (onCarnet != null) {
-                FilledTonalButton(
-                    onClick = onCarnet,
-                    enabled = count > 0,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Envoyer au carnet de rando", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            if (onDate != null) {
-                FilledTonalButton(
-                    onClick = onDate,
-                    enabled = count > 0,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Changer la date", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            if (onRenameFolder != null) {
-                FilledTonalButton(
-                    onClick = onRenameFolder,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Renommer ce dossier", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            if (onBackground != null) {
-                FilledTonalButton(
-                    onClick = onBackground,
-                    enabled = backgroundEnabled,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Icon(AppIcons.Photos, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (backgroundEnabled) "Mettre cette photo en fond" else "Fond : touchez UNE seule photo", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            if (onNotThat != null) SoftButton("Ce n'est pas ça : retirer de la liste", onNotThat, enabled = count > 0)
-            Text(
-                "Rien n'est effacé : tout peut être remis.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }

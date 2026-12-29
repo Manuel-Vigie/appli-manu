@@ -105,7 +105,7 @@ fun AllPhotosScreen(
         }
 
         // L'ordre : un appui sur une puce change tout de suite la liste.
-        if (!state.query.startsWith(FACE_PREFIX) && state.query != SENSITIVE_QUERY) Row(
+        if (!selecting && !state.query.startsWith(FACE_PREFIX) && state.query != SENSITIVE_QUERY) Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
