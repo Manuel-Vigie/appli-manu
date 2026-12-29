@@ -1,0 +1,60 @@
+name: Découpeur vidéo (essais Android)
+
+# Essais seulement, sur la branche « decoupeur-video » : rien n'est publié d'ici.
+# L'application lit ses mises à jour directement dans le dossier decoupeur-video de « main ».
+on:
+  push:
+    branches: [decoupeur-video]
+    paths:
+      - "decoupeur-video/**"
+      - ".github/workflows/decoupeur-video.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Outils
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 imagemagick
+
+      # Une « ancienne » version, qui cherche ses mises à jour sur la branche d'essai.
+      - name: Ancienne version
+        run: |
+          cp -r decoupeur-video /tmp/ancienne && cd /tmp/ancienne
+          sed -i 's#appli-manu/main/decoupeur-video/#appli-manu/decoupeur-video/decoupeur-video/#' src/fr/manu/decoupeur/MiseAJour.java
+          grep -c 'appli-manu/decoupeur-video/decoupeur-video/' src/fr/manu/decoupeur/MiseAJour.java
+          sed -i 's/versionCode="[0-9]*" android:versionName="[^"]*"/versionCode="1" android:versionName="0.1"/' AndroidManifest.xml
+          python3 - <<'PY'
+          import json
+          v = json.load(open('version.json', encoding='utf-8')); v.update(code=1, version='0.1')
+          json.dump(v, open('version.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          PY
+          bash build.sh
+          cp DecoupeurVideo.apk /tmp/ancienne.apk
+          cd - && echo "VERSION=$(python3 -c "import json;print(json.load(open('decoupeur-video/version.json'))['version'])")" >> "$GITHUB_ENV"
+
+      - name: Accélération du téléphone simulé
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Essais sur téléphone simulé
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 decoupeur-video/essais/essai.py "$VERSION"
