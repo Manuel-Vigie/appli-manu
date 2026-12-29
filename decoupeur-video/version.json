@@ -1,0 +1,17 @@
+{
+  "nom": "Découpeur vidéo (Android)",
+  "version": "1.7",
+  "code": 8,
+  "date": "29/12/2026",
+  "nouveautes": [
+    "1.7 : quand la voix parle d'un animal, sa photo apparaît dans le film, dans la bonne saison. Et les nouvelles versions s'installent depuis l'application.",
+    "1.6 : le générique de fin est plus court, avec seulement « Dans leur propre rôle ».",
+    "1.5 : le bouton « Créer le texte pour l'audio » est tout en haut.",
+    "1.4 : Claude cherche l'histoire du lieu et écrit le texte de la voix."
+  ],
+  "pastille": false,
+  "fichiers": [],
+  "apk": "DecoupeurVideo.apk",
+  "taille": 74406,
+  "sha256": "37078164b5e2e64d35a787e9770582c42f385da998bc14390d58a0c7f2faac60"
+}
