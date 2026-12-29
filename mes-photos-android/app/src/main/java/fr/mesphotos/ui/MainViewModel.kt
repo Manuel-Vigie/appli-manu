@@ -80,6 +80,9 @@ class PersonCard(val id: Int, val photoCount: Int, val cover: File, val left: Fl
 /** Recherche spéciale : les photos intimes repérées, à mettre au coffre-fort. */
 const val SENSITIVE_QUERY = "\u2605intimes"
 
+/** Note minimale pour montrer une photo : les plus sûres, plus large, très large. */
+private val SENSITIVE_LEVELS = floatArrayOf(0.4f, 0.2f, 0.08f)
+
 const val ALL_QUERY = "\u2605toutes"
 
 /** Recherche spéciale : toutes les vidéos, à la suite (l'album « Vidéos » ; rien n'est déplacé). */
@@ -208,6 +211,8 @@ sealed interface UiState {
         val order: AllOrder? = null,
         val hideRenamed: Boolean = false,
         val renamedCount: Int = 0,
+        /** Seulement pour « Photos intimes » : 0 = les plus sûres, 1 = plus large, 2 = très large. */
+        val wideness: Int = 0,
     ) : UiState
 
     /** Les doublons exacts, par groupes : la personne vérifie lequel garder avant que les autres aillent à la corbeille. */
@@ -1548,8 +1553,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (query == SENSITIVE_QUERY) {
             // Les plus probables en premier (pas de classement par date).
-            val files = withContext(Dispatchers.IO) { sensitiveIndex.flagged() }
-            _state.value = UiState.Search(query, files, message, undoCount, emptyList(), AllOrder.NAME, false, 0)
+            val files = withContext(Dispatchers.IO) { sensitiveIndex.flagged(SENSITIVE_LEVELS[sensitiveWideness]) }
+            _state.value = UiState.Search(query, files, message, undoCount, emptyList(), AllOrder.NAME, false, 0, sensitiveWideness)
             return
         }
         if (query.startsWith(FACE_PREFIX)) {
@@ -2170,6 +2175,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Photos intimes -----------------------------------------------------------------------
     private val sensitiveIndex by lazy { fr.mesphotos.detect.SensitiveIndex(getApplication()) }
+    private var sensitiveWideness = 0
+
+    /** Montre plus ou moins de photos, sans refaire l'analyse. */
+    fun setSensitiveWideness(level: Int) {
+        sensitiveWideness = level.coerceIn(SENSITIVE_LEVELS.indices)
+        search(SENSITIVE_QUERY)
+    }
 
     /** Regarde les photos pas encore analysées (arrêtable, reprise possible), puis montre celles qui semblent intimes. */
     fun findSensitive() {
@@ -2182,14 +2194,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val todo = withContext(Dispatchers.IO) { facePhotos(current).filter { !sensitiveIndex.isDone(it) } }
                 var done = 0
+                var unread = 0
+                sensitiveWideness = 0
                 withContext(Dispatchers.IO) {
                     for (file in todo) {
                         if (stop) break
                         val bitmap = Thumbs.loadUncached(file, 640)
                         if (bitmap != null) {
                             val score = runCatching { engine.score(bitmap) }.getOrNull()
-                            if (score != null) sensitiveIndex.add(file, score)
-                        }
+                            if (score != null) sensitiveIndex.add(file, score) else unread++
+                        } else unread++
                         done++
                         if (done % 5 == 0 || done == todo.size) _state.value = UiState.Working(label, done, todo.size, onStop = { stop = true })
                     }
@@ -2197,7 +2211,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 showSearch(
                     SENSITIVE_QUERY,
                     (if (stop) "Analyse arrêtée : ce qui est déjà regardé est gardé. " else "") +
-                        "Voici les photos où une personne semble dénudée, les plus probables en premier. Touchez « Choisir », cochez celles que vous voulez, puis « Coffre-fort ». L'appli peut se tromper : vérifiez avant.",
+                        "Les plus probables en premier. S'il en manque, touchez « Plus large » en haut." +
+                        (if (unread > 0) " $unread photo(s) n'ont pas pu être regardées." else ""),
                 )
             } catch (e: Throwable) {
                 refresh("La recherche s'est arrêtée : ${e.message}. Ce qui est déjà regardé est gardé.", isError = true)

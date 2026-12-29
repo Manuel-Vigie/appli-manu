@@ -503,6 +503,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onBack = if (s.query.startsWith(FACE_PREFIX)) ({ viewModel.openFaces() }) else viewModel::openGallery,
                     onOtherPerson = if (s.query.startsWith(FACE_PREFIX)) viewModel::askOtherPerson else null,
                     onOrder = viewModel::setAllOrder,
+                    onWideness = viewModel::setSensitiveWideness,
                     onHideRenamed = viewModel::setHideRenamed,
                     tabs = tabs(if (s.query == VIDEOS_QUERY) 0 else 1),
                     onOpen = viewModel::openViewer,

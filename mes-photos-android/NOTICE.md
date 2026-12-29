@@ -1,9 +1,9 @@
 # Mentions de licence
 
-La recherche automatique de personnes nues utilise le modèle **NudeNet 320n** (version 3.4.2, fichier `app/src/main/assets/nudenet/320n.onnx`),
-de notAI-tech (https://github.com/notAI-tech/NudeNet), distribué avec le texte de licence **GNU AGPL-3.0**
-(voir `licenses/NudeNet-LICENSE-AGPL-3.0.txt`). Le modèle tourne **sur le téléphone** : aucune photo n'est envoyée nulle part.
-Le code source complet de l'appli est public dans ce dépôt, ce qui permet de respecter cette licence.
+La recherche des photos intimes utilise deux modèles qui tournent **sur le téléphone** (aucune photo n'est envoyée nulle part) :
+- **nsfwjs / Inception v3** (`app/src/main/assets/intimes/nsfw_inception.onnx`, converti en ONNX depuis le paquet npm nsfwjs 4.3.0), de Infinite Red et Gant Laborde, licence MIT (`licenses/nsfwjs-LICENSE-MIT.txt`) ;
+- **open_nsfw** (`app/src/main/assets/intimes/nsfw_yahoo.onnx`, poids réduits à 8 bits), de Yahoo (licence BSD 2 clauses), version ONNX de opennsfw-standalone 0.0.6, Sector Labs, licence MIT (`licenses/opennsfw-standalone-LICENSE-MIT.txt`).
+Jusqu'à la V103, l'appli utilisait NudeNet 320n (AGPL-3.0, `licenses/NudeNet-LICENSE-AGPL-3.0.txt`).
 
 Moteur d'exécution du modèle : ONNX Runtime (Microsoft), licence MIT.
 

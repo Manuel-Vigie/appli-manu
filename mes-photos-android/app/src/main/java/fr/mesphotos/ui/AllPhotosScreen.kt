@@ -67,6 +67,7 @@ fun AllPhotosScreen(
     onDate: (Set<String>, List<File>) -> Unit = { _, _ -> },
     onShare: (List<File>) -> Unit = {},
     onOtherPerson: ((List<File>) -> Unit)? = null,
+    onWideness: (Int) -> Unit = {},
     tabs: @Composable () -> Unit,
 ) {
     val usbCopy = LocalUsbCopy.current
@@ -119,7 +120,17 @@ fun AllPhotosScreen(
             }
         }
 
-        state.message?.let { message ->
+        // Photos intimes : montrer plus ou moins de photos, sans refaire l'analyse.
+        if (!selecting && state.query == SENSITIVE_QUERY) Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf("Les plus sûres", "Plus large", "Très large").forEachIndexed { level, label ->
+                FilterChip(selected = state.wideness == level, onClick = { onWideness(level) }, label = { Text(label) })
+            }
+        }
+
+        if (!selecting) state.message?.let { message ->
             Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp)) {
                 NoticeCard(
                     message,
@@ -132,7 +143,7 @@ fun AllPhotosScreen(
 
         if (state.results.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                Text(if (state.hideRenamed && state.renamedCount > 0) "Bravo : toutes les photos sont renommées. Touchez la puce en haut pour les revoir." else if (state.query == VIDEOS_QUERY) "Aucune vidéo pour l'instant." else "Aucune photo pour l'instant : rangez d'abord vos photos.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (state.query == SENSITIVE_QUERY) "Aucune photo trouvée à ce niveau. Touchez « Plus large » en haut." else if (state.hideRenamed && state.renamedCount > 0) "Bravo : toutes les photos sont renommées. Touchez la puce en haut pour les revoir." else if (state.query == VIDEOS_QUERY) "Aucune vidéo pour l'instant." else "Aucune photo pour l'instant : rangez d'abord vos photos.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             // Titres de jours (« Samedi 10 octobre 2026 ») quand le classement est par date : calculés en arrière-plan,

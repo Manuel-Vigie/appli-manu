@@ -12,8 +12,8 @@ android {
         applicationId = "fr.mesphotos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 103
-        versionName = "1.98.0"
+        versionCode = 104
+        versionName = "1.99.0"
         // Le moteur de reconnaissance n'est embarqué que pour les téléphones courants (pas les PC / émulateurs).
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -77,5 +77,7 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
 
     testImplementation("junit:junit:4.13.2")
+    // Même moteur que sur le téléphone, version ordinateur : sert au test SensitiveModelsTest.
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.19.2")
     testImplementation("org.json:json:20240303")
 }
