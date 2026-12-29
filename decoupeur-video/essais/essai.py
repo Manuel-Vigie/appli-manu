@@ -80,7 +80,7 @@ if p:
     capture("2_panneau")
     if i:
         toucher(i[1])
-        u = attendre(r"^(Update|Install|Mettre à jour|Installer)$", 40)
+        u = attendre(r"(?i)^(update|install|mettre à jour|installer)$", 40)
         verifier("Android demande la confirmation", bool(u), str(u))
         capture("3_android")
         if u:
