@@ -10,6 +10,7 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.mesphotos.gallery.FolderItem
+import fr.mesphotos.detect.AnimalKind
 import fr.mesphotos.gallery.Gallery
 import fr.mesphotos.gallery.Thumbs
 import fr.mesphotos.logic.DupGroup
@@ -79,6 +80,9 @@ class PersonCard(val id: Int, val photoCount: Int, val cover: File, val left: Fl
 
 /** Recherche spéciale : les photos intimes repérées, à mettre au coffre-fort. */
 const val SENSITIVE_QUERY = "\u2605intimes"
+
+/** Recherche spéciale : les photos d'animaux (« ★animaux:0 » = tous, puis 1, 2… = les familles de AnimalKind). */
+const val ANIMAL_PREFIX = "\u2605animaux:"
 
 /** Note minimale pour montrer une photo : les plus sûres, plus large, très large. */
 private val SENSITIVE_LEVELS = floatArrayOf(0.4f, 0.2f, 0.08f)
@@ -213,6 +217,8 @@ sealed interface UiState {
         val renamedCount: Int = 0,
         /** Seulement pour « Photos intimes » : 0 = les plus sûres, 1 = plus large, 2 = très large. */
         val wideness: Int = 0,
+        /** Seulement pour « Animaux » : nombre de photos pour « Tous » puis pour chaque famille (ordre de AnimalKind). */
+        val animalCounts: List<Int> = emptyList(),
     ) : UiState
 
     /** Les doublons exacts, par groupes : la personne vérifie lequel garder avant que les autres aillent à la corbeille. */
@@ -1551,6 +1557,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Working("Préparation de la recherche…", 0, 0)
             withContext(Dispatchers.IO) { buildSearchIndex(current) }
         }
+        if (query.startsWith(ANIMAL_PREFIX)) {
+            val wanted = query.removePrefix(ANIMAL_PREFIX).toIntOrNull() ?: 0
+            val (files, counts) = withContext(Dispatchers.IO) {
+                val found = animalIndex.found()
+                val all = found.values.flatten().distinct()
+                val shown = if (wanted == 0) all else found[AnimalKind.values()[wanted - 1]].orEmpty()
+                shown.sortedByDescending { Gallery.takenKey(it) } to (listOf(all.size) + AnimalKind.values().map { found[it].orEmpty().size })
+            }
+            _state.value = UiState.Search(query, files, message, undoCount, emptyList(), AllOrder.NEWEST, false, 0, animalCounts = counts)
+            return
+        }
         if (query == SENSITIVE_QUERY) {
             // Les plus probables en premier (pas de classement par date).
             val files = withContext(Dispatchers.IO) { sensitiveIndex.flagged(SENSITIVE_LEVELS[sensitiveWideness]) }
@@ -2219,6 +2236,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 runCatching { engine.close() }
             }
+        }
+    }
+
+    // ---- Animaux ------------------------------------------------------------------------------
+    private val animalIndex by lazy { fr.mesphotos.detect.AnimalIndex(getApplication()) }
+
+    /** Regarde les photos pas encore analysées (arrêtable, reprise possible), puis montre les animaux trouvés. */
+    fun findAnimals() {
+        val current = place ?: return
+        viewModelScope.launch {
+            var stop = false
+            val label = "Recherche des animaux… (tout reste sur le téléphone)"
+            _state.value = UiState.Working(label, 0, 0, onStop = { stop = true })
+            var engine: fr.mesphotos.detect.AnimalEngine? = null
+            try {
+                val todo = withContext(Dispatchers.IO) { facePhotos(current).filter { !animalIndex.isDone(it) } }
+                var done = 0
+                var unread = 0
+                if (todo.isNotEmpty()) withContext(Dispatchers.IO) {
+                    val e = fr.mesphotos.detect.AnimalEngine(getApplication())
+                    engine = e
+                    for (file in todo) {
+                        if (stop) break
+                        val score = Thumbs.loadUncached(file, 640)?.let { bitmap -> runCatching { e.score(bitmap) }.getOrNull() }
+                        if (score != null) animalIndex.add(file, score) else unread++
+                        done++
+                        if (done % 5 == 0 || done == todo.size) _state.value = UiState.Working(label, done, todo.size, onStop = { stop = true })
+                    }
+                }
+                val message = when {
+                    stop -> "Recherche arrêtée : ${done} photo(s) sur ${todo.size} regardées. Touchez encore « Animaux » dans le menu + pour continuer."
+                    unread > 0 -> "$unread photo(s) n'ont pas pu être regardées."
+                    else -> null
+                }
+                showSearch(ANIMAL_PREFIX + "0", message)
+            } catch (e: Throwable) {
+                refresh("La recherche s'est arrêtée : ${e.message}. Ce qui est déjà regardé est gardé.", isError = true)
+            } finally {
+                runCatching { engine?.close() }
+            }
+        }
+    }
+
+    /** [index] : 0 = tous les animaux, puis les familles de AnimalKind. */
+    fun showAnimals(index: Int) = search(ANIMAL_PREFIX + index)
+
+    /** « Ce n'est pas ça » : ces photos ne sont plus proposées dans la famille affichée (ou dans aucune, depuis « Tous »). */
+    fun notThisAnimal(files: List<File>) {
+        val query = searchQuery
+        val index = query.removePrefix(ANIMAL_PREFIX).toIntOrNull() ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { animalIndex.refuse(files, if (index == 0) null else AnimalKind.values()[index - 1]) }
+            showSearch(query, "${files.size} photo(s) retirée(s) de cette liste. Les photos n'ont pas bougé.")
         }
     }
 

@@ -74,6 +74,11 @@ object AppIcons {
         icon("Shield", "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z")
     }
 
+    /** Une patte : quatre doigts et un coussinet. */
+    val Paw: ImageVector by lazy {
+        icon("Paw", "M4.5 7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM9 3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM15 3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM19.5 7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM12 11c-3 0-6.5 4-6.5 7c0 2 1.500 3 3 3c1.300 0 2.300-.7 3.500-.7s2.200.7 3.500.7c1.500 0 3-1 3-3c0-3-3.500-7-6.500-7z")
+    }
+
     val Copy: ImageVector by lazy {
         icon("Copy", "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z")
     }
@@ -135,6 +140,7 @@ fun AppNavBar(
     onSort: () -> Unit = {},
     onClean: () -> Unit = {},
     onFaces: () -> Unit = {},
+    onAnimals: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box(
@@ -167,6 +173,7 @@ fun AppNavBar(
                     FilledTonalButton(onClick = go(onHome), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Mes albums", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     FilledTonalButton(onClick = go(onSort), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Ranger les nouvelles", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     FilledTonalButton(onClick = go(onFaces), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Visages", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    FilledTonalButton(onClick = go(onAnimals), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Animaux", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     FilledTonalButton(onClick = go(onClean), modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Nettoyer", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     TextButton(onClick = go(onTools), modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Autres outils et réglages", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
                 }

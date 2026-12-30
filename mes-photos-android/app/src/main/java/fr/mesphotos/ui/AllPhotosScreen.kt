@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.mesphotos.detect.AnimalKind
 import fr.mesphotos.gallery.Gallery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,9 +69,12 @@ fun AllPhotosScreen(
     onShare: (List<File>) -> Unit = {},
     onOtherPerson: ((List<File>) -> Unit)? = null,
     onWideness: (Int) -> Unit = {},
+    onAnimal: (Int) -> Unit = {},
+    onNotThat: ((List<File>) -> Unit)? = null,
     tabs: @Composable () -> Unit,
 ) {
     val usbCopy = LocalUsbCopy.current
+    val animals = state.query.startsWith(ANIMAL_PREFIX)
     var selecting by remember(state) { mutableStateOf(false) }
     var selected by remember(state) { mutableStateOf(emptySet<String>()) }
     var confirm by remember(state) { mutableStateOf<MoveKind?>(null) }
@@ -98,15 +102,15 @@ fun AllPhotosScreen(
             )
         } else {
             TopBar(
-                title = if (state.query == VIDEOS_QUERY) "Vidéos" else if (state.query == SENSITIVE_QUERY) "Photos intimes" else if (state.query.startsWith(FACE_PREFIX)) "Personne" else "Mes photos",
+                title = if (state.query == VIDEOS_QUERY) "Vidéos" else if (state.query == SENSITIVE_QUERY) "Photos intimes" else if (state.query.startsWith(FACE_PREFIX)) "Personne" else if (animals) "Animaux" else "Mes photos",
                 subtitle = if (state.query == VIDEOS_QUERY) "${spaced(state.results.size)} vidéo(s), classées par date" else "${spaced(state.results.size)} photos et vidéos",
-                onBack = if (state.query == VIDEOS_QUERY || state.query == SENSITIVE_QUERY || state.query.startsWith(FACE_PREFIX)) onBack else null,
+                onBack = if (state.query == VIDEOS_QUERY || state.query == SENSITIVE_QUERY || state.query.startsWith(FACE_PREFIX) || animals) onBack else null,
                 actions = { if (state.results.isNotEmpty()) TopAction("Choisir") { selecting = true } },
             )
         }
 
         // L'ordre : un appui sur une puce change tout de suite la liste.
-        if (!selecting && !state.query.startsWith(FACE_PREFIX) && state.query != SENSITIVE_QUERY) Row(
+        if (!selecting && !state.query.startsWith(FACE_PREFIX) && state.query != SENSITIVE_QUERY && !animals) Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -117,6 +121,24 @@ fun AllPhotosScreen(
             )
             AllOrder.values().forEach { order ->
                 FilterChip(selected = state.order == order, onClick = { onOrder(order) }, label = { Text(order.label) })
+            }
+        }
+
+        // Animaux : un bouton par famille, avec le nombre de photos (les familles vides ne sont pas montrées).
+        if (!selecting && animals) Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val labels = listOf("Tous") + AnimalKind.values().map { it.label }
+            val chosen = state.query.removePrefix(ANIMAL_PREFIX).toIntOrNull() ?: 0
+            labels.forEachIndexed { index, label ->
+                val count = state.animalCounts.getOrElse(index) { 0 }
+                // Chats et chiens restent toujours visibles, même à zéro.
+                if (count > 0 || index <= 2 || index == chosen) FilterChip(
+                    selected = index == chosen,
+                    onClick = { onAnimal(index) },
+                    label = { Text("$label ($count)", fontSize = 16.sp) },
+                )
             }
         }
 
@@ -143,7 +165,7 @@ fun AllPhotosScreen(
 
         if (state.results.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                Text(if (state.query == SENSITIVE_QUERY) "Aucune photo trouvée à ce niveau. Touchez « Plus large » en haut." else if (state.hideRenamed && state.renamedCount > 0) "Bravo : toutes les photos sont renommées. Touchez la puce en haut pour les revoir." else if (state.query == VIDEOS_QUERY) "Aucune vidéo pour l'instant." else "Aucune photo pour l'instant : rangez d'abord vos photos.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (animals) "Aucune photo trouvée pour l'instant." else if (state.query == SENSITIVE_QUERY) "Aucune photo trouvée à ce niveau. Touchez « Plus large » en haut." else if (state.hideRenamed && state.renamedCount > 0) "Bravo : toutes les photos sont renommées. Touchez la puce en haut pour les revoir." else if (state.query == VIDEOS_QUERY) "Aucune vidéo pour l'instant." else "Aucune photo pour l'instant : rangez d'abord vos photos.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             // Titres de jours (« Samedi 10 octobre 2026 ») quand le classement est par date : calculés en arrière-plan,
@@ -216,6 +238,7 @@ fun AllPhotosScreen(
             onDate = { onDate(emptySet(), state.results.filter { it.absolutePath in selected }) },
             onUsb = { usbCopy(state.results.filter { it.absolutePath in selected }) },
             onShare = { onShare(state.results.filter { it.absolutePath in selected }) },
+            onNotThat = onNotThat?.let { remove -> { remove(state.results.filter { it.absolutePath in selected }) } },
             onOtherPerson = onOtherPerson?.let { ask -> { ask(state.results.filter { it.absolutePath in selected }) } },
         )
         else tabs()

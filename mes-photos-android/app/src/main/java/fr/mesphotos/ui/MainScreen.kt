@@ -232,6 +232,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                 onSort = viewModel::analyze,
                 onClean = viewModel::cleanAll,
                 onFaces = viewModel::openFaces,
+                onAnimals = viewModel::findAnimals,
             )
         }
     }
@@ -406,6 +407,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                         onStickers = viewModel::offerStickers,
                         onFaces = { viewModel.openFaces() },
                         onSensitive = viewModel::findSensitive,
+                        onAnimals = viewModel::findAnimals,
                         onStorage = { askStorage = true },
                         onQuickSort = viewModel::openQuickSort,
                         onDuplicates = viewModel::findDuplicates,
@@ -498,12 +500,14 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onRestore = viewModel::restoreFromVault,
                     onDeleteForever = viewModel::deleteFromVault,
                 )
-                is UiState.Search -> if (s.query == ALL_QUERY || s.query == VIDEOS_QUERY || s.query == SENSITIVE_QUERY || s.query.startsWith(FACE_PREFIX)) AllPhotosScreen(
+                is UiState.Search -> if (s.query == ALL_QUERY || s.query == VIDEOS_QUERY || s.query == SENSITIVE_QUERY || s.query.startsWith(FACE_PREFIX) || s.query.startsWith(ANIMAL_PREFIX)) AllPhotosScreen(
                     s,
                     onBack = if (s.query.startsWith(FACE_PREFIX)) ({ viewModel.openFaces() }) else viewModel::openGallery,
                     onOtherPerson = if (s.query.startsWith(FACE_PREFIX)) viewModel::askOtherPerson else null,
                     onOrder = viewModel::setAllOrder,
                     onWideness = viewModel::setSensitiveWideness,
+                    onAnimal = viewModel::showAnimals,
+                    onNotThat = if (s.query.startsWith(ANIMAL_PREFIX)) viewModel::notThisAnimal else null,
                     onHideRenamed = viewModel::setHideRenamed,
                     tabs = tabs(if (s.query == VIDEOS_QUERY) 0 else 1),
                     onOpen = viewModel::openViewer,
@@ -571,6 +575,7 @@ private fun HomeScreen(
     onStickers: () -> Unit,
     onFaces: () -> Unit,
     onSensitive: () -> Unit,
+    onAnimals: () -> Unit,
     onStorage: () -> Unit,
     onQuickSort: () -> Unit,
     onDuplicates: () -> Unit,
@@ -643,8 +648,9 @@ private fun HomeScreen(
                         ),
                     ),
                     ToolGroup(
-                        "Visages",
+                        "Visages et animaux",
                         listOf(
+                            Tool(AppIcons.Paw, "Animaux", "Chats, chiens, oiseaux… ; tout se passe sur le téléphone", onClick = onAnimals),
                             Tool(Icons.Default.Face, "Visages", "Toutes les personnes ; un appui montre leurs photos", onClick = onFaces),
                             Tool(Icons.Default.Lock, "Photos intimes", "Retrouver les personnes dénudées pour les mettre au coffre-fort", onClick = onSensitive),
                         ),

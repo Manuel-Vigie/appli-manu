@@ -1,12 +1,12 @@
 {
   "nom": "Mes Photos (Android)",
-  "version": "V104",
-  "date": "29/12/2026",
+  "version": "V105",
+  "date": "30/12/2026",
   "nouveautes": [
+    "Nouveau bouton « Animaux » (menu +) : l'appli retrouve vos photos d'animaux, avec un bouton par famille : Chiens, Chats, Oiseaux, Chevaux, Vaches et moutons, Autres. Tout se passe sur le téléphone.",
     "Photos intimes : nouvelle détection, avec deux modèles qui jugent la photo entière au lieu de morceaux de corps. Trois boutons en haut : Les plus sûres, Plus large, Très large. Il faut relancer l'analyse une fois.",
     "Mode « Choisir » : une barre fine en haut et quatre gros boutons en bas (Partager, Coffre-fort, Corbeille, Plus). Les photos restent bien visibles ; le reste des actions est sous « Plus ».",
-    "Photos intimes : seulement les personnes dénudées ou déshabillées (plus de tenues sexy ni de formes rondes). Il faut relancer l'analyse.",
-    "Photos intimes : beaucoup moins d'erreurs (plus de chiens ni d'oiseaux), et les photos les plus probables (y compris « sexy ») sont montrées en premier. Il faut relancer l'analyse."
+    "Photos intimes : seulement les personnes dénudées ou déshabillées (plus de tenues sexy ni de formes rondes). Il faut relancer l'analyse."
   ],
   "pastille": false,
   "fichiers": []
