@@ -45,14 +45,14 @@ final class Photos {
         return s;
     }
 
-    static int emballer(List<Photo> l, long partie, Decoupe.Sortie out, Decoupe.Suivi suivi) throws IOException {
+    static int emballer(List<Photo> l, long partie, String suffixe, Decoupe.Sortie out, Decoupe.Suivi suivi) throws IOException {
         List<List<Photo>> g = groupes(l, partie);
         long total = 0, fait = 0;
         for (Photo p : l) total += p.taille;
         Set<String> pris = new HashSet<String>();
         byte[] b = new byte[1 << 18];
         for (int i = 0; i < g.size(); i++) {
-            ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(out.ouvrir(String.format(Locale.ROOT, DEBUT + "%d_partie_%02d_sur_%02d.zip", l.size(), i + 1, g.size())), 1 << 18));
+            ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(out.ouvrir(String.format(Locale.ROOT, DEBUT + "%d_partie_%02d_sur_%02d%s.zip", l.size(), i + 1, g.size(), suffixe)), 1 << 18));
             try {
                 z.setLevel(0);
                 z.setComment("photos entieres ; partie " + (i + 1) + "/" + g.size() + " ; " + g.get(i).size() + " photos sur " + l.size());

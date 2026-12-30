@@ -103,15 +103,124 @@ p = attendre(r"Version " + re.escape(ATTENDU), 30)
 verifier("l'application rouverte affiche sa version", bool(p), str(p))
 capture("4_apres")
 l, h = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
-trouve = None
-for k in range(14):
-    trouve = attendre(r"^Montrer les animaux", 2)
-    if trouve:
-        break
-    adb("shell", "input", "swipe", str(l // 2), str(h * 3 // 4), str(l // 2), str(h // 3), "400")
-    time.sleep(1)
-verifier("l'option des animaux est dans la fiche", bool(trouve), str(trouve))
-capture("5_animaux")
+
+
+def glisser(bas=True):
+    y = (h * 3 // 4, h * 2 // 5) if bas else (h * 2 // 5, h * 3 // 4)
+    adb("shell", "input", "swipe", str(l // 2), str(y[0]), str(l // 2), str(y[1]), "400")
+    time.sleep(0.8)
+
+
+def chercher(motif, bas=True, fois=26):
+    """Fait défiler la page jusqu'au texte voulu, bien visible."""
+    for _ in range(fois):
+        for t, b in ecran():
+            if re.search(motif, t) and b[1] > h * 0.08 and b[3] < h * 0.92 and b[3] - b[1] > 20:
+                return t, b
+        glisser(bas)
+    return None
+
+
+def sous(label, texte, marge=260):
+    """Le bouton « texte » juste sous une question."""
+    q = chercher(label)
+    if not q:
+        return None
+    if q[1][3] + marge > h * 0.92:
+        glisser()
+        q = chercher(label)
+    c = [(t, b) for t, b in ecran() if t == texte and q[1][3] <= b[1] <= q[1][3] + marge]
+    return c[0] if c else None
+
+
+def choisir_photo(nom):
+    b = chercher(r"^(Choisir|Ajouter) des photos$", bas=False)
+    if not b:
+        return False
+    toucher(b[1])
+    p = attendre("^" + re.escape(nom), 25)
+    if not p:
+        capture("photos_introuvables")
+        print("ECRAN", [t for t, _ in ecran() if t][:40])
+        return False
+    toucher(p[1])
+    return bool(attendre(r"^1 photo ", 25))
+
+
+# le village
+o = sous(r"^Présenter un village", "Oui")
+verifier("la question du village est dans la fiche", bool(o), str(o))
+if o:
+    toucher(o[1])
+    verifier("les cases du village s'ouvrent", bool(chercher(r"^Nom du village$", fois=4)) and bool(chercher(r"^Durée de cette partie$", fois=5)))
+    capture("5_village")
+verifier("l'option des animaux est dans la fiche", bool(chercher(r"^Montrer les animaux")))
+
+# un premier envoi, puis la suite
+for i in (1, 2):
+    subprocess.run(["convert", "-size", "900x600", "plasma:", f"/tmp/essai{i}.jpg"], check=True)
+    adb("push", f"/tmp/essai{i}.jpg", f"/sdcard/Download/essai{i}.jpg")
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", f"file:///sdcard/Download/essai{i}.jpg")
+time.sleep(4)
+
+
+def preparer():
+    b = chercher(r"^Préparer les fichiers$")
+    if not b:
+        return None
+    toucher(b[1])
+    time.sleep(3)
+    return chercher(r"^5\. L'envoi", fois=8)
+
+
+def message():
+    b = chercher(r"^Relire le message", fois=6)
+    if not b:
+        return ""
+    toucher(b[1])
+    m = " ".join(t for t, _ in ecran() if len(t) > 200)
+    f = attendre(r"(?i)^fermer$", 5)
+    if f:
+        toucher(f[1])
+    return m
+
+
+verifier("une photo est choisie", choisir_photo("essai1.jpg"))
+r1 = preparer()
+verifier("le premier envoi est prêt", bool(r1) and "1 fichier" in r1[0], str(r1))
+m1 = message()
+verifier("le premier message parle du village", m1.startswith("Fais un montage") and "LE VILLAGE" in m1, m1[:80])
+b = chercher(r"^Rajouter des vidéos ou des photos$")
+verifier("le bouton Rajouter est là", bool(b))
+capture("6_rajouter")
+if b:
+    toucher(b[1])
+    c = attendre(r"(?i)^continuer$", 10)
+    verifier("l'explication s'affiche", bool(c))
+    if c:
+        toucher(c[1])
+    s2 = attendre(r"^2e envoi du même film$", 15)
+    verifier("le deuxième envoi commence, en haut de la page", bool(s2), str(s2))
+    capture("7_suite")
+    verifier("la nouvelle photo est choisie, seule", choisir_photo("essai2.jpg"))
+    r2 = preparer()
+    verifier("seule la suite est à envoyer", bool(r2) and "suite" in r2[0] and "1 fichier" in r2[0], str(r2))
+    capture("8_envoi")
+    m2 = message()
+    verifier("le message annonce la suite", m2.startswith("Voici la suite de mon film (2e envoi) : 1 photo."), m2[:90])
+    z = sorted(x for x in adb("shell", "ls", "/sdcard/Download/Decoupeur").split() if x.endswith(".zip"))
+    verifier("les fichiers du premier envoi sont gardés", len(z) == 2 and any("envoi_2" in x for x in z), str(z))
+    adb("shell", "am", "force-stop", PAQUET)
+    ouvrir()
+    verifier("la suite est retrouvée après fermeture", bool(attendre(r"^2e envoi du même film$", 15)))
+    x = chercher(r"^Annuler cette suite$", fois=4)
+    if x:
+        toucher(x[1])
+        y = attendre(r"(?i)^annuler la suite$", 10)
+        if y:
+            toucher(y[1])
+    r3 = chercher(r"^5\. L'envoi")
+    verifier("annuler ramène à l'envoi d'avant", bool(r3) and "suite" not in r3[0], str(r3))
 plante = [x for x in adb("logcat", "-d", "-v", "time").splitlines() if "AndroidRuntime" in x and "E/" in x]
 verifier("aucun plantage", not plante, "\n".join(plante[:20]))
 print("BILAN", "tout est bon" if not soucis else soucis)

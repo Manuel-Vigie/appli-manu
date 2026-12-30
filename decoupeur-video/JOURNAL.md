@@ -20,5 +20,6 @@ Prépare les vidéos et les photos d'un film et les envoie à Claude avec toutes
 - Ne jamais mettre de prénom, de photo ni de vidéo personnelle ici : le dépôt est public.
 
 ## Historique
+- V1.8 (30/12/2026) : option « Présenter un village visité ce jour-là » (avant ou après la randonnée, durée au choix, recherches sur le village) ; bouton « Rajouter des vidéos ou des photos » pour un film déjà envoyé (seuls les nouveaux fichiers partent, avec un message de suite, les anciens sont gardés) ; option « D'autres images arriveront plus tard » pour que Claude attende avant le montage.
 - V1.7 (29/12/2026) : première version publiée ici. Nouvelle option « Montrer les animaux dont parle la voix » (photo libre de droits, dans la saison du film, fondue dans le paysage, auteurs cités), et mises à jour directement depuis l'application.
 - V1.0 à V1.6 (décembre 2026) : envoyées directement à Manuel. Découpe sans perte, plusieurs vidéos à la fois, photos, fiche du film, bouton « Créer le texte pour l'audio », générique court.

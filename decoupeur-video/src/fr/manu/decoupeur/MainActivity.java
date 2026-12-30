@@ -69,8 +69,12 @@ public final class MainActivity extends Activity {
     private TextView choisir, choisirPhotos, titrePhotos, viderPhotos, resume, lancer, etat, resultat, aide, essai, envoyer, voir, supprimer, detail;
     private LinearLayout liste, grille;
     private final Map<String, EditText> champs = new LinkedHashMap<String, EditText>();
-    private Choix filmFormat, filmDuree, filmMusique, filmSon, filmVoix, filmAnimaux;
-    private View blocVoix;
+    private Choix filmFormat, filmDuree, filmMusique, filmSon, filmVoix, filmAnimaux, filmVillage, villageQuand, villageDuree, filmSuite;
+    private View blocVoix, blocVillage, blocSuite;
+    private TextView suiteTitre, rajouter;
+    private ScrollView defile;
+    /** 1 pour le premier envoi du film, 2 et plus quand on rajoute des images ensuite. */
+    private int etapeEnvoi = 1;
     private TextView relire, nouveau;
     private TextView pastille, majEtat, majBouton;
     private boolean attendAutorisation;
@@ -213,7 +217,26 @@ public final class MainActivity extends Activity {
 
         liste = new LinearLayout(this);
         liste.setOrientation(LinearLayout.VERTICAL);
+        final SharedPreferences pr = getPreferences(MODE_PRIVATE);
+        etapeEnvoi = Math.max(1, pr.getInt("etape", 1));
         ajouter(c, etape("1. Tes vidéos et tes photos"), 0);
+        LinearLayout bs = new LinearLayout(this);
+        bs.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable fs = new GradientDrawable();
+        fs.setColor(BLANC);
+        fs.setStroke(px(3), ROUGE);
+        fs.setCornerRadius(px(6));
+        bs.setBackground(fs);
+        bs.setPadding(px(14), px(12), px(14), px(14));
+        suiteTitre = texte("", 19, NOIR, true);
+        ajouter(bs, suiteTitre, 0);
+        ajouter(bs, texte("Choisis seulement les nouvelles images : celles d'avant sont déjà chez Claude.", 16, GRIS, false), 6);
+        ligneFiche(bs, Fiche.ORIGINE, pr);
+        TextView renoncer = bouton("Annuler cette suite", BLANC, ROUGE);
+        ajouter(bs, renoncer, 14);
+        renoncer.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { annulerSuite(); } });
+        blocSuite = bs;
+        ajouter(c, bs, 14);
         ajouter(c, liste, 12);
         choisir = bouton("Choisir des vidéos", ROUGE, BLANC);
         ajouter(c, choisir, 12);
@@ -226,11 +249,23 @@ public final class MainActivity extends Activity {
         ajouter(c, choisirPhotos, 12);
         viderPhotos = bouton("Retirer toutes les photos", BLANC, ROUGE);
         ajouter(c, viderPhotos, 12);
+        filmSuite = choixFilm(c, "D'autres images arriveront plus tard", "suite", 1, new String[]{"Oui", "Non"});
+        ajouter(c, texte("Par exemple les vidéos d'un autre téléphone. Claude attendra la suite avant de faire le film.", 15, GRIS, false), 8);
 
         ajouter(c, etape("2. La fiche du film"), 36);
-        SharedPreferences pr = getPreferences(MODE_PRIVATE);
         for (String[] f : Fiche.CHAMPS) ligneFiche(c, f, pr);
         dateAuto = pr.getString("dateAuto", "");
+        filmVillage = choixFilm(c, "Présenter un village visité ce jour-là", "village", 1, new String[]{"Oui", "Non"});
+        LinearLayout bg = new LinearLayout(this);
+        bg.setOrientation(LinearLayout.VERTICAL);
+        ajouter(bg, texte("Claude cherche l'histoire du village et en fait une vraie partie du film, en plus du reste. Le mieux est d'avoir quelques images : le panneau d'entrée, la place, l'église, une ruelle, une fontaine, une vue large.", 15, GRIS, false), 8);
+        for (String[] f : Fiche.VILLAGE) ligneFiche(bg, f, pr);
+        villageQuand = choixFilm(bg, "Le village a été visité", "village_quand", 0, Fiche.VILLAGE_QUAND);
+        villageDuree = choixFilm(bg, "Durée de cette partie", "village_duree", 1, Fiche.VILLAGE_DUREES);
+        blocVillage = bg;
+        ajouter(c, bg, 0);
+        filmVillage.quand = new Runnable() { @Override public void run() { montrer(blocVillage, filmVillage.choisi == 0); } };
+        filmVillage.quand.run();
         filmFormat = choixFilm(c, "Format du film", "format", 0, Fiche.FORMATS);
         filmDuree = choixFilm(c, "Durée", "duree", 2, Fiche.DUREES);
         filmMusique = choixFilm(c, "Musique", "musique", 0, Fiche.MUSIQUES);
@@ -309,6 +344,10 @@ public final class MainActivity extends Activity {
         ajouter(c, voir, 12);
         supprimer = bouton("Supprimer les fichiers .zip", BLANC, NOIR);
         ajouter(c, supprimer, 12);
+        ajouter(c, texte("Rajouter des images à ce film", 20, NOIR, true), 40);
+        ajouter(c, texte("Quand le film est déjà envoyé et que d'autres vidéos ou photos arrivent ensuite. Seules les nouvelles partiront.", 16, GRIS, false), 6);
+        rajouter = bouton("Rajouter des vidéos ou des photos", BLANC, NOIR);
+        ajouter(c, rajouter, 12);
         nouveau = bouton("Commencer un nouveau film", BLANC, ROUGE);
         ajouter(c, nouveau, 36);
         detail = texte("", 13, GRIS, false);
@@ -316,6 +355,7 @@ public final class MainActivity extends Activity {
         ajouter(c, detail, 12);
 
         ScrollView s = new ScrollView(this);
+        defile = s;
         s.setFillViewport(true);
         page.setFocusableInTouchMode(true);
         s.addView(page);
@@ -326,6 +366,7 @@ public final class MainActivity extends Activity {
         viderPhotos.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (enCours) return; photos.clear(); dessinerPhotos(); } });
         lancer.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (enCours) { annule = true; etat.setText("Annulation…"); } else demarrer(); } });
         relire.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { montrerMessage(); } });
+        rajouter.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { demanderSuite(); } });
         nouveau.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { nouveauFilm(); } });
         essai.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { envoyer(true); } });
         envoyer.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { verifierPuisEnvoyer(); } });
@@ -341,6 +382,7 @@ public final class MainActivity extends Activity {
         });
         apercu.quand = new Apercu.Deplacement() { @Override public void pos(float p) { if (!enCours && actif < videos.size()) { videos.get(actif).pos = p; cadrage.setProgress(Math.round(p * 1000)); } } };
         effacerResultat();
+        dessinerSuite();
         dessinerPhotos();
         montrerParties();
     }
@@ -435,7 +477,7 @@ public final class MainActivity extends Activity {
         MiseAJour.quand = null;
         SharedPreferences.Editor e = getPreferences(MODE_PRIVATE).edit();
         for (Map.Entry<String, EditText> f : champs.entrySet()) e.putString("f_" + f.getKey(), f.getValue().getText().toString());
-        e.putString("dateAuto", dateAuto).putInt("c_format", filmFormat.choisi).putInt("c_duree", filmDuree.choisi).putInt("c_musique", filmMusique.choisi).putInt("c_son", filmSon.choisi).putInt("c_voix", filmVoix.choisi).putInt("c_animaux", filmAnimaux.choisi).apply();
+        e.putString("dateAuto", dateAuto).putInt("c_format", filmFormat.choisi).putInt("c_duree", filmDuree.choisi).putInt("c_musique", filmMusique.choisi).putInt("c_son", filmSon.choisi).putInt("c_voix", filmVoix.choisi).putInt("c_animaux", filmAnimaux.choisi).putInt("c_suite", filmSuite.choisi).putInt("c_village", filmVillage.choisi).putInt("c_village_quand", villageQuand.choisi).putInt("c_village_duree", villageDuree.choisi).apply();
     }
 
     // ---------------------------------------------------------------- fiche du film
@@ -476,7 +518,7 @@ public final class MainActivity extends Activity {
         for (Video v : videos) n.add(v.nom);
         for (Photo p : photos) n.add(p.p.nom);
         String d = Fiche.date(n);
-        if (d.isEmpty() || !(valeur("date").isEmpty() || valeur("date").equals(dateAuto))) return;
+        if (d.isEmpty() || etapeEnvoi > 1 && !valeur("date").isEmpty() || !(valeur("date").isEmpty() || valeur("date").equals(dateAuto))) return;
         dateAuto = d;
         champs.get("date").setText(d);
     }
@@ -484,6 +526,8 @@ public final class MainActivity extends Activity {
     private Map<String, String> fiche() {
         Map<String, String> f = new HashMap<String, String>();
         for (String k : champs.keySet()) f.put(k, valeur(k));
+        if (filmSuite.choisi == 0) f.put("suite", "oui");
+        if (filmVillage.choisi == 0) { f.put("village", "oui"); f.put("village_quand", String.valueOf(villageQuand.choisi)); f.put("village_duree", String.valueOf(villageDuree.choisi)); }
         return f;
     }
 
@@ -568,11 +612,12 @@ public final class MainActivity extends Activity {
             if (Photos.estPhotos(p.nom)) { ph = Photos.total(p.nom); zp++; }
             else v.add(p.nom.replaceAll("_partie_[0-9]+_sur_[0-9]+.*", ""));
         }
+        if (etapeEnvoi > 1) return Fiche.messageSuite(f, etapeEnvoi, filmFormat.choisi, filmDuree.choisi, filmMusique.choisi, filmSon.choisi, filmVoix.choisi == 0, filmAnimaux.choisi == 0, v.size(), l.size() - zp, ph, zp);
         return Fiche.message(f, filmFormat.choisi, filmDuree.choisi, filmMusique.choisi, filmSon.choisi, filmVoix.choisi == 0, filmAnimaux.choisi == 0, v.size(), l.size() - zp, ph, zp);
     }
 
     private void montrerMessage() {
-        final String m = composer(lister());
+        final String m = composer(aEnvoyer());
         new AlertDialog.Builder(this).setTitle("Message pour Claude").setMessage(m)
                 .setPositiveButton("Fermer", null)
                 .setNeutralButton("Copier", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) {
@@ -583,6 +628,7 @@ public final class MainActivity extends Activity {
 
     private void verifierPuisEnvoyer() {
         if (enCours) return;
+        if (etapeEnvoi > 1) { confirmerConversation(); return; }
         String m = "";
         if (valeur("lieu").isEmpty()) m += "\n- le lieu";
         if (valeur("activite").isEmpty()) m += "\n- l'activité";
@@ -598,12 +644,18 @@ public final class MainActivity extends Activity {
         if (enCours) return;
         final int n = lister().size();
         new AlertDialog.Builder(this).setTitle("Commencer un nouveau film ?")
-                .setMessage("La fiche sera vidée, sauf les prénoms." + (n > 0 ? " Les " + n + " fichiers .zip du film précédent seront supprimées : vérifie que Claude les a bien reçues." : "") + "\n\nTes vidéos et tes photos ne seront pas touchées.")
+                .setMessage("La fiche sera vidée, sauf les prénoms." + (n > 0 ? " Les " + n + " fichiers .zip du film précédent seront supprimés : vérifie que Claude les a bien reçues." : "") + "\n\nTes vidéos et tes photos ne seront pas touchées.")
                 .setNegativeButton("Annuler", null)
                 .setPositiveButton("Nouveau film", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) {
                     for (Partie p : lister()) try { getContentResolver().delete(p.uri, null, null); } catch (RuntimeException e) { /* déjà supprimé */ }
                     for (Map.Entry<String, EditText> f : champs.entrySet()) if (!f.getKey().equals("noms")) f.getValue().setText("");
                     dateAuto = "";
+                    etapeEnvoi = 1;
+                    getPreferences(MODE_PRIVATE).edit().remove("etape").remove("anciens").remove("anciensAvant").remove("deja").remove("envoyees").apply();
+                    filmSuite.mettre(1);
+                    filmVillage.mettre(1);
+                    filmVillage.quand.run();
+                    dessinerSuite();
                     videos.clear();
                     photos.clear();
                     actif = 0;
@@ -614,6 +666,88 @@ public final class MainActivity extends Activity {
                     montrerParties();
                     etat.setText("C'est prêt pour un nouveau film. Remonte en haut pour choisir tes vidéos et tes photos.");
                 } }).show();
+    }
+
+    // ---------------------------------------------------------------- rajouter des images à un film déjà envoyé
+
+    /** Un ensemble gardé dans les réglages, en copie modifiable. */
+    private Set<String> garde(String cle) { return new HashSet<String>(getPreferences(MODE_PRIVATE).getStringSet(cle, new HashSet<String>())); }
+
+    private static String numero(Uri u) { return String.valueOf(ContentUris.parseId(u)); }
+
+    /** Les .zip de l'envoi en cours, sans ceux des envois d'avant. */
+    private List<Partie> aEnvoyer() {
+        Set<String> a = garde("anciens");
+        List<Partie> l = new ArrayList<Partie>();
+        for (Partie p : lister()) if (!a.contains(numero(p.uri))) l.add(p);
+        return l;
+    }
+
+    private void noterChoisies(Set<String> s) {
+        for (Video v : videos) s.add(v.nom + "|" + v.taille);
+        for (Photo p : photos) s.add(p.p.nom + "|" + p.p.taille);
+    }
+
+    private void dessinerSuite() {
+        suiteTitre.setText(etapeEnvoi + "e envoi du même film");
+        montrer(blocSuite, etapeEnvoi > 1);
+        envoyer.setText(etapeEnvoi > 1 ? "Envoyer la suite à Claude" : "Tout envoyer à Claude");
+    }
+
+    private void demanderSuite() {
+        if (enCours) return;
+        final boolean restent = !aEnvoyer().isEmpty(), jamais = garde("envoyees").isEmpty();
+        new AlertDialog.Builder(this).setTitle("Rajouter des images à ce film ?")
+                .setMessage((restent && jamais ? "Des fichiers sont prêts sur ce téléphone. S'ils ne sont pas encore chez Claude, envoie-les d'abord.\n\n" : "")
+                        + "La fiche est gardée. Tu vas choisir seulement les nouvelles vidéos et photos, et elles partiront à part.\n\nSi elles sont sur un autre téléphone, passe-les d'abord sur celui-ci en qualité d'origine, par exemple avec Quick Share. Évite WhatsApp : il abîme les images.")
+                .setNegativeButton("Pas maintenant", null)
+                .setPositiveButton("Continuer", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) { commencerSuite(); } }).show();
+    }
+
+    private void commencerSuite() {
+        Set<String> avant = garde("anciens"), tous = new HashSet<String>(avant), deja = garde("envoyees");
+        for (Partie p : lister()) tous.add(numero(p.uri));
+        noterChoisies(deja);
+        etapeEnvoi++;
+        getPreferences(MODE_PRIVATE).edit().putInt("etape", etapeEnvoi).putStringSet("anciensAvant", avant).putStringSet("anciens", tous).putStringSet("deja", deja).apply();
+        champs.get(Fiche.ORIGINE[0]).setText("");
+        filmSuite.mettre(1);
+        viderChoix();
+        etat.setText("");
+        defile.post(new Runnable() { @Override public void run() { defile.smoothScrollTo(0, 0); } });
+    }
+
+    private void annulerSuite() {
+        if (enCours) return;
+        new AlertDialog.Builder(this).setTitle("Annuler cette suite ?")
+                .setMessage("Tu reviens à l'envoi d'avant. Rien n'est supprimé.")
+                .setNegativeButton("Garder", null)
+                .setPositiveButton("Annuler la suite", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) {
+                    etapeEnvoi = Math.max(1, etapeEnvoi - 1);
+                    Set<String> a = etapeEnvoi == 1 ? new HashSet<String>() : garde("anciensAvant");
+                    getPreferences(MODE_PRIVATE).edit().putInt("etape", etapeEnvoi).putStringSet("anciens", a).putStringSet("anciensAvant", new HashSet<String>()).apply();
+                    champs.get(Fiche.ORIGINE[0]).setText("");
+                    viderChoix();
+                } }).show();
+    }
+
+    private void viderChoix() {
+        videos.clear();
+        photos.clear();
+        actif = 0;
+        videoConvertie = null;
+        effacerResultat();
+        dessinerSuite();
+        dessinerListe();
+        dessinerPhotos();
+        montrerParties();
+    }
+
+    private void confirmerConversation() {
+        new AlertDialog.Builder(this).setTitle("Dans la même conversation")
+                .setMessage("La suite doit arriver dans la conversation de ce film.\n\nOuvre-la d'abord dans l'appli Claude, puis reviens ici et appuie sur Envoyer.")
+                .setPositiveButton("Envoyer", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) { envoyer(false); } })
+                .setNegativeButton("Ouvrir Claude", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) { ouvrirClaude(); } }).show();
     }
 
     // ---------------------------------------------------------------- choix de la vidéo
@@ -788,6 +922,7 @@ public final class MainActivity extends Activity {
     private void dessinerListe() {
         if (actif >= videos.size()) actif = Math.max(0, videos.size() - 1);
         liste.removeAllViews();
+        Set<String> deja = garde("deja");
         for (int i = 0; i < videos.size(); i++) {
             final int n = i;
             Video v = videos.get(i);
@@ -807,6 +942,7 @@ public final class MainActivity extends Activity {
             if (v.duree > 0) s += " · " + temps(v.duree / 1000);
             t.addView(texte(s, 15, GRIS, false));
             if (Fiche.dejaConvertie(v.nom)) t.addView(texte("Vidéo déjà convertie : choisis plutôt celle du drone.", 15, ROUGE, true));
+            if (etapeEnvoi > 1 && deja.contains(v.nom + "|" + v.taille)) t.addView(texte("Déjà envoyée à Claude : tu peux la retirer.", 15, ROUGE, true));
             r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             TextView x = texte("Retirer", 15, ROUGE, true);
             x.setGravity(Gravity.CENTER);
@@ -911,7 +1047,7 @@ public final class MainActivity extends Activity {
             s += (s.isEmpty() ? "" : ", et ") + (photos.size() > 1 ? photos.size() + " photos, " : "1 photo, ") + mo(poidsPhotos());
         }
         s += " : " + n + (n > 1 ? " fichiers à envoyer." : " fichier à envoyer.");
-        if (n > 18) s += " C'est beaucoup pour une seule conversation avec Claude (20 fichiers au plus) : " + (partie.choisi < 2 ? "choisis une taille plus grande." : "envoie moins de vidéos à la fois.");
+        if (n > 18) s += " C'est beaucoup pour un seul envoi (20 fichiers au plus) : " + (partie.choisi < 2 ? "choisis une taille plus grande." : "envoie une partie des vidéos, puis le reste avec « Rajouter des vidéos ou des photos ».");
         resume.setText(s);
     }
 
@@ -1082,9 +1218,9 @@ public final class MainActivity extends Activity {
 
     private void emballer(List<Photos.Photo> ph, long tp, final List<Uri> ici, float de) throws IOException {
         final ContentResolver cr = getContentResolver();
-        for (Partie p : lister()) if (Photos.estPhotos(p.nom)) cr.delete(p.uri, null, null);
+        for (Partie p : aEnvoyer()) if (Photos.estPhotos(p.nom)) cr.delete(p.uri, null, null);
         final Uri[] courant = new Uri[1];
-        Photos.emballer(ph, tp, new Decoupe.Sortie() {
+        Photos.emballer(ph, tp, etapeEnvoi > 1 ? "_envoi_" + etapeEnvoi : "", new Decoupe.Sortie() {
             @Override public OutputStream ouvrir(String z) throws IOException {
                 Uri u = creer(TELECHARGEMENTS, z, "application/zip", "Download");
                 ici.add(u);
@@ -1141,23 +1277,31 @@ public final class MainActivity extends Activity {
     }
 
     private void montrerParties() {
-        List<Partie> l = lister();
+        List<Partie> l = aEnvoyer();
+        int tous = lister().size(), avant = tous - l.size();
         cacherParties();
-        if (l.isEmpty()) return;
+        if (tous == 0) return;
+        montrer(supprimer, true);
+        if (l.isEmpty()) {
+            aide.setText(avant > 1 ? "Les " + avant + " fichiers .zip déjà envoyés sont encore sur le téléphone. Tu peux les supprimer si Claude les a bien reçus." : "Le fichier .zip déjà envoyé est encore sur le téléphone. Tu peux le supprimer si Claude l'a bien reçu.");
+            montrer(aide, true);
+            return;
+        }
         long t = 0;
         for (Partie p : l) t += p.taille;
         int n = l.size();
-        resultat.setText("5. L'envoi : " + (n > 1 ? n + " fichiers, " : "1 fichier, ") + mo(t));
-        aide.setText("Ils sont dans Téléchargements, dossier " + DOSSIER + ".\n\nPour un nouveau film, ouvre d'abord une nouvelle conversation dans l'appli Claude, puis reviens ici. Utilise le Wi-Fi."
-                + (n > 18 ? " Attention : une conversation avec Claude accepte 20 fichiers au plus." : ""));
-        View[] v = {resultat, aide, relire, envoyer, supprimer};
+        resultat.setText((etapeEnvoi > 1 ? "5. L'envoi de la suite : " : "5. L'envoi : ") + (n > 1 ? n + " fichiers, " : "1 fichier, ") + mo(t));
+        aide.setText("Ils sont dans Téléchargements, dossier " + DOSSIER + ".\n\n"
+                + (etapeEnvoi > 1 ? "Ouvre d'abord la conversation de ce film dans l'appli Claude, puis reviens ici. Utilise le Wi-Fi." : "Pour un nouveau film, ouvre d'abord une nouvelle conversation dans l'appli Claude, puis reviens ici. Utilise le Wi-Fi.")
+                + (n > 18 ? " Attention : un envoi à Claude accepte 20 fichiers au plus." : ""));
+        View[] v = {resultat, aide, relire, envoyer};
         for (View x : v) montrer(x, true);
-        montrer(essai, n > 1);
+        montrer(essai, n > 1 && etapeEnvoi == 1);
     }
 
     private void envoyer(boolean unSeul) {
         if (enCours) return;
-        List<Partie> l = lister();
+        List<Partie> l = aEnvoyer();
         if (l.isEmpty()) { montrerParties(); return; }
         if (unSeul) l = l.subList(0, 1);
         ArrayList<Uri> u = new ArrayList<Uri>();
@@ -1177,7 +1321,11 @@ public final class MainActivity extends Activity {
         String[] types = {"application/zip", "*/*"};
         for (String t : types) {
             i.setType(t);
-            try { startActivity(i); return; }
+            try {
+                startActivity(i);
+                if (!unSeul) { Set<String> e = garde("envoyees"); noterChoisies(e); for (Partie p : l) e.add(p.nom); getPreferences(MODE_PRIVATE).edit().putStringSet("envoyees", e).apply(); }
+                return;
+            }
             catch (ActivityNotFoundException e) { /* on essaie le type suivant */ }
             catch (RuntimeException e) { break; }
         }
@@ -1199,7 +1347,7 @@ public final class MainActivity extends Activity {
         if (enCours) return;
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer les fichiers .zip ?")
-                .setMessage("Fais-le seulement quand Claude a bien tout reçu. Tes vidéos et tes photos d'origine ne sont pas touchées.")
+                .setMessage((etapeEnvoi > 1 ? "Tous les .zip de ce film seront supprimés, ceux d'avant et ceux de la suite. " : "") + "Fais-le seulement quand Claude a bien tout reçu. Tes vidéos et tes photos d'origine ne sont pas touchées.")
                 .setNegativeButton("Garder", null)
                 .setPositiveButton("Supprimer", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface x, int w) {
