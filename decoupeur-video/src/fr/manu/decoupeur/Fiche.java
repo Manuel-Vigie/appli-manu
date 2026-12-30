@@ -15,6 +15,7 @@ final class Fiche {
             {"date", "Date", "Exemple : 19 décembre 2026", "1"},
             {"noms", "Prénoms des participants", "Exemple : Léa et Paul", "1"},
             {"qui", "Comment les reconnaître (facultatif)", "Exemple : Paul a un bonnet bleu", "2"},
+            {"filmeur", "Qui a filmé (facultatif)", "Exemple : Paul avec le drone, Léa avec son téléphone", "1"},
             {"histoire", "L'histoire, dans l'ordre (facultatif)", "Exemple : le village, le pont, la montée, le retour", "3"},
             {"fort", "Moments à garder absolument (facultatif)", "Exemple : quand on fait signe au drone", "2"},
             {"eviter", "Ce qu'il ne faut pas montrer (facultatif)", "Exemple : le parking, les plaques des voitures", "2"},
@@ -28,10 +29,9 @@ final class Fiche {
             {"village_nom", "Nom du village", "Exemple : Roubion", "1"},
             {"village_vu", "Ce que vous y avez vu ou fait (facultatif)", "Exemple : la vieille porte, l'église, un café sur la place", "2"},
     };
-    /** Même forme que CHAMPS : la provenance des images rajoutées après le premier envoi. */
-    static final String[] ORIGINE = {"origine", "Qui a filmé ces images ? (facultatif)", "Exemple : Sophie, avec son téléphone", "1"};
     static final String[] VILLAGE_QUAND = {"Avant la rando", "Après la rando"};
     static final String[] VILLAGE_DUREES = {"1 minute", "2 minutes", "3 min ou plus"};
+    private static final String APPAREILS = "- S'il y a plusieurs appareils (drone, téléphones), mélange les points de vue : le drone pour les grands paysages, le téléphone pour les visages et les détails. Leurs horloges peuvent être décalées : compare les images pour remettre tout dans l'ordre.\n";
     static final String[] FORMATS = {"Horizontal", "Vertical"};
     static final String[] DUREES = {"1 minute", "2 à 3 min", "Longue"};
     static final String[] MUSIQUES = {"Douce", "Joyeuse", "Épique"};
@@ -66,6 +66,7 @@ final class Fiche {
         ligne(b, "Date", f.get("date"));
         ligne(b, "Participants", f.get("noms"));
         ligne(b, "Comment les reconnaître", f.get("qui"));
+        ligne(b, "Qui a filmé", f.get("filmeur"));
         ligne(b, "L'histoire, dans l'ordre", f.get("histoire"));
         ligne(b, "À garder absolument", f.get("fort"));
         ligne(b, "À ne pas montrer", f.get("eviter"));
@@ -134,7 +135,7 @@ final class Fiche {
         return b.toString();
     }
 
-    static String message(Map<String, String> f, int format, int duree, int musique, int son, boolean voix, boolean animaux, int nbVideos, int nbZip, int nbPhotos, int nbZipPhotos) {
+    static String message(Map<String, String> f, int format, int duree, int musique, int son, boolean voix, boolean animaux, int nbVideos, int nbZip, int nbPhotos, int nbZipPhotos, String envoi) {
         StringBuilder b = new StringBuilder();
         String quoi = nbVideos > 1 ? "ces " + nbVideos + " vidéos" : nbVideos == 1 ? "cette vidéo" : "";
         if (nbPhotos > 0) quoi += (quoi.isEmpty() ? "" : " et ") + (nbPhotos > 1 ? "ces " + nbPhotos + " photos" : "cette photo");
@@ -147,6 +148,7 @@ final class Fiche {
          .append("- Des fondus d'environ une seconde, calés sur la musique, et quelques petits zooms doux.\n")
          .append(nbPhotos > 0 ? "- Les photos : garde les plus belles et place-les au bon moment de l'histoire, d'après leur date et leur heure. Chacune reste environ 5 secondes, avec un zoom lent. Montre-les en entier, sans couper les visages.\n" : "")
          .append("- Lumière et couleurs harmonisées entre toutes les images, avec des blancs naturels.\n")
+         .append(nbVideos + nbPhotos > 1 ? APPAREILS : "")
          .append("- Pour finir, une belle dernière image, « Fin », puis un générique court qui défile, avec une seule partie, « Dans leur propre rôle » : actrice principale, acteur principal, et un clin d'œil tiré du film (par exemple « Avec la participation du bonhomme de neige » ou « Dans le rôle de l'absente, la cabane »).\n")
          .append("- Pas de lignes réalisation, production, direction d'acteurs ou images : nos prénoms reviendraient trop souvent. Ils apparaissent une fois au début, une fois dans la présentation et une fois à la fin. Tout en bas, en petit, seulement les mentions obligatoires (instruments, carte).\n")
          .append("- La meilleure qualité possible sans agrandir l'image, en 1080p au maximum, dans un fichier .mp4 de moins de 400 Mo.\n")
@@ -160,35 +162,63 @@ final class Fiche {
          .append("- Fais-la sortir doucement du paysage : bords fondus dans l'image filmée, couleurs accordées au film, zoom lent, et un petit effet de saison par-dessus (flocons, feuilles qui tombent, lumière du soleil). Un oiseau en vol peut traverser le ciel du film.\n")
          .append("- Pose ces photos par-dessus les images filmées, sans allonger le film, pour que la voix reste calée. Ensuite, revérifie toute la synchronisation : chaque phrase doit tomber sur la bonne image, avant, pendant et après chaque animal.\n")
          .append("- Dans le générique, ajoute les animaux à « Dans leur propre rôle », et cite l'auteur de chaque photo tout en bas, en petit.\n");
-        if ("oui".equals(f.get("suite"))) b.append("\nLA SUITE ARRIVE\n")
-         .append("- D'autres vidéos ou photos du même film arriveront plus tard, dans cette conversation.\n")
-         .append("- En attendant, vérifie les fichiers, regarde les images et commence les recherches. N'écris pas encore le texte définitif et ne fais pas le montage : attends que je te dise que j'ai tout envoyé.\n");
         fichiers(b, nbVideos, nbZip, nbPhotos, nbZipPhotos);
-        b.append("S'il manque un fichier, dis-le-moi avant de commencer.");
+        b.append("S'il manque un fichier, dis-le-moi avant de commencer.\n").append(envoi);
+        return b.toString().trim();
+    }
+
+    /** Ce que représentent des fichiers .zip, d'après leurs noms. */
+    static final class Compte {
+        final int videos, zipVideos, photos, zipPhotos;
+        Compte(Collection<String> noms) {
+            TreeSet<String> v = new TreeSet<String>();
+            TreeSet<Integer> lots = new TreeSet<Integer>();
+            int zv = 0, ph = 0, zp = 0;
+            for (String n : noms) {
+                if (Photos.estPhotos(n)) { zp++; if (lots.add(Photos.lot(n))) ph += Photos.total(n); }
+                else { zv++; v.add(n.replaceAll("_partie_[0-9]+_sur_[0-9]+.*", "")); }
+            }
+            videos = v.size(); zipVideos = zv; photos = ph; zipPhotos = zp;
+        }
+        @Override public String toString() { return (videos > 0 ? videos > 1 ? videos + " vidéos" : "1 vidéo" : "") + (videos > 0 && photos > 0 ? " et " : "") + (photos > 0 ? photos > 1 ? photos + " photos" : "1 photo" : ""); }
+    }
+
+    /** Ce que Claude doit faire de ce lot. « fin » : la personne n'a plus rien à envoyer ensuite. */
+    static String envoi(int numero, int total, int nb, boolean fin) {
+        if (total == 1 && fin) return "";
+        StringBuilder b = new StringBuilder("\nENVOI EN PLUSIEURS FOIS\n").append("- Ceci est l'envoi ").append(numero).append(" sur ").append(total).append(" : ").append(nb).append(nb > 1 ? " fichiers .zip.\n" : " fichier .zip.\n");
+        if (numero < total) b.append("- Ne commence pas encore. Vérifie seulement que ces fichiers sont arrivés entiers, et réponds-moi en une phrase que tu attends la suite.\n");
+        else if (!fin) b.append("- D'autres images du même film arriveront plus tard, dans cette conversation. En attendant, vérifie les fichiers, regarde les images et commence les recherches. N'écris pas encore le texte définitif et ne fais pas le montage : attends que je te dise que tout est là.\n");
+        else b.append("- C'est le dernier envoi : tu as maintenant tout. Tu peux commencer.\n");
         return b.toString();
     }
 
-    /** Le message qui accompagne les images rajoutées après le premier envoi. */
-    static String messageSuite(Map<String, String> f, int numero, int format, int duree, int musique, int son, boolean voix, boolean animaux, int nbVideos, int nbZip, int nbPhotos, int nbZipPhotos) {
-        StringBuilder b = new StringBuilder("Voici la suite de mon film (" + numero + "e envoi) : ");
-        if (nbVideos > 0) b.append(nbVideos > 1 ? nbVideos + " vidéos" : "1 vidéo");
-        if (nbPhotos > 0) b.append(nbVideos > 0 ? " et " : "").append(nbPhotos > 1 ? nbPhotos + " photos" : "1 photo");
-        b.append(". Ces images vont dans le même film que celles déjà envoyées dans cette conversation. Si tu ne vois pas les envois d'avant, dis-le-moi tout de suite : je me suis peut-être trompé de conversation.\n\n")
-         .append("LES NOUVELLES IMAGES\n");
-        ligne(b, "Filmées par", f.get("origine"));
-        b.append("- Regarde-les toutes, puis place chacune au bon moment de l'histoire, d'après la date, l'heure et ce qu'on y voit. L'horloge d'un autre appareil peut être décalée : compare avec les images que tu as déjà.\n")
-         .append("- Mélange les points de vue : le drone pour les grands paysages, le téléphone pour les visages, les sourires et les détails. Quand deux appareils ont filmé le même moment, passe de l'un à l'autre, ou garde la plus belle prise.\n")
-         .append("- Accorde les couleurs et la lumière entre les appareils, et stabilise doucement les images qui bougent.\n")
-         .append(format == 1 ? "- Si une image est horizontale, recadre-la en suivant les personnes, sans couper les visages.\n" : "- Si une image est verticale, garde-la entière sur un fond flou tiré de la même image, ou recadre-la sans couper les visages.\n")
-         .append("- Garde tout ce qu'on a déjà décidé ensemble. Si un film est déjà monté, refais-le avec ces images, sans perdre ce qui me plaisait.\n");
-        if (voix) b.append("- Si le texte est déjà écrit ou si l'audio est déjà fait, garde-les et cale les nouvelles images sur les bonnes phrases. Propose-moi une phrase nouvelle seulement si elle apporte vraiment quelque chose. Ensuite, revérifie la synchronisation du début à la fin.\n");
-        b.append("oui".equals(f.get("suite")) ? "- Il y aura encore un autre envoi : attends-le avant de faire le montage.\n\n" : voix ? "- C'est le dernier envoi : tu as maintenant toutes les images. Suis la demande du premier envoi : d'abord le texte de la voix s'il n'est pas encore écrit, puis le film.\n\n" : "- C'est le dernier envoi : tu as maintenant toutes les images, tu peux faire le film.\n\n");
-        fiche(b, f, format, duree, musique, son);
-        if (village(f)) partieVillage(b, f, voix);
-        if (voix && animaux) b.append("\nN'oublie pas de montrer les animaux dont parle la voix, en photo, dans la saison du film.\n");
-        fichiers(b, nbVideos, nbZip, nbPhotos, nbZipPhotos);
-        b.append("S'il manque un fichier, dis-le-moi avant de commencer.");
-        return b.toString();
+    /** Le message des envois suivants. « neuf » : les images que Claude ne connaît pas encore, ou null si ce lot était déjà annoncé. */
+    static String messageSuite(Map<String, String> f, int format, int duree, int musique, int son, boolean voix, boolean animaux, Compte neuf, Compte tout, boolean fin, String envoi) {
+        StringBuilder b = new StringBuilder(neuf == null ? "Voici la suite des fichiers de mon film." : "Voici de nouvelles images pour mon film : " + neuf + ". Elles vont dans le même film que celles déjà envoyées dans cette conversation.");
+        b.append(" Si tu ne vois pas les envois d'avant, dis-le-moi tout de suite : je me suis peut-être trompé de conversation.\n");
+        if (neuf != null) {
+            b.append("\nLES NOUVELLES IMAGES\n")
+             .append("- Regarde-les toutes, puis place chacune au bon moment de l'histoire, d'après la date, l'heure et ce qu'on y voit.\n")
+             .append(APPAREILS)
+             .append("- Quand deux appareils ont filmé le même moment, passe de l'un à l'autre, ou garde la plus belle prise. Accorde les couleurs et la lumière, et stabilise doucement les images qui bougent.\n")
+             .append(format == 1 ? "- Si une image est horizontale, recadre-la en suivant les personnes, sans couper les visages.\n" : "- Si une image est verticale, garde-la entière sur un fond flou tiré de la même image, ou recadre-la sans couper les visages.\n")
+             .append("- Garde tout ce qu'on a déjà décidé ensemble. Si un film est déjà monté, refais-le avec ces images, sans perdre ce qui me plaisait.\n");
+            if (voix) b.append("- Si le texte est déjà écrit ou si l'audio est déjà fait, garde-les et cale les nouvelles images sur les bonnes phrases. Propose-moi une phrase nouvelle seulement si elle apporte vraiment quelque chose. Ensuite, revérifie la synchronisation du début à la fin.\n");
+            b.append('\n');
+            fiche(b, f, format, duree, musique, son);
+            if (village(f)) partieVillage(b, f, voix);
+            if (voix && animaux) b.append("\nN'oublie pas de montrer les animaux dont parle la voix, en photo, dans la saison du film.\n");
+        }
+        b.append(envoi);
+        if (fin) {
+            b.append("- En tout, tu dois avoir ").append(tout).append(" : ");
+            if (tout.zipVideos > 0) b.append(tout.zipVideos).append(tout.zipVideos > 1 ? " fichiers .zip de vidéo" : " fichier .zip de vidéo");
+            if (tout.zipPhotos > 0) b.append(tout.zipVideos > 0 ? " et " : "").append(tout.zipPhotos).append(tout.zipPhotos > 1 ? " fichiers .zip de photos" : " fichier .zip de photos");
+            b.append(". S'il en manque un, dis-le-moi avant de commencer.\n")
+             .append("- Recolle les morceaux .001, .002, etc., puis suis la demande de mon premier message").append(voix ? " : d'abord le texte de la voix s'il n'est pas encore écrit, puis le film.\n" : ".\n");
+        }
+        return b.toString().trim();
     }
 
     private static void fichiers(StringBuilder b, int nbVideos, int nbZip, int nbPhotos, int nbZipPhotos) {

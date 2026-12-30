@@ -22,7 +22,7 @@ jobs:
       - name: Outils
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 imagemagick
+          sudo apt-get install -y -q aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 imagemagick ffmpeg
 
       # Une « ancienne » version, qui cherche ses mises à jour sur la branche d'essai.
       - name: Ancienne version
@@ -39,6 +39,16 @@ jobs:
           bash build.sh
           cp DecoupeurVideo.apk /tmp/ancienne.apk
           cd - && echo "VERSION=$(python3 -c "import json;print(json.load(open('decoupeur-video/version.json'))['version'])")" >> "$GITHUB_ENV"
+
+      # La version à publier, avec une seule différence : elle envoie à la fausse appli de essais/receveur au lieu de Claude.
+      - name: Version d'essai et receveur
+        run: |
+          cp -r decoupeur-video /tmp/essai && cd /tmp/essai
+          sed -i 's#CLAUDE = "com.anthropic.claude"#CLAUDE = "fr.manu.receveur"#' src/fr/manu/decoupeur/MainActivity.java
+          sed -i 's#com.anthropic.claude#fr.manu.receveur#' AndroidManifest.xml
+          grep -c 'CLAUDE = "fr.manu.receveur"' src/fr/manu/decoupeur/MainActivity.java
+          bash build.sh && cp DecoupeurVideo.apk /tmp/essai.apk
+          bash essais/receveur/build.sh /tmp/receveur.apk
 
       - name: Accélération du téléphone simulé
         run: |
@@ -57,4 +67,4 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 decoupeur-video/essais/essai.py "$VERSION"
+          script: adb install /tmp/receveur.apk && python3 decoupeur-video/essais/essai.py "$VERSION"

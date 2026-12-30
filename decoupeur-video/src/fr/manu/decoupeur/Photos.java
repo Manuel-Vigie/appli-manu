@@ -22,10 +22,15 @@ final class Photos {
     static final String DEBUT = "Photos_";
     private static final Pattern NOMBRE = Pattern.compile("^Photos_([0-9]+)_partie_[0-9]+_sur_[0-9]+.*");
 
+    private static final Pattern LOT = Pattern.compile("_lot_([0-9]+)");
+
     static boolean estPhotos(String zip) { return NOMBRE.matcher(zip).matches(); }
 
     /** Nombre total de photos, lu dans le nom d'un .zip. */
     static int total(String zip) { Matcher m = NOMBRE.matcher(zip); return m.matches() ? Integer.parseInt(m.group(1)) : 0; }
+
+    /** Numéro du lot de photos : 1 pour les premières, 2 et plus pour celles ajoutées ensuite. */
+    static int lot(String zip) { Matcher m = LOT.matcher(zip); return m.find() ? Integer.parseInt(m.group(1)) : 1; }
 
     static List<List<Photo>> groupes(List<Photo> l, long partie) {
         List<List<Photo>> g = new ArrayList<List<Photo>>();
@@ -45,14 +50,14 @@ final class Photos {
         return s;
     }
 
-    static int emballer(List<Photo> l, long partie, String suffixe, Decoupe.Sortie out, Decoupe.Suivi suivi) throws IOException {
+    static int emballer(List<Photo> l, long partie, int lot, Decoupe.Sortie out, Decoupe.Suivi suivi) throws IOException {
         List<List<Photo>> g = groupes(l, partie);
         long total = 0, fait = 0;
         for (Photo p : l) total += p.taille;
         Set<String> pris = new HashSet<String>();
         byte[] b = new byte[1 << 18];
         for (int i = 0; i < g.size(); i++) {
-            ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(out.ouvrir(String.format(Locale.ROOT, DEBUT + "%d_partie_%02d_sur_%02d%s.zip", l.size(), i + 1, g.size(), suffixe)), 1 << 18));
+            ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(out.ouvrir(String.format(Locale.ROOT, DEBUT + "%d_partie_%02d_sur_%02d%s.zip", l.size(), i + 1, g.size(), lot > 1 ? "_lot_" + lot : "")), 1 << 18));
             try {
                 z.setLevel(0);
                 z.setComment("photos entieres ; partie " + (i + 1) + "/" + g.size() + " ; " + g.get(i).size() + " photos sur " + l.size());
