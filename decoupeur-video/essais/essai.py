@@ -137,6 +137,8 @@ def choisir(quoi, nom, attendu):
     """Ajoute un fichier, un par un, depuis la fenêtre d'Android."""
     b = chercher(r"^(Choisir|Ajouter|Rajouter) des " + quoi, bas=False)
     if not b:
+        capture("bouton_" + re.sub(r"\W+", "_", quoi))
+        print("ECRAN", [t for t, _ in ecran() if t][:60])
         return False
     toucher(b[1])
     time.sleep(2)
@@ -234,7 +236,7 @@ verifier("deux autres vidéos sont ajoutées", all(choisir("vidéos", f"film{i}.
 verifier("une photo est ajoutée", choisir("photos", "essai1.jpg", r"^1 photo "))
 r = preparer()
 verifier("tout est prêt, sans refaire le début", bool(r) and "6 fichiers" in r[0], str(r))
-q = chercher(r"^Fichiers par envoi")
+q = chercher(r"^Fichiers par envoi")  # visible seulement à partir de 6 fichiers
 verifier("le réglage des envois est là", bool(q), str(q))
 if q:
     # le choix « 5 » est le premier bouton sous la question ; on le touche directement
