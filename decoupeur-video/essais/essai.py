@@ -135,7 +135,8 @@ def sous(label, texte, marge=260):
 
 def choisir(quoi, nom, attendu):
     """Ajoute un fichier, un par un, depuis la fenêtre d'Android."""
-    b = chercher(r"^(Choisir|Ajouter|Rajouter) des " + quoi, bas=False)
+    # le bouton est sous la pause ou sous la liste : on cherche vers le bas, puis vers le haut
+    b = chercher(r"^(Choisir|Ajouter|Rajouter) des " + quoi, bas=True, fois=10) or chercher(r"^(Choisir|Ajouter|Rajouter) des " + quoi, bas=False)
     if not b:
         capture("bouton_" + re.sub(r"\W+", "_", quoi))
         print("ECRAN", [t for t, _ in ecran() if t][:60])
