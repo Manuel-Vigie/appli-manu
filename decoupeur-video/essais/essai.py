@@ -139,7 +139,9 @@ def choisir(quoi, nom, attendu):
     if not b:
         return False
     toucher(b[1])
-    p = attendre("^" + re.escape(nom), 25)
+    time.sleep(2)
+    # le fichier peut être en bas de la liste : on fait défiler jusqu'à lui
+    p = chercher("^" + re.escape(nom) + "$", bas=True, fois=12)
     if not p:
         capture("introuvable_" + re.sub(r"\W+", "_", nom))
         print("ECRAN", [t for t, _ in ecran() if t][:40])
