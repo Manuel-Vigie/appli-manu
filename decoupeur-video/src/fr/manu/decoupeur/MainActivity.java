@@ -289,9 +289,9 @@ public final class MainActivity extends Activity {
 
         ajouter(c, etape("4. La préparation"), 36);
         ajouter(c, texte("Qualité des vidéos", 17, NOIR, true), 14);
-        qualite = new Choix(borne(pr.getInt("c_qualite", 0), 3), "D'origine", "1080p", "720p");
+        qualite = new Choix(borne(pr.getInt("c_qualite", 1), 3), "D'origine", "1080p", "720p");
         ajouter(c, qualite, 8);
-        ajouter(c, texte("D'origine donne le film le plus net. Prends 1080p ou 720p seulement si l'envoi est trop lourd. Les photos partent toujours en qualité d'origine.", 15, GRIS, false), 8);
+        ajouter(c, texte("1080p est le réglage conseillé. D'origine donne le film le plus net, mais il est plus lourd ; 720p seulement si l'envoi est trop lourd. Les photos partent toujours en qualité d'origine.", 15, GRIS, false), 8);
         LinearLayout bf = new LinearLayout(this);
         bf.setOrientation(LinearLayout.VERTICAL);
         ajouter(bf, texte("Cadrage de la conversion", 17, NOIR, true), 0);
