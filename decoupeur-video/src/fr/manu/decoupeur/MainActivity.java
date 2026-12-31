@@ -250,6 +250,8 @@ public final class MainActivity extends Activity {
         ajouter(c, choisirPhotos, 12);
         viderPhotos = bouton("Retirer toutes les photos", BLANC, ROUGE);
         ajouter(c, viderPhotos, 12);
+        mettrePause = bouton("Mettre en pause", BLANC, NOIR);
+        ajouter(c, mettrePause, 12);
 
         ajouter(c, etape("2. La fiche du film"), 36);
         for (String[] f : Fiche.CHAMPS) ligneFiche(c, f, pr);
@@ -321,8 +323,6 @@ public final class MainActivity extends Activity {
         ajouter(c, resume, 18);
         lancer = bouton("Préparer les fichiers", NOIR, BLANC);
         ajouter(c, lancer, 12);
-        mettrePause = bouton("Mettre en pause", BLANC, NOIR);
-        ajouter(c, mettrePause, 12);
         ajouter(c, texte("Si d'autres vidéos doivent encore arriver, par exemple d'un autre téléphone. Tout est gardé, et tu enverras tout à la fin.", 15, GRIS, false), 6);
         barre = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         barre.setMax(1000);
