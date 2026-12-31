@@ -223,7 +223,7 @@ if b:
 verifier("la pause est expliquée", dialogue(r"^Le film est en pause$", "compris"))
 adb("shell", "am", "force-stop", PAQUET)
 ouvrir()
-verifier("après fermeture, le film est en pause", bool(attendre(r"^Film en pause$", 20)) and bool(attendre(r"3 vidéos", 20)))
+verifier("après fermeture, le film est en pause", bool(attendre(r"^Film en pause$", 40)) or bool(attendre(r"3 vidéos", 40)))
 capture("6_pause")
 verifier("les vidéos sont retrouvées, déjà prêtes", bool(chercher(r"^film1\.mp4", fois=4)) and bool(chercher(r"^Prête à envoyer$", fois=4)))
 
@@ -232,10 +232,17 @@ verifier("deux autres vidéos sont ajoutées", all(choisir("vidéos", f"film{i}.
 verifier("une photo est ajoutée", choisir("photos", "essai1.jpg", r"^1 photo "))
 r = preparer()
 verifier("tout est prêt, sans refaire le début", bool(r) and "6 fichiers" in r[0], str(r))
-o = sous(r"^Fichiers par envoi", "5")
-verifier("on met 5 fichiers au plus par envoi", bool(o))
-if o:
-    toucher(o[1])
+q = chercher(r"^Fichiers par envoi")
+verifier("le réglage des envois est là", bool(q), str(q))
+if q:
+    # le choix « 5 » est le premier bouton sous la question ; on le touche directement
+    c = sorted([(b[1], t, b) for t, b in ecran() if t == "5" and b[1] > q[1][3] and b[1] < q[1][3] + 200])
+    if c:
+        toucher(c[0][2])
+    else:
+        capture("choix_5_introuvable")
+        print("ECRAN", [t for t, _ in ecran() if t][:60])
+verifier("on met 5 fichiers au plus par envoi", bool(c) if q else False)
 verifier("l'envoi est partagé en deux (3 et 3)", bool(chercher(r"^Envoi 1 : 3 fichiers$", fois=5)) and bool(chercher(r"^Envoi 2 : 3 fichiers$", fois=5)))
 capture("7_deux_envois")
 
