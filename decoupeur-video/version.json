@@ -1,17 +1,17 @@
 {
   "nom": "Découpeur vidéo (Android)",
-  "version": "1.15",
-  "code": 16,
+  "version": "1.16",
+  "code": 17,
   "date": "01/01/2027",
   "nouveautes": [
+    "1.16 : l'appli ne propose plus que ce que Claude accepte : morceaux de 25 Mo et envois de 5 ou 10 fichiers.",
     "1.15 : nouveau choix « 25 Mo (pour le chat) » pour la taille des morceaux, proposé par défaut.",
     "1.14 : écran plus simple : le bouton d'essai d'envoi à un seul fichier est retiré.",
-    "1.13 : on peut ajouter le fichier audio de la voix et l'envoyer à Claude, pour faire un film complet.",
-    "1.12 : les boutons ▲ ▼ et Retirer passent sous le nom de la vidéo, pour lire le nom en entier."
+    "1.13 : on peut ajouter le fichier audio de la voix et l'envoyer à Claude, pour faire un film complet."
   ],
   "pastille": false,
   "fichiers": [],
   "apk": "DecoupeurVideo.apk",
   "taille": 90790,
-  "sha256": "885dcad2b65cfc26d99e3ed6d2c131e548a5d46aeee023a90419edd3f5dfe639"
+  "sha256": "6842ebc7cf659b0686417e5c062063675c4a2ede7e7534e4ceb3851bd10470c3"
 }
