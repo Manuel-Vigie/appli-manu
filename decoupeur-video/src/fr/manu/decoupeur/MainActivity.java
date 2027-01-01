@@ -160,16 +160,18 @@ public final class MainActivity extends Activity {
     private void envoyerLaVoix() {
         if (enCours || voix.isEmpty()) return;
         Intent i = new Intent(voix.size() > 1 ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
-        i.setType("audio/*");
+        i.setType("*/*");
         if (voix.size() > 1) i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, new ArrayList<Uri>(voix));
         else i.putExtra(Intent.EXTRA_STREAM, voix.get(0));
-        i.putExtra(Intent.EXTRA_TEXT, "Voici la voix du film, en fichier audio. Ne commence pas encore le montage : les vidéos et les photos arrivent en plusieurs envois, et je te dirai quand c'est le dernier.");
+        i.putExtra(Intent.EXTRA_TEXT, film.suitePrevue()
+                ? "Voici la voix du film, en fichier audio, dans l'ordre. D'autres images arriveront : ne fais pas encore le montage, je te dirai quand tout est là."
+                : "Voici la voix du film, en fichier audio, dans l'ordre. Tu as maintenant tous les fichiers : vérifie qu'ils sont arrivés entiers, puis fais le film complet avec la voix.");
         ClipData cd = ClipData.newRawUri("Voix", voix.get(0));
         for (int k = 1; k < voix.size(); k++) cd.addItem(new ClipData.Item(voix.get(k)));
         i.setClipData(cd);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         i.setPackage(CLAUDE);
-        try { startActivity(i); } catch (RuntimeException e) { etat.setText("Impossible d'ouvrir Claude pour envoyer la voix."); }
+        try { startActivity(i); sauverVoix(true); montrerParties(); } catch (RuntimeException e) { etat.setText("Impossible d'ouvrir Claude pour envoyer la voix."); }
     }
 
     private static final class Video {
@@ -1641,8 +1643,14 @@ public final class MainActivity extends Activity {
         fichiersEnvoi.removeAllViews();
         if (!voix.isEmpty()) {
             boolean envoyee = getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
-            ajouter(fichiersEnvoi, texte(envoyee ? "La voix du film · envoyée" : "La voix du film · partira avec le dernier envoi", 17, ROUGE, true), 20);
+            ajouter(fichiersEnvoi, texte(envoyee ? "La voix du film · envoyée" : l.isEmpty() ? "La voix du film · pas encore envoyée" : "La voix du film · partira avec le dernier envoi", 17, ROUGE, true), 20);
             for (int k = 0; k < voix.size(); k++) ligneVoix(k, envoyee);
+            if (l.isEmpty()) {
+                // Tous les .zip sont partis : il n'y a plus de dernier envoi pour emporter la voix.
+                TextView b = bouton(envoyee ? "Renvoyer la voix à Claude" : "Envoyer la voix à Claude", ROUGE, BLANC);
+                b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { envoyerLaVoix(); } });
+                ajouter(fichiersEnvoi, b, 14);
+            }
         }
         montrer(resultat, true);
         montrer(aide, true);
