@@ -20,6 +20,7 @@ Prépare les vidéos et les photos d'un film et les envoie à Claude avec toutes
 - Ne jamais mettre de prénom, de photo ni de vidéo personnelle ici : le dépôt est public.
 
 ## Historique
+- V1.25 (01/01/2027) : la voix est placée en haut de la liste des fichiers envoyés, en rouge, au lieu du bas.
 - V1.24 (01/01/2027) : l'écran est découpé en 5 étapes plus courtes : 1 vidéos et photos, 2 voix et texte, 3 fiche du film, 4 préparer les fichiers, 5 envoyer. La voix figure dans la liste des fichiers envoyés, en rouge. Couleurs du 1.22 et voix dans la liste du 1.23 gardées.
 - V1.23 (01/01/2027) : la voix figure dans la liste des fichiers, en rouge, « Partira avec le dernier envoi » puis « Envoyée » avec le voyant ✓.
 - V1.22 (01/01/2027) : fichier audio de la voix en rouge (nom du fichier et boutons). Écran plus net : fond clair, titres de section en cartes blanches, bloc du haut en blanc. Versions 1.9 à 1.21 : pause, voyants, aperçu et miniatures, ordre par date de prise, ▲ ▼, étapes 1-2-3 repliables, liste des vidéos repliable, tout replié au départ. Pas encore testé sur un téléphone réel au moment de la publication.

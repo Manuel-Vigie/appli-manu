@@ -1607,6 +1607,11 @@ public final class MainActivity extends Activity {
         cacherParties();
         if (tous.isEmpty()) return;
         fichiersEnvoi.removeAllViews();
+        if (voix != null) {
+            boolean envoyee = getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
+            ajouter(fichiersEnvoi, texte(envoyee ? "La voix du film · envoyée" : "La voix du film · partira avec le dernier envoi", 17, ROUGE, true), 20);
+            ajouter(fichiersEnvoi, avecVoyant(envoyee, texte(voix.getLastPathSegment() + " · audio", 14, ROUGE, false)), 2);
+        }
         montrer(resultat, true);
         montrer(aide, true);
         montrer(fichiersEnvoi, true);
@@ -1639,11 +1644,6 @@ public final class MainActivity extends Activity {
         if (!partis.isEmpty()) {
             ajouter(fichiersEnvoi, texte("Déjà envoyés : " + combien(partis.size(), "fichier", "fichiers"), 17, VERT, true), l.isEmpty() ? 0 : 20);
             for (Partie p : partis) ligneFichier(p, true);
-        }
-        if (voix != null) {
-            boolean envoyee = getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
-            ajouter(fichiersEnvoi, texte(envoyee ? "La voix du film · envoyée" : "La voix du film · partira avec le dernier envoi", 17, ROUGE, true), 20);
-            ajouter(fichiersEnvoi, avecVoyant(envoyee, texte(voix.getLastPathSegment() + " · audio", 14, ROUGE, false)), 2);
         }
     }
 
