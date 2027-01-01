@@ -1,17 +1,17 @@
 {
   "nom": "Découpeur vidéo (Android)",
-  "version": "1.8",
-  "code": 9,
-  "date": "30/12/2026",
+  "version": "1.30",
+  "code": 31,
+  "date": "02/01/2027",
   "nouveautes": [
-    "1.8 : présente un village visité ce jour-là, mets le film en pause pour ajouter d'autres vidéos, envoie tout en plusieurs fois, avec un voyant vert ✓ sur ce qui est parti.",
-    "1.7 : quand la voix parle d'un animal, sa photo apparaît dans le film, dans la bonne saison. Et les nouvelles versions s'installent depuis l'application.",
-    "1.6 : le générique de fin est plus court, avec seulement « Dans leur propre rôle ».",
-    "1.5 : le bouton « Créer le texte pour l'audio » est tout en haut."
+    "1.30 : bouton « Tout est là : créer le film » quand tous les fichiers sont envoyés.",
+    "1.29 : quand tous les fichiers sont partis, un bouton « Envoyer la voix à Claude » apparaît sous les fichiers audio.",
+    "1.28 : les fichiers audio s'affichent avec leur vrai nom, et non un numéro.",
+    "1.27 : plusieurs fichiers audio possibles, avec ▲ ▼ pour l'ordre. Ils partent tous ensemble avec le dernier envoi."
   ],
   "pastille": false,
   "fichiers": [],
   "apk": "DecoupeurVideo.apk",
-  "taille": 90790,
-  "sha256": "63849e6cb8b5bb962e79bfaf9f6a3fa4dde59ed79da84e5fa3446590c6aa4a87"
+  "taille": 94886,
+  "sha256": "cfb0b5b7ad87d9e706ceda612b3ede0f00e50542c97074c4dea5f4e6b6cef570"
 }

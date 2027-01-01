@@ -153,7 +153,8 @@ final class Fiche {
          .append("- Pas de lignes réalisation, production, direction d'acteurs ou images : nos prénoms reviendraient trop souvent. Ils apparaissent une fois au début, une fois dans la présentation et une fois à la fin. Tout en bas, en petit, seulement les mentions obligatoires (instruments, carte).\n")
          .append("- La meilleure qualité possible sans agrandir l'image, en 1080p au maximum, dans un fichier .mp4 de moins de 400 Mo.\n")
          .append("- N'annonce que ce qui est filmé : pas de titre sur un moment qu'on ne voit pas.\n")
-         .append("- N'invente ni nom, ni lieu, ni date. S'il manque une information, fais au mieux et dis-le-moi à la fin.\n");
+         .append("- N'invente ni nom, ni lieu, ni date. S'il manque une information, fais au mieux et dis-le-moi à la fin.\n")
+         .append("- Si une explication, une carte, un texte à l'écran ou une image te semble utile pour mieux comprendre le film, ajoute-la sans me demander : je te fais confiance. Reste fidèle aux faits et aux informations que je donne, et dis-moi à la fin ce que tu as ajouté.\n");
         if (village(f)) partieVillage(b, f, voix);
         if (voix) narration(b, f.get("voix"), animaux, village(f));
         if (voix && animaux) b.append("\nLES ANIMAUX\n")

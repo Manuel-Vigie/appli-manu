@@ -13,6 +13,7 @@ import fr.mesphotos.gallery.FolderItem
 import fr.mesphotos.detect.AnimalKind
 import fr.mesphotos.gallery.Gallery
 import fr.mesphotos.gallery.Thumbs
+import fr.mesphotos.logic.CopyPlan
 import fr.mesphotos.logic.DupGroup
 import fr.mesphotos.logic.FileHealth
 import fr.mesphotos.logic.Health
@@ -2395,45 +2396,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Clé USB ------------------------------------------------------------------------------
-    /** Copie (sans rien déplacer ni effacer) les fichiers choisis dans le dossier de la clé USB choisi par Manuel. */
-    fun copyToUsb(tree: android.net.Uri, files: List<File>) {
-        if (files.isEmpty()) return
+    /** Le vrai dossier d'un album affiché dans « Mes albums » (pour le copier sur une clé USB). */
+    fun albumDir(name: String): File? {
+        val current = place ?: return null
+        return File(browsePath.fold(current.outputDir) { acc, part -> File(acc, part) }, name)
+    }
+
+    /**
+     * Copie (sans rien déplacer ni effacer) les fichiers et les dossiers choisis dans le dossier de la clé USB choisi
+     * par Manuel. Un dossier est recréé sur la clé avec ses sous-dossiers et tout son contenu.
+     */
+    fun copyToUsb(tree: android.net.Uri, chosen: List<File>) {
+        if (chosen.isEmpty()) return
         val before = _state.value
         viewModelScope.launch {
             var stop = false
             val label = "Copie sur la clé USB… (ne la débranchez pas)"
-            _state.value = UiState.Working(label, 0, files.size, onStop = { stop = true })
+            _state.value = UiState.Working(label, 0, 0, onStop = { stop = true })
             val app = getApplication<Application>()
             var ok = 0
             var failed = 0
+            var total = 0
             var firstError: String? = null
             withContext(Dispatchers.IO) {
                 val resolver = app.contentResolver
+                val plan = CopyPlan.of(chosen)
+                total = plan.size
                 try {
-                    val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
-                    for ((i, file) in files.withIndex()) {
+                    val top = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
+                    // Chaque dossier n'est créé qu'une fois. S'il en existe déjà un du même nom, la clé en crée un second : rien n'est écrasé.
+                    val created = HashMap<String, android.net.Uri>()
+                    fun folder(dirs: List<String>): android.net.Uri {
+                        if (dirs.isEmpty()) return top
+                        return created.getOrPut(dirs.joinToString("/")) {
+                            android.provider.DocumentsContract.createDocument(resolver, folder(dirs.dropLast(1)), android.provider.DocumentsContract.Document.MIME_TYPE_DIR, dirs.last())
+                                ?: throw java.io.IOException("la clé a refusé de créer le dossier « ${dirs.last()} »")
+                        }
+                    }
+                    for ((i, item) in plan.withIndex()) {
                         if (stop) break
+                        val file = item.file
+                        var target: android.net.Uri? = null
                         try {
                             val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
-                            val target = android.provider.DocumentsContract.createDocument(resolver, parent, mime, file.name)
+                            val doc = android.provider.DocumentsContract.createDocument(resolver, folder(item.dirs), mime, file.name)
                                 ?: throw java.io.IOException("la clé a refusé de créer « ${file.name} »")
-                            val out = resolver.openOutputStream(target) ?: throw java.io.IOException("impossible d'écrire sur la clé")
+                            target = doc
+                            val out = resolver.openOutputStream(doc) ?: throw java.io.IOException("impossible d'écrire sur la clé")
                             out.use { o -> file.inputStream().use { it.copyTo(o, 256 * 1024) } }
                             ok++
                         } catch (e: Exception) {
                             failed++
                             if (firstError == null) firstError = e.message
+                            // Une copie à moitié faite ne doit pas rester sur la clé.
+                            target?.let { runCatching { android.provider.DocumentsContract.deleteDocument(resolver, it) } }
                         }
-                        _state.value = UiState.Working(label, i + 1, files.size, onStop = { stop = true })
+                        _state.value = UiState.Working(label, i + 1, total, onStop = { stop = true })
                     }
                 } catch (e: Exception) {
-                    failed = files.size - ok
+                    failed = total - ok
                     firstError = e.message
                 }
             }
             _state.value = before
             val msg = buildString {
-                append("$ok fichier(s) copié(s) sur la clé USB. Rien n'a été déplacé ni effacé sur le téléphone.")
+                append("$ok fichier(s) sur $total copié(s) sur la clé USB. Rien n'a été déplacé ni effacé sur le téléphone.")
                 if (stop) append(" Copie arrêtée.")
                 if (failed > 0) append(" $failed fichier(s) non copiés" + (firstError?.let { " ($it)" } ?: "") + ".")
             }

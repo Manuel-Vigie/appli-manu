@@ -148,7 +148,7 @@ private fun BarAction(label: String, icon: androidx.compose.ui.graphics.vector.I
  * Barre du bas en mode « Choisir » : quatre gros boutons (Partager, Coffre-fort, Corbeille, Plus). Tout le reste est sous « Plus ».
  */
 @Composable
-internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNotThat: (() -> Unit)? = null, onVault: (() -> Unit)? = null, onRename: (() -> Unit)? = null, onBackground: (() -> Unit)? = null, backgroundEnabled: Boolean = false, onRenameFolder: (() -> Unit)? = null, onDate: (() -> Unit)? = null, onCarnet: (() -> Unit)? = null, onShare: (() -> Unit)? = null, onOtherPerson: (() -> Unit)? = null, onUsb: (() -> Unit)? = null) {
+internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNotThat: (() -> Unit)? = null, onVault: (() -> Unit)? = null, onRename: (() -> Unit)? = null, onBackground: (() -> Unit)? = null, backgroundEnabled: Boolean = false, onRenameFolder: (() -> Unit)? = null, onDate: (() -> Unit)? = null, onCarnet: (() -> Unit)? = null, onShare: (() -> Unit)? = null, onOtherPerson: (() -> Unit)? = null, onUsb: (() -> Unit)? = null, usbFirst: Boolean = false) {
     var more by remember { mutableStateOf(false) }
     val enabled = count > 0
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp, tonalElevation = 2.dp) {
@@ -156,7 +156,8 @@ internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNot
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).navigationBarsPadding(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (onShare != null) BarAction("Partager", Icons.Default.Share, Modifier.weight(1f), enabled) { onShare() }
+            if (usbFirst && onUsb != null) BarAction("Clé USB", AppIcons.Usb, Modifier.weight(1f), enabled) { onUsb() }
+            else if (onShare != null) BarAction("Partager", Icons.Default.Share, Modifier.weight(1f), enabled) { onShare() }
             if (onVault != null) BarAction("Coffre-fort", AppIcons.Shield, Modifier.weight(1f), enabled) { onVault() }
             else BarAction("À l'écart", Icons.Default.Lock, Modifier.weight(1f), enabled) { onAside() }
             BarAction("Corbeille", Icons.Default.Delete, Modifier.weight(1f), enabled, danger = true) { onTrash() }
@@ -169,7 +170,7 @@ internal fun MoveBar(count: Int, onAside: () -> Unit, onTrash: () -> Unit, onNot
                     if (onOtherPerson != null) item("Pas la bonne personne : déplacer…") { onOtherPerson() }
                     if (onVault != null) item("Mettre à l'écart") { onAside() }
                     if (onRename != null) item("Mettre dans un raccourci") { onRename() }
-                    if (onUsb != null) item("Copier sur une clé USB") { onUsb() }
+                    if (onUsb != null && !usbFirst) item("Copier sur une clé USB") { onUsb() }
                     if (onDate != null) item("Changer la date") { onDate() }
                     if (onCarnet != null) item("Envoyer au carnet de rando") { onCarnet() }
                     if (onRenameFolder != null) item("Renommer ce dossier", on = true) { onRenameFolder() }
@@ -220,6 +221,7 @@ fun BrowseScreen(
     onRename: (Set<String>, List<File>) -> Unit,
     onDate: (Set<String>, List<File>) -> Unit = { _, _ -> },
     onShare: (List<File>) -> Unit = {},
+    folderDir: (String) -> File? = { null },
     onOpenAll: () -> Unit,
     onOpenVideos: () -> Unit,
     onOpenShortcut: (String) -> Unit,
@@ -415,7 +417,8 @@ fun BrowseScreen(
                 else onShare(chosen)
             },
             onCarnet = { carnetAsk = true },
-            onUsb = { usbCopy(state.files.filter { it.absolutePath in selectedFiles }) },
+            onUsb = { usbCopy(selectedFolders.mapNotNull(folderDir) + state.files.filter { it.absolutePath in selectedFiles }) },
+            usbFirst = selectedFolders.isNotEmpty(),
             onBackground = {
                 state.files.firstOrNull { it.absolutePath in selectedFiles }?.let(onSetBackground)
                 stopSelecting()
