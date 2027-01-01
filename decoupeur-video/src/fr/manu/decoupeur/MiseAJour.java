@@ -1,11 +1,14 @@
 package fr.manu.decoupeur;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -13,9 +16,12 @@ import android.os.SystemClock;
 import org.json.JSONException;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -33,9 +39,10 @@ final class MiseAJour {
 
     // Gardé tant que l'application vit, même si l'écran est recréé.
     static int etat = REPOS;
-    static String message = "";
+    static String message = "", souci = "";
     static Version dispo;
     static Runnable quand;
+    private static WeakReference<Activity> demandeur;
     private static boolean occupe;
     private static long derniere;
     private static final Handler ui = new Handler(Looper.getMainLooper());
@@ -145,10 +152,60 @@ final class MiseAJour {
         a.startActivity(new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + a.getPackageName())));
     }
 
-    static void installer(Activity a) {
+    /**
+     * L'application donne elle-même le fichier à Android (« session » d'installation) : aucune autre appli, comme Fichiers,
+     * ne s'en mêle. Android répond à RetourInstallation, qui ouvre sa fenêtre de confirmation.
+     */
+    static void installer(Activity a) throws IOException {
+        PackageInstaller p = a.getPackageManager().getPackageInstaller();
+        // une demande laissée en plan ne doit pas bloquer la suivante
+        for (PackageInstaller.SessionInfo s : p.getMySessions()) try { p.abandonSession(s.getSessionId()); } catch (RuntimeException e) { /* déjà finie */ }
+        souci = "";
+        demandeur = new WeakReference<Activity>(a);
+        File f = fichier(a);
+        PackageInstaller.SessionParams q = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        q.setAppPackageName(a.getPackageName());
+        q.setSize(f.length());
+        int n = p.createSession(q);
+        PackageInstaller.Session s = p.openSession(n);
+        boolean parti = false;
+        try {
+            OutputStream o = s.openWrite("maj.apk", 0, f.length());
+            try {
+                FileInputStream e = new FileInputStream(f);
+                try { byte[] b = new byte[65536]; for (int k; (k = e.read(b)) > 0; ) o.write(b, 0, k); } finally { e.close(); }
+                s.fsync(o);
+            } finally { o.close(); }
+            int modifiable = Build.VERSION.SDK_INT >= 31 ? 1 << 25 : 0; // FLAG_MUTABLE : Android y ajoute sa réponse
+            s.commit(PendingIntent.getBroadcast(a, n, new Intent(a, RetourInstallation.class), PendingIntent.FLAG_UPDATE_CURRENT | modifiable).getIntentSender());
+            parti = true;
+        } finally { if (!parti) s.abandon(); s.close(); }
+    }
+
+    /** Secours, si Android refuse la session : l'ancienne façon, par l'appli qui ouvre les .apk sur ce téléphone. */
+    static void installerAutrement(Activity a) {
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(Uri.parse("content://" + Partage.AUTORITE + "/" + fichier(a).getName()), Partage.TYPE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         a.startActivity(i);
+    }
+
+    /** La réponse d'Android : demande de confirmation, abandon ou refus. (Réussie, l'application est fermée par Android.) */
+    static void reponse(Context c, Intent r) {
+        int e = r.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (e == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent i = r.getParcelableExtra(Intent.EXTRA_INTENT);
+            Activity a = demandeur == null ? null : demandeur.get();
+            if (i == null) return;
+            if (a != null && !a.isFinishing() && !a.isDestroyed()) a.startActivity(i);
+            else c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
+        if (e == PackageInstaller.STATUS_SUCCESS) return;
+        String m = r.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+        souci = e == PackageInstaller.STATUS_FAILURE_ABORTED ? "L'installation n'a pas été confirmée. Tu peux recommencer quand tu veux."
+                : e == PackageInstaller.STATUS_FAILURE_STORAGE ? "Il n'y a plus assez de place sur le téléphone."
+                : "Android a refusé l'installation (" + (m == null ? "code " + e : m) + "). Dis-le à Claude.";
+        if (quand != null) quand.run();
     }
 }

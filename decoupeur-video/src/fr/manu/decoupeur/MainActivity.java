@@ -757,7 +757,8 @@ public final class MainActivity extends Activity {
         else if (neuve) {
             t.append("La version ").append(MiseAJour.dispo.nom).append(" du ").append(MiseAJour.dispo.date).append(" est prête.");
             if (!MiseAJour.dispo.nouveautes.isEmpty()) t.append("\n\n").append(MiseAJour.dispo.nouveautes.get(0));
-            t.append("\n\nAndroid te demandera de confirmer. Ta fiche est gardée.");
+            t.append("\n\nAndroid te demandera de confirmer, puis fermera l'application : rouvre-la ensuite. Ta fiche est gardée.");
+            if (!MiseAJour.souci.isEmpty()) t.append("\n\n").append(MiseAJour.souci);
         } else t.append("Appuie sur le bouton pour chercher une nouvelle version.");
         majEtat.setText(t);
         boolean attend = e == MiseAJour.CHERCHE || e == MiseAJour.TELECHARGE;
@@ -804,7 +805,8 @@ public final class MainActivity extends Activity {
                     } }).show();
             return;
         }
-        try { MiseAJour.installer(this); }
+        try { MiseAJour.installer(this); return; } catch (IOException e) { /* secours ci-dessous */ } catch (RuntimeException e) { /* idem */ }
+        try { MiseAJour.installerAutrement(this); }
         catch (RuntimeException e) { new AlertDialog.Builder(this).setMessage("Android n'a pas ouvert l'installation (" + e.getClass().getSimpleName() + "). Dis-le à Claude.").setPositiveButton("Fermer", null).show(); }
     }
 
