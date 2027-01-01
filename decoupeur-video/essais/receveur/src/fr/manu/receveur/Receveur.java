@@ -18,7 +18,7 @@ public final class Receveur extends Activity {
         ArrayList<Uri> u = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
         if (Intent.ACTION_SEND.equals(i.getAction())) { u = new ArrayList<Uri>(); u.add((Uri) i.getParcelableExtra(Intent.EXTRA_STREAM)); }
         int lus = 0;
-        for (Uri x : u) try { InputStream f = getContentResolver().openInputStream(x); if (f.read() == 'P') lus++; f.close(); } catch (Exception e) { Log.i("RECU", "illisible " + e); }
+        for (Uri x : u) try { InputStream f = getContentResolver().openInputStream(x); if (f.read() >= 0) lus++; f.close(); } catch (Exception e) { Log.i("RECU", "illisible " + e); }
         String m = String.valueOf(i.getStringExtra(Intent.EXTRA_TEXT));
         Log.i("RECU", "DEBUT fichiers=" + u.size() + " lus=" + lus);
         for (String l : m.split("\n")) Log.i("RECU", "| " + l);

@@ -47,7 +47,24 @@ jobs:
           sed -i 's#CLAUDE = "com.anthropic.claude"#CLAUDE = "fr.manu.receveur"#' src/fr/manu/decoupeur/MainActivity.java
           sed -i 's#com.anthropic.claude#fr.manu.receveur#' AndroidManifest.xml
           grep -c 'CLAUDE = "fr.manu.receveur"' src/fr/manu/decoupeur/MainActivity.java
+          # de fausses images, données par un petit fournisseur ajouté à cette copie
+          mkdir -p /tmp/images
+          video() { ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=$3:rate=15" -f lavfi -i "sine=frequency=440" -t 2 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -metadata creation_time="$2" "/tmp/images/$1.mp4"; }
+          video DJI_20261230120649_0104_D "2026-12-30T11:06:49Z" 1920x1080
+          video VID_20261230_120646 "2026-12-30T11:06:46Z" 1280x720
+          video VID_20261230_121133 "2026-12-30T11:11:33Z" 720x1280
+          video DJI_20261230121253_0105_D "2026-12-30T11:12:53Z" 1920x1080
+          video DJI_20261230121418_0106_D "2026-12-30T11:14:18Z" 1920x1080
+          video DJI_20261230125402_0111_D "2026-12-30T11:54:02Z" 1920x1080
+          video DJI_20261230130000_0112_D "2026-12-30T12:00:00Z" 1920x1080
+          for v in 25_42 29_20; do ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=300" -t 2 "/tmp/images/cartesia_2026-12-31T09_${v}Z.wav"; done
+          convert -size 1200x900 plasma: /tmp/images/IMG_20261230_123000.jpg
+          sed -i 's#mkdir -p $T/gen $T/cl $T/assets#mkdir -p $T/gen $T/cl $T/assets; cp -r /tmp/images $T/assets/essai#' build.sh
+          grep -c 'cp -r /tmp/images' build.sh
+          cp essais/controle/app/FichiersEssai.java src/fr/manu/decoupeur/
+          sed -i 's#</application>#<provider android:name=".FichiersEssai" android:authorities="fr.manu.fichiers" android:exported="false" android:grantUriPermissions="true"/></application>#' AndroidManifest.xml
           bash build.sh && cp DecoupeurVideo.apk /tmp/essai.apk
+          bash essais/controle/build.sh /tmp/controle.apk
           bash essais/receveur/build.sh /tmp/receveur.apk
 
       - name: Accélération du téléphone simulé
@@ -67,4 +84,4 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: adb install /tmp/receveur.apk && python3 decoupeur-video/essais/essai.py "$VERSION"
+          script: python3 decoupeur-video/essais/controle/controle.py && python3 decoupeur-video/essais/essai.py "$VERSION" court
