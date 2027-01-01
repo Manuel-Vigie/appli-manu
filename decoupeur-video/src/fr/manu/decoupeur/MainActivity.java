@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
     private static final String DOSSIER = "Decoupeur";
     private static final Uri TELECHARGEMENTS = Uri.parse("content://media/external/downloads");
     private static final Uri VIDEOS = Uri.parse("content://media/external/video/media");
-    private static final long[] PARTIES = {100_000_000L, 200_000_000L, 400_000_000L};
+    private static final long[] PARTIES = {25_000_000L, 100_000_000L, 200_000_000L, 400_000_000L};
     private static final int[] DEBITS = {0, 16_000_000, 8_000_000};
 
     private float d;
@@ -357,7 +357,7 @@ public final class MainActivity extends Activity {
         ajouter(c, bc, 12);
 
         ajouter(c, texte("Taille maximale d'une partie", 17, NOIR, true), 20);
-        partie = new Choix(borne(pr.getInt("c_partie", 1), 3), "100 Mo", "200 Mo", "400 Mo");
+        partie = new Choix(borne(pr.getInt("c_partie2", 0), 4), "25 Mo (pour le chat)", "100 Mo", "200 Mo", "400 Mo");
         ajouter(c, partie, 8);
 
         resume = texte("", 16, GRIS, false);
