@@ -129,6 +129,7 @@ public final class Essai extends Instrumentation {
     }
 
     /** Rend ces fichiers comme si la personne les avait cochés dans la fenêtre d'Android. */
+    boolean lecture;
     boolean choisir(String motif, String type, String... noms) throws Exception {
         IntentFilter f = new IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
         f.addCategory(Intent.CATEGORY_OPENABLE);
@@ -140,7 +141,8 @@ public final class Essai extends Instrumentation {
         ActivityMonitor m = new ActivityMonitor(f, new ActivityResult(Activity.RESULT_OK, r), true);
         addMonitor(m);
         boolean t = toucher(motif);
-        attendre(new Test() { public boolean ok() { return false; } }, 1);
+        lecture = false;
+        for (int i = 0; i < 60; i++) { try { if (vu("etat") && texte("etat").startsWith("Lecture")) lecture = true; } catch (Exception e) { } dormir(20); }
         int h = m.getHits();
         removeMonitor(m);
         return t && h == 1;
@@ -153,24 +155,18 @@ public final class Essai extends Instrumentation {
     }
     String voix() throws Exception { StringBuilder b = new StringBuilder(); for (Object u : liste("voix")) b.append(((Uri) u).getLastPathSegment()).append(' '); return b.toString().trim(); }
 
-    void etape(int n, boolean ouvrir) throws Exception {
-        boolean[] o = (boolean[]) champ("ouverte");
-        if (o[n - 1] != ouvrir) toucher("^[▶▼] " + n + " · ");
-    }
-    /** Une étape repliée (▶) ne doit rien montrer en dessous. */
+    Object pas(int n) throws Exception { return ((Object[]) champ("pas"))[n - 1]; }
+    Object de(Object o, String n) throws Exception { Field f = o.getClass().getDeclaredField(n); f.setAccessible(true); return f.get(o); }
+    void etape(int n, boolean ouvrir) throws Exception { if ((Boolean) de(pas(n), "ouverte") != ouvrir) toucher("^" + n + " · "); }
+    /** Une étape repliée ne montre rien, et son titre dit où on en est. */
     void repli(String quand) throws Exception {
-        final StringBuilder b = new StringBuilder();
-        final boolean[] o = (boolean[]) champ("ouverte");
-        runOnMainSync(new Runnable() { public void run() { try {
-            LinearLayout c = (LinearLayout) champ("colonne");
-            for (int i = 0; i < 5; i++) {
-                if (o[i]) continue;
-                View h = (View) champ("etape" + (i + 1));
-                int de = c.indexOfChild(h) + 1, a = i < 4 ? c.indexOfChild((View) champ("etape" + (i + 2))) : c.getChildCount();
-                for (int k = de; k < a; k++) { View v = c.getChildAt(k); if (v.getVisibility() == View.VISIBLE && v.getHeight() > 0) b.append("étape ").append(i + 1).append(" repliée mais visible : ").append(v instanceof TextView ? ((TextView) v).getText().toString().split("\n")[0] : v.getClass().getSimpleName()).append(" ; "); }
-            }
-        } catch (Exception e) { b.append(e); } } });
-        verifier("repli correct, " + quand, b.length() == 0, b.toString());
+        StringBuilder b = new StringBuilder(), t = new StringBuilder();
+        for (int i = 1; i <= 5; i++) {
+            Object e = pas(i);
+            if (((View) de(e, "corps")).isShown() != ((Boolean) de(e, "ouverte") && ((View) e).isShown())) b.append("étape ").append(i).append(" ; ");
+            t.append(((View) e).isShown() ? i + "=" + ((TextView) de(e, "sous")).getText() + " ; " : i + " cachée ; ");
+        }
+        verifier("repli correct, " + quand, b.length() == 0, b + "" + t);
     }
 
     int recus; String message = "";
@@ -221,19 +217,18 @@ public final class Essai extends Instrumentation {
         page("depart");
         ecran("depart_ecran");
         repli("au premier démarrage");
+        verifier("au départ, seule l'étape 1 se voit", ((View) pas(1)).isShown() && !((View) pas(2)).isShown() && !((View) pas(5)).isShown(), "");
 
         // ---- vidéos
         etape(1, true);
-        page("etape1_ouverte");
         verifier("le bouton des vidéos ouvre la fenêtre et rend 3 vidéos", choisir("^Choisir des vidéos$", "video/*", "DJI_20261230125402_0111_D.mp4", "VID_20261230_120646.mp4", "DJI_20261230120649_0104_D.mp4"), "");
-        verifier("pendant la lecture, le message « Lecture des vidéos » se voit", vu("etat"), "texte : " + texte("etat"));
+        verifier("pendant la lecture, le message « Lecture des vidéos » se voit", lecture, "");
         libre(60); dormir(500);
-        verifier("trois vidéos choisies", liste("videos").size() == 3, noms("videos"));
         verifier("rangées par heure de prise", noms("videos").equals("VID_20261230_120646.mp4 DJI_20261230120649_0104_D.mp4 DJI_20261230125402_0111_D.mp4"), noms("videos"));
         repli("après l'ajout de vidéos");
+        verifier("les 5 étapes se voient", ((View) pas(5)).isShown(), "");
         toucher("Vidéos choisies");
         page("videos_choisies");
-        // ordre à la main
         toucher("^Descendre VID_20261230_120646");
         String ordre = noms("videos");
         verifier("▼ descend la vidéo", ordre.startsWith("DJI_20261230120649_0104_D.mp4 VID"), ordre);
@@ -242,16 +237,13 @@ public final class Essai extends Instrumentation {
         repli("à la réouverture");
 
         // ---- préparation en 1080p
-        etape(4, true);
-        page("etape4_avant");
         long t = System.nanoTime();
         verifier("préparation de 3 vidéos en 1080p", preparer(240), (System.nanoTime() - t) / 1000000000L + " s ; " + texte("etat"));
         verifier("trois .zip prêts", appelListe("lister") == 3, appelListe("lister") + " ; " + texte("resultat"));
-        verifierVideo();
-        page("etape4_apres");
-        etape(4, false);
-        repli("étape 4 refermée après la préparation");
-        page("etape4_refermee");
+        verifierVideo("DJI_20261230120649", 1920);
+        verifier("après la préparation, l'étape 5 s'ouvre", (Boolean) de(pas(5), "ouverte") && vu("envoyer"), "");
+        ecran("apres_preparation");
+        repli("après la préparation");
 
         // ---- pause
         etape(1, true);
@@ -259,11 +251,12 @@ public final class Essai extends Instrumentation {
         verifier("la pause est expliquée", bouton("Compris", 8), "");
         relancer();
         verifier("le film est en pause à la réouverture", vu("blocPause") && liste("videos").size() == 3, noms("videos"));
+        page("pause");
         etape(5, true);
         toucher("^Rajouter des vidéos ou des photos$");
-        dormir(600);
+        dormir(900);
         verifier("« Rajouter » mène à un bouton d'ajout visible", vu("choisir"), "");
-        etape(1, true);
+        ecran("rajouter");
         verifier("ajout de 3 vidéos après la pause", choisir("^Ajouter des vidéos$", "video/*", "VID_20261230_121133.mp4", "DJI_20261230121418_0106_D.mp4", "DJI_20261230121253_0105_D.mp4"), "");
         libre(60); dormir(500);
         verifier("six vidéos", liste("videos").size() == 6, noms("videos"));
@@ -274,106 +267,152 @@ public final class Essai extends Instrumentation {
         verifier("sept fichiers, sans refaire les premiers", appelListe("lister") == 7, texte("resultat"));
 
         // ---- voix, cochées dans le désordre comme le fait la fenêtre d'Android (la plus récente d'abord)
-        etape(4, false);
         etape(2, true);
-        page("etape2");
         verifier("ajout de 2 fichiers audio", choisir("^Ajouter la voix", "audio/*", "cartesia_2026-12-31T09_29_20Z.wav", "cartesia_2026-12-31T09_25_42Z.wav"), voix());
-        verifier("les voix sont rangées par heure, comme les vidéos", voix().startsWith("cartesia_2026-12-31T09_25"), voix());
+        verifier("les voix sont rangées par heure", voix().startsWith("cartesia_2026-12-31T09_25"), voix());
+        toucher("^Descendre la voix 1$");
+        verifier("▼ descend la voix", voix().startsWith("cartesia_2026-12-31T09_29"), voix());
+        toucher("^Monter la voix 2$");
         repli("après l'ajout de la voix");
         page("etape2_voix");
-        etape(3, true);
+        etape(2, false); etape(3, true);
         page("etape3");
-        etape(2, false); etape(3, false); etape(4, true); etape(5, true);
+        etape(3, false); etape(1, false); etape(4, true); etape(5, true);
         page("avant_envoi");
-        int nb = 7;
 
         // ---- envoi 1
         verifier("bouton de l'envoi 1", toucher("^Envoyer à Claude : envoi 1 sur 2"), texte("envoyer"));
         verifier("la fiche incomplète est signalée", fenetre("La fiche n'est pas complète", 5), "");
-        ecran("fiche_incomplete");
         bouton("Envoyer quand même", 5);
         ecran("envoi1");
         bouton("Envoyer", 5);
         boolean r = recu();
         verifier("l'envoi 1 arrive, tous les fichiers lisibles", r && recus == 4, recus + " fichiers");
-        dire("MESSAGE1 " + message.replace("\n", " ¶ "));
-        verifier("le message 1 tient compte de la voix déjà jointe", !message.contains("Écris-moi son texte"), "il demande encore d'écrire le texte et d'attendre l'audio");
-        verifier("le message donne l'ordre choisi pour les vidéos", message.contains("0104") && message.contains("120646"), "l'ordre ▲ ▼ n'est écrit nulle part");
+        dire("MESSAGE1 " + message.substring(Math.max(0, message.indexOf("LA VOIX DU FILM"))).replace("\n", " ¶ "));
+        verifier("le message 1 tient compte de la voix déjà prête", !message.contains("Écris-moi son texte") && message.contains("LA VOIX DU FILM") && message.contains("1. cartesia_2026-12-31T09_25_42Z.wav ; 2. cartesia_2026-12-31T09_29_20Z.wav") && message.contains("dernier envoi"), "");
+        int o = message.indexOf("L'ORDRE DES VIDÉOS");
+        verifier("le message donne l'ordre choisi pour les vidéos", o > 0 && message.indexOf("0104", o) < message.indexOf("120646", o) && message.indexOf("0104", o) > 0, "");
         bouton("Oui, c'est parti", 10);
-        page("apres_envoi1");
+        dormir(600);
+        verifier("après l'envoi 1, le mot de suite se voit", vu("etat") && texte("etat").startsWith("C'est noté"), texte("etat"));
+        ecran("apres_envoi1");
 
         // ---- envoi 2, d'abord raté
         toucher("^Envoyer à Claude : envoi 2 sur 2");
         bouton("Oui, tout est là", 6);
         r = recu();
         verifier("l'envoi 2 arrive avec les 2 voix", r && recus == 5, recus + " fichiers");
-        dire("MESSAGE2 " + message.replace("\n", " ¶ "));
         bouton("Non, à refaire", 10);
         toucher("^Envoyer à Claude : envoi 2 sur 2");
         bouton("Oui, tout est là", 6);
         r = recu();
-        verifier("après « Non, à refaire », les voix repartent aussi", r && recus == 5, recus + " fichiers au lieu de 5");
+        verifier("après « Non, à refaire », les voix repartent aussi", r && recus == 5, recus + " fichiers");
+        dire("MESSAGE2 " + message.replace("\n", " ¶ "));
+        verifier("le message 2 parle de la voix jointe", message.contains("Elle est jointe à ce message") && message.contains("C'est le dernier envoi"), "");
         bouton("Oui, c'est parti", 10);
         dormir(500);
-        verifier("tout est envoyé", appelListe("aEnvoyer") == 0, texte("resultat"));
+        verifier("tout est envoyé, voix comprise", appelListe("aEnvoyer") == 0 && appelListe("voixAEnvoyer") == 0, texte("resultat"));
+        etape(4, false); etape(5, false); etape(5, true);
+        verifier("après repli et dépli, pas de réglage ni de bouton en trop", !vu("blocParEnvoi") && !vu("envoyer") && !vu("relire") && vu("creer"), "");
         page("tout_envoye");
-        etape(4, false); etape(4, true); etape(5, false); etape(5, true);
-        verifier("après repli et dépli, pas de réglage ni de bouton en trop", !vu("blocParEnvoi") && !vu("envoyer") && !vu("relire"), "fichiers par envoi : " + vu("blocParEnvoi") + ", bouton envoyer : " + vu("envoyer") + ", relire : " + vu("relire"));
-        page("tout_envoye_rouvert");
+        relancer();
+        verifier("rouvert : toujours tout envoyé", appelListe("voixAEnvoyer") == 0, "");
 
-        // ---- créer le film
+        // ---- une ligne par vidéo
+        etape(5, true);
+        verifier("une ligne par vidéo", trouver("^Vidéo 0104 · 12:06$") != null && trouver("^Vidéo de 12:06:46$") != null && trouver("^Fichier 1 sur 1") == null, "");
+        toucher("^Vidéo 0104 · 12:06$");
+        verifier("un appui montre ses fichiers", trouver("^Fichier 1 sur 1") != null, "");
+        toucher("^Vidéo 0104 · 12:06$");
+
+        // ---- créer le film, sans puis avec une nouvelle voix
         toucher("^Tout est là : créer le film$");
-        if (fenetre("La voix n'est pas encore envoyée", 2)) { bouton("Compris", 3); toucher("^(Envoyer|Renvoyer) la voix à Claude$"); r = recu(); verifier("envoi de la voix seule", r && recus == 2, recus + ""); toucher("^Tout est là : créer le film$"); }
+        bouton("Créer le film", 5);
+        r = recu();
+        verifier("« Créer le film » arrive chez Claude", r && message.startsWith("Tout est là"), message);
+        etape(2, true);
+        toucher("^Retirer la voix 2$");
+        verifier("ajout d'une voix plus tard", choisir("^Ajouter un autre fichier audio$", "audio/*", "cartesia_2027-01-02T00_10_00Z.wav") && appelListe("voixAEnvoyer") == 1, voix());
+        etape(2, false); etape(5, true);
+        page("nouvelle_voix");
+        toucher("^Tout est là : créer le film$");
         ecran("creer_le_film");
         bouton("Créer le film", 5);
         r = recu();
-        verifier("« Créer le film » arrive chez Claude", r && message.contains("Tout est là"), message);
+        verifier("« Créer le film » emporte la nouvelle voix, et elle seule", r && recus == 1 && message.contains("1. cartesia_2026-12-31T09_25_42Z.wav ; 2. cartesia_2027-01-02T00_10_00Z.wav"), recus + " " + message);
+        bouton("Oui, c'est parti", 10);
+        dormir(500);
+        verifier("la nouvelle voix est notée envoyée", appelListe("voixAEnvoyer") == 0, texte("resultat"));
 
         // ---- supprimer les .zip
         toucher("^Supprimer les fichiers .zip$");
         bouton("Supprimer", 5);
         dormir(800);
         verifier("les .zip sont supprimés", appelListe("lister") == 0, "");
-        verifier("sans .zip, la voix et « Créer le film » restent accessibles", trouver("Renvoyer la voix|Envoyer la voix") != null && trouver("créer le film") != null, "");
+        verifier("sans .zip, la voix et « Créer le film » restent accessibles", vu("envoyerVoix") && vu("creer"), "");
         page("zip_supprimes");
 
-        // ---- annuler une préparation
+        // ---- annuler une préparation, étape 4 repliée : le bandeau reste là
         etape(1, true);
         choisir("^Ajouter des vidéos$", "video/*", "DJI_20261230130000_0112_D.mp4");
         libre(30); dormir(500);
-        etape(4, true);
+        etape(1, false); etape(4, true);
         toucher("^Préparer les fichiers$");
-        dormir(1200);
+        etape(4, false);
+        boolean vu = vu("etat") && vu("barre");
+        ecran("preparation_en_cours");
         toucher("^Annuler$");
-        verifier("annulation propre", libre(40) && appelListe("lister") == 0, texte("etat") + " ; restes : " + appelListe("lister"));
+        verifier("annulation propre, depuis le bandeau", vu && libre(40) && appelListe("lister") == 0, "bandeau visible : " + vu + " ; " + texte("etat"));
+        toucher("^OK$");
+        verifier("OK ferme le bandeau", !vu("blocEtat"), "");
 
         // ---- nouveau film
-        etape(5, true);
         toucher("^Commencer un nouveau film$");
         ecran("nouveau_film");
         bouton("Nouveau film", 5);
-        dormir(800);
-        verifier("nouveau film : vidéos et photos vidées", liste("videos").isEmpty() && liste("photos").isEmpty(), "");
-        verifier("nouveau film : la voix de l'ancien film est oubliée", liste("voix").isEmpty(), "reste : " + voix());
-        page("nouveau_film");
+        dormir(900);
+        verifier("nouveau film : tout est vidé, la voix aussi", liste("videos").isEmpty() && liste("photos").isEmpty() && liste("voix").isEmpty(), "reste : " + voix());
+        ecran("nouveau_film_pret");
         relancer();
-        verifier("nouveau film, rouvert : pas d'ancienne voix", liste("voix").isEmpty(), "reste : " + voix());
+        verifier("nouveau film, rouvert : rien de l'ancien", liste("voix").isEmpty() && liste("videos").isEmpty(), voix());
+
+        // ---- mise à jour depuis la 1.29 : des voix déjà envoyées le restent
+        getTargetContext().getSharedPreferences("voix", 0).edit().clear().putString("uris", "content://fr.manu.fichiers/cartesia_2026-12-31T09_25_42Z.wav").putBoolean("envoyee", true).commit();
+        relancer();
+        verifier("voix envoyée avec une version d'avant : reconnue", liste("voix").size() == 1 && appelListe("voixAEnvoyer") == 0, voix());
+        etape(2, true);
+        toucher("^Retirer la voix 1$");
+
+        // ---- une grosse vidéo en qualité d'origine : deux morceaux
+        etape(1, true);
+        choisir("^Choisir des vidéos$", "video/*", "DJI_20261230140000_0200_D.mp4");
+        libre(40); dormir(500);
+        etape(4, true);
+        toucher("^D'origine$");
+        verifier("grosse vidéo découpée en deux", preparer(120) && appelListe("lister") == 2, texte("resultat") + " " + texte("etat"));
+        verifierVideo("DJI_20261230140000", 1920);
+        toucher("^Vidéo 0200");
+        toucher("^Fichier 1 sur 2");
+        bouton("Déjà envoyé", 5);
+        dormir(500);
+        verifier("un fichier coché à la main : 1 sur 2", trouver("^1 sur 2 envoyés") != null, "");
+        page("grosse_video");
+        etape(4, true);
+        toucher("^1080p$");
 
         // ---- grands caractères
         shell("settings put system font_scale 1.3");
         dormir(1500);
         relancer();
-        for (int i = 1; i <= 1; i++) etape(i, true);
-        choisir("^Choisir des vidéos$", "video/*", "DJI_20261230125402_0111_D.mp4", "VID_20261230_120646.mp4");
-        libre(40); dormir(500);
         toucher("Vidéos choisies");
-        for (int i = 2; i <= 5; i++) etape(i, true);
+        for (int i = 1; i <= 5; i++) etape(i, true);
+        toucher("Vidéos choisies");
         page("grands_caracteres");
         shell("settings put system font_scale 1.0");
     }
 
     /** Recolle une vidéo préparée et vérifie qu'elle se lit. */
-    void verifierVideo() throws Exception {
+    void verifierVideo(String debut, int largeur) throws Exception {
         Method m = a.getClass().getDeclaredMethod("lister");
         m.setAccessible(true);
         File f = new File(getTargetContext().getCacheDir(), "recollee.mp4");
@@ -382,7 +421,7 @@ public final class Essai extends Instrumentation {
         for (Object p : (List<?>) m.invoke(a)) {
             Field fu = p.getClass().getDeclaredField("uri"), fn = p.getClass().getDeclaredField("nom");
             fu.setAccessible(true); fn.setAccessible(true);
-            if (!((String) fn.get(p)).startsWith("DJI_20261230120649")) continue;
+            if (!((String) fn.get(p)).startsWith(debut)) continue;
             n = (String) fn.get(p);
             ZipInputStream z = new ZipInputStream(getTargetContext().getContentResolver().openInputStream((Uri) fu.get(p)));
             z.getNextEntry();
@@ -396,6 +435,6 @@ public final class Essai extends Instrumentation {
         String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) + "x" + r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) + ", " + r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION) + " ms, " + f.length() + " octets";
         Bitmap b = r.getFrameAtTime(1000000);
         r.release();
-        verifier("la vidéo recollée se lit en 1920x1080", d.startsWith("1920x1080") && b != null, n + " : " + d);
+        verifier("la vidéo recollée se lit", d.startsWith(largeur + "x1080") && b != null, n + " : " + d);
     }
 }

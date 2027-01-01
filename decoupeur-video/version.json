@@ -1,17 +1,17 @@
 {
   "nom": "Découpeur vidéo (Android)",
-  "version": "1.30",
-  "code": 31,
+  "version": "1.31",
+  "code": 32,
   "date": "02/01/2027",
   "nouveautes": [
+    "1.31 : écran rangé en 5 étapes, une ligne par vidéo, messages toujours visibles en bas. L'ordre choisi est gardé et donné à Claude. Envois plus légers.",
     "1.30 : bouton « Tout est là : créer le film » quand tous les fichiers sont envoyés.",
     "1.29 : quand tous les fichiers sont partis, un bouton « Envoyer la voix à Claude » apparaît sous les fichiers audio.",
-    "1.28 : les fichiers audio s'affichent avec leur vrai nom, et non un numéro.",
-    "1.27 : plusieurs fichiers audio possibles, avec ▲ ▼ pour l'ordre. Ils partent tous ensemble avec le dernier envoi."
+    "1.28 : les fichiers audio s'affichent avec leur vrai nom, et non un numéro."
   ],
   "pastille": false,
   "fichiers": [],
   "apk": "DecoupeurVideo.apk",
-  "taille": 94886,
-  "sha256": "cfb0b5b7ad87d9e706ceda612b3ede0f00e50542c97074c4dea5f4e6b6cef570"
+  "taille": 98982,
+  "sha256": "83e97f5e746ea0231a0fca0726d85875fe0662ed3e9b8c9f3e43f84af72a9299"
 }

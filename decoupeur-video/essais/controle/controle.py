@@ -12,7 +12,7 @@ for f in ("/tmp/receveur.apk", "/tmp/essai.apk", "/tmp/controle.apk"):
     print(f, adb("install", "-r", f).strip())
 adb("logcat", "-c")
 try:
-    print(adb("shell", "am", "instrument", "-w", "fr.manu.essai/.Essai", t=1000).strip()[-1500:])
+    print(adb("shell", "am", "instrument", "-w", "fr.manu.essai/.Essai", t=1400).strip()[-1500:])
 except subprocess.TimeoutExpired:
     print("RATE trop long")
 for l in adb("logcat", "-d", "-v", "raw", "-s", "ESSAI").splitlines():

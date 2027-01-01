@@ -38,6 +38,12 @@ final class Etat {
     String choixVideos() { return p.getString("film_videos", ""); }
     String choixPhotos() { return p.getString("film_photos", ""); }
 
+    /** Vrai si la personne a changé l'ordre à la main : il est alors gardé, et donné à Claude. */
+    boolean ordreVideos() { return p.getBoolean("film_ordre_videos", false); }
+    void ordreVideos(boolean oui) { p.edit().putBoolean("film_ordre_videos", oui).apply(); }
+    boolean ordrePhotos() { return p.getBoolean("film_ordre_photos", false); }
+    void ordrePhotos(boolean oui) { p.edit().putBoolean("film_ordre_photos", oui).apply(); }
+
     // ---- préparé
 
     synchronized void prete(String cle, String reglage, String debut) { Map<String, String[]> m = table("prets"); m.put(cle, new String[]{cle, reglage, debut}); table("prets", m); }

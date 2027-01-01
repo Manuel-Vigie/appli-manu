@@ -57,6 +57,8 @@ jobs:
           video DJI_20261230121418_0106_D "2026-12-30T11:14:18Z" 1920x1080
           video DJI_20261230125402_0111_D "2026-12-30T11:54:02Z" 1920x1080
           video DJI_20261230130000_0112_D "2026-12-30T12:00:00Z" 1920x1080
+          ffmpeg -y -loglevel error -f lavfi -i "nullsrc=size=1920x1080:rate=10,geq=random(1)*255:128:128" -t 2 -c:v libx264 -preset ultrafast -b:v 130M -minrate 130M -maxrate 130M -bufsize 30M -pix_fmt yuv420p -movflags +faststart /tmp/images/DJI_20261230140000_0200_D.mp4; ls -l /tmp/images/DJI_20261230140000_0200_D.mp4
+          ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=500" -t 2 "/tmp/images/cartesia_2027-01-02T00_10_00Z.wav"
           for v in 25_42 29_20; do ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=300" -t 2 "/tmp/images/cartesia_2026-12-31T09_${v}Z.wav"; done
           convert -size 1200x900 plasma: /tmp/images/IMG_20261230_123000.jpg
           sed -i 's#mkdir -p $T/gen $T/cl $T/assets#mkdir -p $T/gen $T/cl $T/assets; cp -r /tmp/images $T/assets/essai#' build.sh

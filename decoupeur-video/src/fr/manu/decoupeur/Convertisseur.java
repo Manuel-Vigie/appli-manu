@@ -204,7 +204,7 @@ final class Convertisseur implements SurfaceTexture.OnFrameAvailableListener {
             f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             f.setInteger(MediaFormat.KEY_BIT_RATE, debit);
             f.setInteger(MediaFormat.KEY_FRAME_RATE, ips);
-            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2); // moins d'images complètes : plus net au même poids
             if (essai < 2) {
                 f.setInteger("color-standard", 1);
                 f.setInteger("color-range", 2);
