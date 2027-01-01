@@ -146,8 +146,14 @@ public final class MainActivity extends Activity {
         getSharedPreferences("voix", MODE_PRIVATE).edit().putString("uris", b.toString()).putBoolean("envoyee", envoyee).apply();
     }
 
-    private static String nomAudio(Uri u) {
-        String n = u.getLastPathSegment();
+    /** Le vrai nom du fichier audio (ex. cartesia_….wav), et non un identifiant. */
+    private String nomAudio(Uri u) {
+        String n = null;
+        try {
+            Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (c != null) { try { if (c.moveToFirst()) n = c.getString(0); } finally { c.close(); } }
+        } catch (RuntimeException e) { /* nom inconnu : on garde un nom générique */ }
+        if (n == null || n.length() == 0) n = u.getLastPathSegment();
         return n == null ? "fichier audio" : n;
     }
 
