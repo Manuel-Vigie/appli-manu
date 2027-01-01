@@ -285,6 +285,7 @@ public final class MainActivity extends Activity {
         voixTexte = texte("", 18, GRIS, false);
         ajouter(c, voixTexte, 4);
         envoyerVoix = bouton("Envoyer la voix à Claude", BLANC, NOIR);
+        envoyerVoix.setVisibility(View.GONE);
         ajouter(c, envoyerVoix, 12);
         String gardee = getSharedPreferences("voix", MODE_PRIVATE).getString("uri", null);
         if (gardee != null) voix = Uri.parse(gardee);
@@ -903,7 +904,7 @@ public final class MainActivity extends Activity {
             if (res != RESULT_OK || i == null || i.getData() == null || enCours) return;
             voix = i.getData();
             try { getContentResolver().takePersistableUriPermission(voix, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (RuntimeException e) { /* gardé tant que l'appli reste ouverte */ }
-            getSharedPreferences("voix", MODE_PRIVATE).edit().putString("uri", voix.toString()).apply();
+            getSharedPreferences("voix", MODE_PRIVATE).edit().putString("uri", voix.toString()).putBoolean("envoyee", false).apply();
             montrerVoix();
             return;
         }
@@ -1618,9 +1619,13 @@ public final class MainActivity extends Activity {
         l = new ArrayList<Partie>(unSeul ? l.subList(0, 1) : prochainLot(l));
         ArrayList<Uri> u = new ArrayList<Uri>();
         for (Partie p : l) u.add(p.uri);
+        // La voix part avec le dernier envoi, une seule fois, sans bouton séparé.
+        final boolean avecVoix = voix != null && fin && !unSeul && !getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
+        if (avecVoix) u.add(voix);
         String m;
         if (unSeul) m = "Essai d'envoi depuis l'appli Découpeur vidéo : voici un seul fichier, " + l.get(0).nom + ". Vérifie qu'il est arrivé entier : il doit faire exactement " + l.get(0).taille + " octets.";
         else m = composer(l, k, k - 1 + lots, fin);
+        if (avecVoix) m += "\n\nLa voix du film est jointe à cet envoi, en fichier audio. Tu as maintenant tous les fichiers : vérifie qu'ils sont arrivés entiers, puis fais le film complet avec la voix.";
         Intent i;
         if (u.size() == 1) { i = new Intent(Intent.ACTION_SEND); i.putExtra(Intent.EXTRA_STREAM, u.get(0)); }
         else { i = new Intent(Intent.ACTION_SEND_MULTIPLE); i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, u); }
@@ -1630,12 +1635,13 @@ public final class MainActivity extends Activity {
         i.setClipData(c);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         i.setPackage(CLAUDE);
-        String[] types = {"application/zip", "*/*"};
+        String[] types = avecVoix ? new String[]{"*/*"} : new String[]{"application/zip", "*/*"};
         for (String t : types) {
             i.setType(t);
             try {
                 startActivity(i);
                 if (!unSeul) { film.pause(false); dessinerPause(); film.suitePrevue(!fin); film.partis(noms(l)); }
+                if (avecVoix) getSharedPreferences("voix", MODE_PRIVATE).edit().putBoolean("envoyee", true).apply();
                 return;
             }
             catch (ActivityNotFoundException e) { /* on essaie le type suivant */ }
