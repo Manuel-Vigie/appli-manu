@@ -338,7 +338,7 @@ public final class MainActivity extends Activity {
         ajouter(c, aide, 6);
         blocParEnvoi = new LinearLayout(this);
         blocParEnvoi.setOrientation(LinearLayout.VERTICAL);
-        parEnvoi = choixFilm(blocParEnvoi, "Fichiers par envoi, au plus", "par_envoi", 1, new String[]{"5", "10", "20"});
+        parEnvoi = choixFilm(blocParEnvoi, "Fichiers par envoi, au plus", "par_envoi", 0, new String[]{"5", "10", "20"});
         parEnvoi.quand = new Runnable() { @Override public void run() { montrerParties(); } };
         ajouter(c, blocParEnvoi, 0);
         fichiersEnvoi = new LinearLayout(this);
