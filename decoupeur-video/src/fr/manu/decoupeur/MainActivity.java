@@ -971,6 +971,7 @@ public final class MainActivity extends Activity {
             try { getContentResolver().takePersistableUriPermission(voix, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (RuntimeException e) { /* gardé tant que l'appli reste ouverte */ }
             getSharedPreferences("voix", MODE_PRIVATE).edit().putString("uri", voix.toString()).putBoolean("envoyee", false).apply();
             montrerVoix();
+            dessinerListe();
             return;
         }
         if ((req != 1 && req != 2) || res != RESULT_OK || i == null || enCours) return;
@@ -1261,6 +1262,25 @@ public final class MainActivity extends Activity {
             r.setFocusable(true);
             r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); enHaut(); } });
             ajouter(liste, r, i == 0 ? 0 : 8);
+        }
+        if (voix != null) {
+            // La voix figure dans la liste, en rouge, avec le même voyant que les vidéos une fois envoyée.
+            boolean envoyee = getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            GradientDrawable f = new GradientDrawable();
+            f.setColor(BLANC);
+            f.setCornerRadius(px(6));
+            f.setStroke(px(2), ROUGE);
+            r.setBackground(f);
+            r.setPadding(px(14), px(10), px(14), px(10));
+            if (envoyee) { LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(px(26), px(26)); q.rightMargin = px(12); r.addView(voyant(true), q); }
+            LinearLayout t = new LinearLayout(this);
+            t.setOrientation(LinearLayout.VERTICAL);
+            t.addView(texte("Voix : " + voix.getLastPathSegment(), 21, ROUGE, true));
+            t.addView(texte(envoyee ? "Envoyée" : "Partira avec le dernier envoi", 18, envoyee ? VERT : ROUGE, true));
+            r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            ajouter(liste, r, videos.isEmpty() ? 0 : 8);
         }
         Video a = videos.isEmpty() ? null : videos.get(actif);
         apercu.image(a == null ? null : a.img);
@@ -1708,7 +1728,7 @@ public final class MainActivity extends Activity {
             try {
                 startActivity(i);
                 if (!unSeul) { film.pause(false); dessinerPause(); film.suitePrevue(!fin); film.partis(noms(l)); }
-                if (avecVoix) getSharedPreferences("voix", MODE_PRIVATE).edit().putBoolean("envoyee", true).apply();
+                if (avecVoix) { getSharedPreferences("voix", MODE_PRIVATE).edit().putBoolean("envoyee", true).apply(); dessinerListe(); }
                 return;
             }
             catch (ActivityNotFoundException e) { /* on essaie le type suivant */ }
