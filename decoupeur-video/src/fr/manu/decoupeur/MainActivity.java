@@ -89,6 +89,28 @@ public final class MainActivity extends Activity {
 
     private static final String CLAUDE = "com.anthropic.claude";
 
+    /** La voix du film, fichier audio gardé entre deux ouvertures de l'appli. */
+    private Uri voix;
+    private TextView choisirVoix, envoyerVoix;
+    private TextView voixTexte;
+
+    private void montrerVoix() {
+        voixTexte.setText(voix == null ? "Aucune voix ajoutée." : "Voix ajoutée : " + voix.getLastPathSegment());
+        envoyerVoix.setEnabled(voix != null);
+    }
+
+    private void envoyerLaVoix() {
+        if (enCours || voix == null) return;
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("audio/*");
+        i.putExtra(Intent.EXTRA_STREAM, voix);
+        i.putExtra(Intent.EXTRA_TEXT, "Voici la voix du film, en fichier audio. Ne commence pas encore le montage : les vidéos et les photos arrivent en plusieurs envois, et je te dirai quand c'est le dernier.");
+        i.setClipData(ClipData.newRawUri("Voix", voix));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setPackage(CLAUDE);
+        try { startActivity(i); } catch (RuntimeException e) { etat.setText("Impossible d'ouvrir Claude pour envoyer la voix."); }
+    }
+
     private static final class Video {
         Uri uri; String nom; long taille, duree, heure; int l, h; Bitmap img; float pos = 0.5f;
     }
@@ -258,6 +280,15 @@ public final class MainActivity extends Activity {
         ajouter(c, grille, 8);
         choisirPhotos = bouton("Choisir des photos", BLANC, NOIR);
         ajouter(c, choisirPhotos, 12);
+        choisirVoix = bouton("Ajouter la voix (fichier audio)", BLANC, NOIR);
+        ajouter(c, choisirVoix, 12);
+        voixTexte = texte("", 18, GRIS, false);
+        ajouter(c, voixTexte, 4);
+        envoyerVoix = bouton("Envoyer la voix à Claude", BLANC, NOIR);
+        ajouter(c, envoyerVoix, 12);
+        String gardee = getSharedPreferences("voix", MODE_PRIVATE).getString("uri", null);
+        if (gardee != null) voix = Uri.parse(gardee);
+        montrerVoix();
         viderPhotos = bouton("Retirer toutes les photos", BLANC, ROUGE);
         ajouter(c, viderPhotos, 12);
         mettrePause = bouton("Mettre en pause", BLANC, NOIR);
@@ -382,6 +413,8 @@ public final class MainActivity extends Activity {
 
         choisir.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("video/*", 1); } });
         choisirPhotos.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("image/*", 2); } });
+        choisirVoix.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("audio/*", 3); } });
+        envoyerVoix.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { envoyerLaVoix(); } });
         viderPhotos.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (enCours) return; for (Photo p : new ArrayList<Photo>(photos)) retirer(p); } });
         lancer.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (enCours) { annule = true; etat.setText("Annulation…"); } else demarrer(); } });
         relire.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { montrerMessage(); } });
@@ -865,6 +898,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent i) {
         super.onActivityResult(req, res, i);
+        if (req == 3) {
+            if (res != RESULT_OK || i == null || i.getData() == null || enCours) return;
+            voix = i.getData();
+            try { getContentResolver().takePersistableUriPermission(voix, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (RuntimeException e) { /* gardé tant que l'appli reste ouverte */ }
+            getSharedPreferences("voix", MODE_PRIVATE).edit().putString("uri", voix.toString()).apply();
+            montrerVoix();
+            return;
+        }
         if ((req != 1 && req != 2) || res != RESULT_OK || i == null || enCours) return;
         final List<Uri> u = new ArrayList<Uri>();
         if (i.getClipData() != null) for (int k = 0; k < i.getClipData().getItemCount(); k++) u.add(i.getClipData().getItemAt(k).getUri());

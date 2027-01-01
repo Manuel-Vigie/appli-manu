@@ -1,17 +1,17 @@
 {
   "nom": "Découpeur vidéo (Android)",
-  "version": "1.12",
-  "code": 13,
+  "version": "1.13",
+  "code": 14,
   "date": "01/01/2027",
   "nouveautes": [
+    "1.13 : on peut ajouter le fichier audio de la voix et l'envoyer à Claude, pour faire un film complet.",
     "1.12 : les boutons ▲ ▼ et Retirer passent sous le nom de la vidéo, pour lire le nom en entier.",
     "1.11 : les vidéos et les photos se rangent toutes seules selon leur date et leur heure de prise de vue.",
-    "1.10 : ▲ ▼ pour ranger les vidéos, Monter et Descendre pour les photos, et des noms plus gros.",
-    "1.8 : présente un village visité ce jour-là, mets le film en pause pour ajouter d'autres vidéos, envoie tout en plusieurs fois, avec un voyant vert ✓ sur ce qui est parti."
+    "1.10 : ▲ ▼ pour ranger les vidéos, Monter et Descendre pour les photos, et des noms plus gros."
   ],
   "pastille": false,
   "fichiers": [],
   "apk": "DecoupeurVideo.apk",
   "taille": 90790,
-  "sha256": "09779554248d3bbe8cdbfaf5293a58f427498e99879e7afbf1d8030732206a7e"
+  "sha256": "2db008d0720cc447fb1911635eb9e40d964e219c674e379f54530315b409b465"
 }
