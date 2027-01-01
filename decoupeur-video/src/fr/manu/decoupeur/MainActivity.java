@@ -58,7 +58,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class MainActivity extends Activity {
-    private static final int NOIR = 0xFF171412, ROUGE = 0xFFC4122B, GRIS = 0xFF5E5651, BLANC = 0xFFFFFFFF, VERT = 0xFF1B7A3D;
+    private static final int NOIR = 0xFF171412, ROUGE = 0xFFC4122B, GRIS = 0xFF5E5651, BLANC = 0xFFFFFFFF, VERT = 0xFF1B7A3D, FOND = 0xFFF4F1EE;
     private static final String DOSSIER = "Decoupeur";
     private static final Uri TELECHARGEMENTS = Uri.parse("content://media/external/downloads");
     private static final Uri VIDEOS = Uri.parse("content://media/external/video/media");
@@ -134,6 +134,8 @@ public final class MainActivity extends Activity {
 
     private void montrerVoix() {
         voixTexte.setText(voix == null ? "Aucune voix ajoutée." : "Voix ajoutée : " + voix.getLastPathSegment());
+        voixTexte.setTextColor(voix == null ? GRIS : ROUGE);
+        voixTexte.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         envoyerVoix.setEnabled(voix != null);
     }
 
@@ -237,7 +239,7 @@ public final class MainActivity extends Activity {
         GradientDrawable f = new GradientDrawable();
         f.setColor(fond);
         f.setCornerRadius(px(6));
-        if (fond == BLANC) f.setStroke(px(2), NOIR);
+        if (fond == BLANC) f.setStroke(px(2), couleur);
         v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888), f, null));
         v.setClickable(true);
         v.setFocusable(true);
@@ -258,8 +260,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(FOND);
         LinearLayout tete = new LinearLayout(this);
         tete.setOrientation(LinearLayout.VERTICAL);
+        tete.setBackgroundColor(BLANC);
         tete.setPadding(px(20), px(12), px(20), px(18));
         pastille = texte("", 15, GRIS, true);
         pastille.setGravity(Gravity.CENTER);
@@ -309,10 +313,10 @@ public final class MainActivity extends Activity {
         reprendre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { film.pause(false); dessinerPause(); } });
         blocPause = bs;
         ajouter(c, bs, 14);
-        videosTitre = texte("▶ Vidéos choisies", 21, NOIR, true);
+        videosTitre = entete("▶ Vidéos choisies", 20);
         ajouter(c, videosTitre, 18);
         ajouter(c, liste, 12);
-        etape1 = texte("1 · Choisir les vidéos et les photos", 21, NOIR, true);
+        etape1 = entete("1 · Choisir les vidéos et les photos", 20);
         ajouter(c, etape1, 22);
         choisir = bouton("Choisir des vidéos", ROUGE, BLANC);
         ajouter(c, choisir, 12);
@@ -323,13 +327,13 @@ public final class MainActivity extends Activity {
         ajouter(c, grille, 8);
         choisirPhotos = bouton("Choisir des photos", BLANC, NOIR);
         ajouter(c, choisirPhotos, 12);
-        etape2 = texte("2 · La voix du film (facultatif)", 21, NOIR, true);
+        etape2 = entete("2 · La voix du film (facultatif)", 20);
         ajouter(c, etape2, 22);
-        choisirVoix = bouton("Ajouter la voix (fichier audio)", BLANC, NOIR);
+        choisirVoix = bouton("Ajouter la voix (fichier audio)", BLANC, ROUGE);
         ajouter(c, choisirVoix, 12);
         voixTexte = texte("", 18, GRIS, false);
         ajouter(c, voixTexte, 4);
-        envoyerVoix = bouton("Envoyer la voix à Claude", BLANC, NOIR);
+        envoyerVoix = bouton("Envoyer la voix à Claude", ROUGE, BLANC);
         envoyerVoix.setVisibility(View.GONE);
         ajouter(c, envoyerVoix, 12);
         String gardee = getSharedPreferences("voix", MODE_PRIVATE).getString("uri", null);
@@ -436,7 +440,7 @@ public final class MainActivity extends Activity {
         essai = bouton("Essayer avec un seul fichier", BLANC, NOIR);
         essai.setVisibility(View.GONE);
         ajouter(c, essai, 16);
-        etape3 = texte("3 · Envoyer à Claude", 21, NOIR, true);
+        etape3 = entete("3 · Envoyer à Claude", 20);
         ajouter(c, etape3, 22);
         envoyer = bouton("Tout envoyer à Claude", ROUGE, BLANC);
         ajouter(c, envoyer, 12);
@@ -456,6 +460,7 @@ public final class MainActivity extends Activity {
         ScrollView s = new ScrollView(this);
         defile = s;
         s.setFillViewport(true);
+        s.setBackgroundColor(FOND);
         page.setFocusableInTouchMode(true);
         s.addView(page);
         setContentView(s);
@@ -590,7 +595,19 @@ public final class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- fiche du film
 
-    private TextView etape(String s) { return texte(s, 25, NOIR, true); }
+    private TextView etape(String s) { return entete(s, 20); }
+
+    /** Titre de section : une carte blanche bien délimitée, pour un écran rangé. */
+    private TextView entete(String s, int sp) {
+        TextView v = texte(s, sp, NOIR, true);
+        v.setPadding(px(14), px(12), px(14), px(12));
+        GradientDrawable f = new GradientDrawable();
+        f.setColor(BLANC);
+        f.setCornerRadius(px(8));
+        f.setStroke(px(1), 0xFFE2DBD6);
+        v.setBackground(f);
+        return v;
+    }
 
     private EditText champ(String exemple, int lignes) {
         EditText e = new EditText(this);
