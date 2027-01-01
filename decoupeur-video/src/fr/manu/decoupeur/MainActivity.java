@@ -90,14 +90,24 @@ public final class MainActivity extends Activity {
     private static final String CLAUDE = "com.anthropic.claude";
 
     private static final class Video {
-        Uri uri; String nom; long taille, duree; int l, h; Bitmap img; float pos = 0.5f;
+        Uri uri; String nom; long taille, duree, heure; int l, h; Bitmap img; float pos = 0.5f;
     }
     private static final class Partie {
         final Uri uri; final String nom; final long taille;
         Partie(Uri u, String n, long t) { uri = u; nom = n; taille = t; }
     }
 
-    private static final class Photo { Uri uri; Bitmap img; final Photos.Photo p = new Photos.Photo(); }
+    private static final class Photo { Uri uri; Bitmap img; long heure; final Photos.Photo p = new Photos.Photo(); }
+
+    /** Date et heure de prise de vue sous forme de nombre (AAAAMMJJHHMMSS) : d'abord la date donnée, sinon celle du nom du fichier. 0 si inconnue. */
+    private static long dateVers(String d, String nom) {
+        java.util.regex.Pattern pat = java.util.regex.Pattern.compile("(\\d{4})\\D?(\\d{2})\\D?(\\d{2})\\D?(\\d{2})\\D?(\\d{2})\\D?(\\d{2})");
+        java.util.regex.Matcher m = pat.matcher(d == null ? "" : d);
+        if (!m.find()) { m = java.util.regex.Pattern.compile("(\\d{8})[T_](\\d{6})").matcher(nom == null ? "" : nom); if (!m.find()) return 0; return Long.parseLong(m.group(1) + m.group(2)); }
+        return Long.parseLong(m.group(1) + m.group(2) + m.group(3) + m.group(4) + m.group(5) + m.group(6));
+    }
+
+    private static long heureDe(Photo p) { return p.heure > 0 ? p.heure : dateVers(null, p.p.nom); }
 
     private final List<Video> videos = new ArrayList<Video>();
     private final List<Photo> photos = new ArrayList<Photo>();
@@ -897,10 +907,16 @@ public final class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- photos
 
+    /** Classe une vidéo par date et heure de prise de vue, puis par nom. */
+    private static int comparerVideo(Video a, Video b) { int c = Long.compare(a.heure, b.heure); return c != 0 ? c : a.nom.compareTo(b.nom); }
+
+    /** Classe une photo par date et heure de prise de vue, puis par nom. */
+    private static int comparerPhoto(Photo a, Photo b) { int c = Long.compare(heureDe(a), heureDe(b)); return c != 0 ? c : a.p.nom.compareTo(b.p.nom); }
+
     private void ajouterPhoto(Photo n) {
         for (Photo x : photos) if (x.p.nom.equals(n.p.nom) && x.p.taille == n.p.taille) return;
         int i = 0;
-        while (i < photos.size() && photos.get(i).p.nom.compareTo(n.p.nom) <= 0) i++;
+        while (i < photos.size() && comparerPhoto(photos.get(i), n) <= 0) i++;
         photos.add(i, n);
     }
 
@@ -963,8 +979,20 @@ public final class MainActivity extends Activity {
         im.setPadding(px(16), px(12), px(16), 0);
         if (p.img != null) im.setImageBitmap(p.img);
         new AlertDialog.Builder(this).setTitle(p.p.nom).setView(im)
-                .setPositiveButton("Garder", null)
+                .setPositiveButton("Monter", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) { deplacerPhoto(p, -1); } })
+                .setNeutralButton("Descendre", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) { deplacerPhoto(p, 1); } })
                 .setNegativeButton("Retirer", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) { retirer(p); } }).show();
+    }
+
+    /** Change la place d'une photo dans l'ordre : -1 pour la monter, 1 pour la descendre. */
+    private void deplacerPhoto(Photo p, int sens) {
+        if (enCours) return;
+        int i = photos.indexOf(p), j = i + sens;
+        if (i < 0 || j < 0 || j >= photos.size()) return;
+        Photo tmp = photos.get(i);
+        photos.set(i, photos.get(j));
+        photos.set(j, tmp);
+        dessinerPhotos();
     }
 
     /** Retire une photo. Si son lot est prêt mais pas envoyé, il sera refait sans elle. */
@@ -1015,6 +1043,8 @@ public final class MainActivity extends Activity {
                     if (a >= 0) p.p.nom = q.getString(a);
                     if (z >= 0 && !q.isNull(z)) p.p.taille = q.getLong(z);
                     if (t >= 0 && !q.isNull(t)) p.p.quand = q.getLong(t);
+                    int dt = q.getColumnIndex("datetaken");
+                    if (dt >= 0 && !q.isNull(dt)) p.heure = Long.parseLong(new java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US).format(new java.util.Date(q.getLong(dt))));
                 }
                 q.close();
             }
@@ -1047,7 +1077,7 @@ public final class MainActivity extends Activity {
     private void ajouterVideo(Video v) {
         for (Video x : videos) if (x.nom.equals(v.nom) && x.taille == v.taille) return;
         int i = 0;
-        while (i < videos.size() && videos.get(i).nom.compareTo(v.nom) <= 0) i++;
+        while (i < videos.size() && comparerVideo(videos.get(i), v) <= 0) i++;
         videos.add(i, v);
         actif = i;
         dessinerListe();
@@ -1069,14 +1099,14 @@ public final class MainActivity extends Activity {
             r.setPadding(px(14), px(8), px(4), px(8));
             LinearLayout t = new LinearLayout(this);
             t.setOrientation(LinearLayout.VERTICAL);
-            t.addView(texte(v.nom, 16, NOIR, true));
+            t.addView(texte(v.nom, 21, NOIR, true));
             String s = mo(v.taille);
             if (v.l > 0) s += " · " + v.l + " × " + v.h + (Math.max(v.l, v.h) >= 3800 ? " (4K)" : "");
             if (v.duree > 0) s += " · " + temps(v.duree / 1000);
-            t.addView(texte(s, 15, GRIS, false));
+            t.addView(texte(s, 18, GRIS, false));
             if (Fiche.dejaConvertie(v.nom)) t.addView(texte("Vidéo déjà convertie : choisis plutôt celle du drone.", 15, ROUGE, true));
             int ou = statut(v);
-            if (ou != A_PREPARER) t.addView(texte(ou == ENVOYEE ? "Envoyée" : "Prête à envoyer", 15, ou == ENVOYEE ? VERT : NOIR, true));
+            if (ou != A_PREPARER) t.addView(texte(ou == ENVOYEE ? "Envoyée" : "Prête à envoyer", 18, ou == ENVOYEE ? VERT : NOIR, true));
             if (ou == ENVOYEE) { LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(px(26), px(26)); q.rightMargin = px(12); r.addView(voyant(true), q); }
             ImageView mini = new ImageView(this);
             mini.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1087,6 +1117,23 @@ public final class MainActivity extends Activity {
             lm.rightMargin = px(10);
             r.addView(mini, lm);
             r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            final int fn = n;
+            TextView haut = texte("▲", 26, NOIR, true);
+            haut.setGravity(Gravity.CENTER);
+            haut.setMinWidth(px(52));
+            haut.setMinHeight(px(52));
+            haut.setContentDescription("Monter " + v.nom);
+            haut.setClickable(true);
+            haut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (!enCours && fn > 0) { Video tmp = videos.get(fn); videos.set(fn, videos.get(fn - 1)); videos.set(fn - 1, tmp); actif = fn - 1; dessinerListe(); } } });
+            r.addView(haut);
+            TextView bas = texte("▼", 26, NOIR, true);
+            bas.setGravity(Gravity.CENTER);
+            bas.setMinWidth(px(52));
+            bas.setMinHeight(px(52));
+            bas.setContentDescription("Descendre " + v.nom);
+            bas.setClickable(true);
+            bas.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (!enCours && fn < videos.size() - 1) { Video tmp = videos.get(fn); videos.set(fn, videos.get(fn + 1)); videos.set(fn + 1, tmp); actif = fn + 1; dessinerListe(); } } });
+            r.addView(bas);
             TextView x = texte("Retirer", 15, ROUGE, true);
             x.setGravity(Gravity.CENTER);
             x.setMinHeight(px(48));
@@ -1140,6 +1187,7 @@ public final class MainActivity extends Activity {
             v.h = nombre(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
             if (nombre(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)) % 180 != 0) { int k = v.l; v.l = v.h; v.h = k; }
             v.duree = nombre(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+            v.heure = dateVers(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE), v.nom);
             Bitmap g = r.getFrameAtTime(v.duree * 1000 / 3);
             if (g != null) {
                 float e = Math.min(1f, 960f / Math.max(g.getWidth(), g.getHeight()));
