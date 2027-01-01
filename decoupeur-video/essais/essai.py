@@ -89,7 +89,34 @@ if p:
         toucher(i[1])
         u = attendre(r"(?i)^(update|install|mettre à jour|installer)$", 40)
         verifier("Android demande la confirmation", bool(u), str(u))
+        # la fenêtre d'Android doit être ouverte par l'application elle-même, sans passer par Fichiers
+        act = adb("shell", "dumpsys", "activity", "activities")
+        haut = re.findall(r"(?:topResumedActivity|mResumedActivity|ResumedActivity).*", act)
+        verifier("aucune autre application ne s'en mêle", bool(haut) and "packageinstaller" in haut[0] and "documentsui" not in haut[0], str(haut[:2]))
         capture("3_android")
+        # on annule une fois, puis on recommence : rien ne doit rester bloqué
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        s = attendre(r"n'a pas été confirmée", 20)
+        verifier("après une annulation, l'application l'explique", bool(s), str(s)[:90])
+        i = attendre(r"^Installer la version", 10)
+        if i:
+            toucher(i[1])
+        u = attendre(r"(?i)^(update|install|mettre à jour|installer)$", 30)
+        verifier("on peut recommencer tout de suite", bool(u), str(u))
+        # on quitte sans répondre, puis on recommence encore
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(2)
+        ouvrir()
+        i = attendre(r"^Installer la version", 8)
+        if not i:
+            q = attendre(r"^Nouvelle version", 10)
+            if q:
+                toucher(q[1])
+                i = attendre(r"^Installer la version", 10)
+        if i:
+            toucher(i[1])
+        u = attendre(r"(?i)^(update|install|mettre à jour|installer)$", 30)
+        verifier("une demande laissée en plan ne bloque pas la suivante", bool(u), str(u))
         if u:
             toucher(u[1])
             fin = time.time() + 60
