@@ -1,17 +1,17 @@
 {
   "nom": "Découpeur vidéo (Android)",
-  "version": "1.20",
-  "code": 21,
+  "version": "1.21",
+  "code": 22,
   "date": "01/01/2027",
   "nouveautes": [
+    "1.21 : la liste des vidéos se déplie en touchant « Vidéos choisies ». Tout est replié au départ.",
     "1.20 : chaque étape se replie et se déplie en touchant son titre (▼ ou ▶).",
     "1.19 : les étapes 2 et 3 n'apparaissent qu'une fois qu'une vidéo ou une photo est choisie.",
-    "1.18 : l'écran est découpé en 3 étapes numérotées : choisir, la voix, envoyer.",
-    "1.17 : la voix part toute seule avec le dernier envoi, un seul bouton pour tout envoyer."
+    "1.18 : l'écran est découpé en 3 étapes numérotées : choisir, la voix, envoyer."
   ],
   "pastille": false,
   "fichiers": [],
   "apk": "DecoupeurVideo.apk",
   "taille": 94886,
-  "sha256": "3de7771fdcef7621c51ee1c3e37b8dfd77582a4fe64536bbd0f8c24c03cb2faa"
+  "sha256": "1f96a35664744f40166b709bc15e270ae1cf791f8751f50af6b534a3b565ed26"
 }

@@ -94,7 +94,9 @@ public final class MainActivity extends Activity {
     private TextView choisirVoix, envoyerVoix;
     private TextView voixTexte, etape1, etape2, etape3;
     private LinearLayout colonne;
-    private final boolean[] ouverte = {true, true, true};
+    private final boolean[] ouverte = {false, false, false};
+    private TextView videosTitre;
+    private boolean videosOuvert = false;
     private final java.util.Set<View> cachees = new java.util.HashSet<View>();
 
     /** Chaque étape a un titre cliquable qui la replie ou la déplie. Les étapes 2 et 3 n'apparaissent qu'après un premier choix. */
@@ -108,6 +110,12 @@ public final class MainActivity extends Activity {
             hs[i].setText((ouverte[i] ? "▼ " : "▶ ") + noms[i]);
             hs[i].setClickable(true);
             hs[i].setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouverte[n] = !ouverte[n]; etapes(); } });
+        }
+        if (videosTitre != null && liste != null) {
+            videosTitre.setText((videosOuvert ? "▼ " : "▶ ") + "Vidéos choisies (" + videos.size() + ")");
+            videosTitre.setClickable(true);
+            videosTitre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { videosOuvert = !videosOuvert; etapes(); } });
+            montrer(liste, videosOuvert);
         }
         montrer(etape1, true);
         montrer(etape2, ok);
@@ -301,6 +309,8 @@ public final class MainActivity extends Activity {
         reprendre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { film.pause(false); dessinerPause(); } });
         blocPause = bs;
         ajouter(c, bs, 14);
+        videosTitre = texte("▶ Vidéos choisies", 21, NOIR, true);
+        ajouter(c, videosTitre, 18);
         ajouter(c, liste, 12);
         etape1 = texte("1 · Choisir les vidéos et les photos", 21, NOIR, true);
         ajouter(c, etape1, 22);
