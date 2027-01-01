@@ -196,7 +196,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
         if (uri != null) viewModel.copyToUsb(uri, usbFiles)
     }
     val usbCopy: (List<File>) -> Unit = { list ->
-        if (list.isEmpty()) android.widget.Toast.makeText(context, "Cochez d'abord des photos (pas des dossiers).", android.widget.Toast.LENGTH_LONG).show()
+        if (list.isEmpty()) android.widget.Toast.makeText(context, "Cochez d'abord des photos ou des dossiers.", android.widget.Toast.LENGTH_LONG).show()
         else {
             usbFiles = list
             android.widget.Toast.makeText(context, "Choisissez la clé USB (ou un dossier dessus), puis « Utiliser ce dossier ».", android.widget.Toast.LENGTH_LONG).show()
@@ -451,6 +451,7 @@ fun MainScreen(viewModel: MainViewModel, onRequestAccess: () -> Unit) {
                     onRename = { folders, files -> renaming = folders to files },
                     onDate = { folders, files -> redating = folders to files },
                     onShare = shareAny,
+                    folderDir = viewModel::albumDir,
                     onOpenAll = viewModel::openAllPhotos,
                     onOpenVideos = viewModel::openVideos,
                     onOpenShortcut = viewModel::openShortcut,
