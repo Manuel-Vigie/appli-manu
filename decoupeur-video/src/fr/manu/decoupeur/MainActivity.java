@@ -1078,6 +1078,14 @@ public final class MainActivity extends Activity {
             int ou = statut(v);
             if (ou != A_PREPARER) t.addView(texte(ou == ENVOYEE ? "Envoyée" : "Prête à envoyer", 15, ou == ENVOYEE ? VERT : NOIR, true));
             if (ou == ENVOYEE) { LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(px(26), px(26)); q.rightMargin = px(12); r.addView(voyant(true), q); }
+            ImageView mini = new ImageView(this);
+            mini.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            mini.setBackgroundColor(0xFFDCD5D0);
+            if (v.img != null) mini.setImageBitmap(v.img);
+            mini.setContentDescription("Miniature de " + v.nom);
+            LinearLayout.LayoutParams lm = new LinearLayout.LayoutParams(px(96), px(54));
+            lm.rightMargin = px(10);
+            r.addView(mini, lm);
             r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             TextView x = texte("Retirer", 15, ROUGE, true);
             x.setGravity(Gravity.CENTER);
@@ -1090,7 +1098,7 @@ public final class MainActivity extends Activity {
             r.addView(x);
             r.setClickable(true);
             r.setFocusable(true);
-            r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); } });
+            r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); enHaut(); } });
             ajouter(liste, r, i == 0 ? 0 : 8);
         }
         Video a = videos.isEmpty() ? null : videos.get(actif);
