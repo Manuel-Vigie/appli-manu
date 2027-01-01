@@ -194,6 +194,9 @@ def verts():
     return sum(1 for t, _ in ecran() if t == "✓")
 
 
+if "court" in sys.argv:  # le reste est vérifié par controle/
+    print("BILAN", "tout est bon" if not soucis else soucis)
+    sys.exit(0)
 print(adb("install", "-r", "/tmp/essai.apk"))
 ouvrir()
 

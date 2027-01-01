@@ -44,13 +44,24 @@ final class Fiche {
         TreeSet<String> j = new TreeSet<String>();
         for (String n : noms) { Matcher m = JOUR.matcher(n); if (m.find()) j.add(m.group(1) + m.group(2) + m.group(3)); }
         if (j.isEmpty()) return "";
-        String a = clair(j.first()), b = clair(j.last());
+        String a = jour(j.first()), b = jour(j.last());
         return a.equals(b) ? a : "du " + a + " au " + b;
     }
 
-    private static String clair(String s) {
+    private static String jour(String s) {
         int d = Integer.parseInt(s.substring(6));
         return (d == 1 ? "1er" : String.valueOf(d)) + " " + MOIS[Integer.parseInt(s.substring(4, 6)) - 1] + " " + s.substring(0, 4);
+    }
+
+    private static final Pattern DRONE = Pattern.compile("^DJI_20[0-9]{6}([0-9]{2})([0-9]{2})[0-9]{2}_([0-9]+).*");
+    private static final Pattern TELEPHONE = Pattern.compile("^[A-Za-z]*_?20[0-9]{6}_([0-9]{2})([0-9]{2})([0-9]{2}).*");
+
+    /** Un nom lisible : « Vidéo 0104 · 12:06 » pour le drone, « Vidéo de 12:07:14 » pour le téléphone, sinon le nom du fichier. */
+    static String clair(String nom) {
+        Matcher m = DRONE.matcher(nom);
+        if (m.matches()) return "Vidéo " + m.group(3) + " · " + m.group(1) + ":" + m.group(2);
+        m = TELEPHONE.matcher(nom);
+        return m.matches() ? "Vidéo de " + m.group(1) + ":" + m.group(2) + ":" + m.group(3) : nom;
     }
 
     static boolean dejaConvertie(String nom) { return nom.matches(".*_(horizontal|vertical)_(1080p|720p).*"); }
@@ -125,6 +136,18 @@ final class Fiche {
         ligne(b, "Ce que la voix doit raconter", idees);
     }
 
+    static final int PLUS_TARD = 0, JOINTE = 1, DEJA = 2;
+
+    /** La voix est déjà enregistrée : Claude ne doit pas écrire d'autre texte. « liste » : les fichiers audio, dans l'ordre. */
+    static String voixPrete(String liste, int n, int ou) {
+        return "\nLA VOIX DU FILM\n"
+                + "- Elle est déjà enregistrée. " + (n > 1 ? "Ces " + n + " fichiers audio se suivent dans cet ordre : " : "Le fichier audio : ") + liste + ".\n"
+                + (ou == JOINTE ? "- Elle est jointe à ce message.\n" : ou == DEJA ? "- Elle est déjà dans cette conversation.\n" : "- Elle arrivera avec mon dernier envoi. Prépare les images en attendant, et ne termine pas le film sans elle.\n")
+                + "- N'écris pas d'autre texte et n'utilise aucun autre fichier audio.\n"
+                + "- Écoute-la en entier, puis cale chaque phrase sur l'image dont elle parle. Vérifie ensuite le film phrase par phrase, et corrige tout ce qui ne correspond pas.\n"
+                + "- Fais quand même des recherches pour les titres, les chiffres à l'écran et les photos à ajouter. Si une phrase te semble fausse, dis-le-moi.\n";
+    }
+
     /** La demande de texte seule, à coller dans une conversation déjà commencée ou à envoyer dans une nouvelle. */
     static String messageTexte(Map<String, String> f, int format, int duree, int musique, int son, boolean animaux) {
         StringBuilder b = new StringBuilder("Fais des recherches, puis écris le texte de mon film. Je le transformerai en audio.\n\n");
@@ -135,7 +158,7 @@ final class Fiche {
         return b.toString();
     }
 
-    static String message(Map<String, String> f, int format, int duree, int musique, int son, boolean voix, boolean animaux, int nbVideos, int nbZip, int nbPhotos, int nbZipPhotos, String envoi) {
+    static String message(Map<String, String> f, int format, int duree, int musique, int son, boolean voix, boolean animaux, String audio, int nbVideos, int nbZip, int nbPhotos, int nbZipPhotos, String envoi) {
         StringBuilder b = new StringBuilder();
         String quoi = nbVideos > 1 ? "ces " + nbVideos + " vidéos" : nbVideos == 1 ? "cette vidéo" : "";
         if (nbPhotos > 0) quoi += (quoi.isEmpty() ? "" : " et ") + (nbPhotos > 1 ? "ces " + nbPhotos + " photos" : "cette photo");
@@ -156,7 +179,8 @@ final class Fiche {
          .append("- N'invente ni nom, ni lieu, ni date. S'il manque une information, fais au mieux et dis-le-moi à la fin.\n")
          .append("- Si une explication, une carte, un texte à l'écran ou une image te semble utile pour mieux comprendre le film, ajoute-la sans me demander : je te fais confiance. Reste fidèle aux faits et aux informations que je donne, et dis-moi à la fin ce que tu as ajouté.\n");
         if (village(f)) partieVillage(b, f, voix);
-        if (voix) narration(b, f.get("voix"), animaux, village(f));
+        if (audio != null) b.append(audio);
+        else if (voix) narration(b, f.get("voix"), animaux, village(f));
         if (voix && animaux) b.append("\nLES ANIMAUX\n")
          .append("- Chaque fois que la voix parle d'un animal, cherche sur Internet une belle photo libre de droits de cet animal et montre-la à ce moment-là, pendant 3 à 4 secondes. N'en oublie aucun : relis tout le texte. Si une phrase en cite plusieurs, montre-les côte à côte, chacun quand son nom est dit.\n")
          .append("- Choisis-la dans la saison du film : dans la neige pour un film d'hiver, dans l'herbe et les fleurs au printemps ou en été, dans les couleurs d'automne en automne. Prends l'espèce qui vit vraiment à cet endroit.\n")
@@ -195,7 +219,7 @@ final class Fiche {
     }
 
     /** Le message des envois suivants. « neuf » : les images que Claude ne connaît pas encore, ou null si ce lot était déjà annoncé. */
-    static String messageSuite(Map<String, String> f, int format, int duree, int musique, int son, boolean voix, boolean animaux, Compte neuf, Compte tout, boolean fin, String envoi) {
+    static String messageSuite(Map<String, String> f, int format, int duree, int musique, int son, boolean voix, boolean animaux, String audio, Compte neuf, Compte tout, boolean fin, String envoi) {
         StringBuilder b = new StringBuilder(neuf == null ? "Voici la suite des fichiers de mon film." : "Voici de nouvelles images pour mon film : " + neuf + ". Elles vont dans le même film que celles déjà envoyées dans cette conversation.");
         b.append(" Si tu ne vois pas les envois d'avant, dis-le-moi tout de suite : je me suis peut-être trompé de conversation.\n");
         if (neuf != null) {
@@ -217,7 +241,8 @@ final class Fiche {
             if (tout.zipVideos > 0) b.append(tout.zipVideos).append(tout.zipVideos > 1 ? " fichiers .zip de vidéo" : " fichier .zip de vidéo");
             if (tout.zipPhotos > 0) b.append(tout.zipVideos > 0 ? " et " : "").append(tout.zipPhotos).append(tout.zipPhotos > 1 ? " fichiers .zip de photos" : " fichier .zip de photos");
             b.append(". S'il en manque un, dis-le-moi avant de commencer.\n")
-             .append("- Recolle les morceaux .001, .002, etc., puis suis la demande de mon premier message").append(voix ? " : d'abord le texte de la voix s'il n'est pas encore écrit, puis le film.\n" : ".\n");
+             .append("- Recolle les morceaux .001, .002, etc., puis suis la demande de mon premier message").append(audio != null ? ", avec la voix décrite ci-dessous.\n" : voix ? " : d'abord le texte de la voix s'il n'est pas encore écrit, puis le film.\n" : ".\n");
+            if (audio != null) b.append(audio);
         }
         return b.toString().trim();
     }
