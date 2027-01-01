@@ -1116,6 +1116,10 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams lm = new LinearLayout.LayoutParams(px(96), px(54));
             lm.rightMargin = px(10);
             r.addView(mini, lm);
+            LinearLayout acts = new LinearLayout(this);
+            acts.setOrientation(LinearLayout.HORIZONTAL);
+            acts.setGravity(Gravity.CENTER_VERTICAL);
+            t.addView(acts);
             r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             final int fn = n;
             TextView haut = texte("▲", 26, NOIR, true);
@@ -1125,7 +1129,7 @@ public final class MainActivity extends Activity {
             haut.setContentDescription("Monter " + v.nom);
             haut.setClickable(true);
             haut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (!enCours && fn > 0) { Video tmp = videos.get(fn); videos.set(fn, videos.get(fn - 1)); videos.set(fn - 1, tmp); actif = fn - 1; dessinerListe(); } } });
-            r.addView(haut);
+            acts.addView(haut);
             TextView bas = texte("▼", 26, NOIR, true);
             bas.setGravity(Gravity.CENTER);
             bas.setMinWidth(px(52));
@@ -1133,7 +1137,7 @@ public final class MainActivity extends Activity {
             bas.setContentDescription("Descendre " + v.nom);
             bas.setClickable(true);
             bas.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (!enCours && fn < videos.size() - 1) { Video tmp = videos.get(fn); videos.set(fn, videos.get(fn + 1)); videos.set(fn + 1, tmp); actif = fn + 1; dessinerListe(); } } });
-            r.addView(bas);
+            acts.addView(bas);
             TextView x = texte("Retirer", 15, ROUGE, true);
             x.setGravity(Gravity.CENTER);
             x.setMinHeight(px(48));
@@ -1142,7 +1146,7 @@ public final class MainActivity extends Activity {
             x.setFocusable(true);
             x.setContentDescription("Retirer " + v.nom);
             x.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (!enCours) retirer(videos.get(n)); } });
-            r.addView(x);
+            acts.addView(x);
             r.setClickable(true);
             r.setFocusable(true);
             r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); enHaut(); } });
