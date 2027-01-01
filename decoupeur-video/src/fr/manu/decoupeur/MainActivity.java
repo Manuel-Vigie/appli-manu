@@ -92,7 +92,15 @@ public final class MainActivity extends Activity {
     /** La voix du film, fichier audio gardé entre deux ouvertures de l'appli. */
     private Uri voix;
     private TextView choisirVoix, envoyerVoix;
-    private TextView voixTexte;
+    private TextView voixTexte, etape2, etape3;
+
+    /** Les étapes 2 et 3 n'apparaissent qu'une fois qu'une vidéo ou une photo est choisie. */
+    private void etapes() {
+        if (etape2 == null || etape3 == null) return;
+        boolean ok = !videos.isEmpty() || !photos.isEmpty();
+        montrer(etape2, ok); montrer(choisirVoix, ok); montrer(voixTexte, ok);
+        montrer(etape3, ok);
+    }
 
     private void montrerVoix() {
         voixTexte.setText(voix == null ? "Aucune voix ajoutée." : "Voix ajoutée : " + voix.getLastPathSegment());
@@ -281,7 +289,8 @@ public final class MainActivity extends Activity {
         ajouter(c, grille, 8);
         choisirPhotos = bouton("Choisir des photos", BLANC, NOIR);
         ajouter(c, choisirPhotos, 12);
-        ajouter(c, texte("2 · La voix du film (facultatif)", 21, NOIR, true), 22);
+        etape2 = texte("2 · La voix du film (facultatif)", 21, NOIR, true);
+        ajouter(c, etape2, 22);
         choisirVoix = bouton("Ajouter la voix (fichier audio)", BLANC, NOIR);
         ajouter(c, choisirVoix, 12);
         voixTexte = texte("", 18, GRIS, false);
@@ -393,7 +402,8 @@ public final class MainActivity extends Activity {
         essai = bouton("Essayer avec un seul fichier", BLANC, NOIR);
         essai.setVisibility(View.GONE);
         ajouter(c, essai, 16);
-        ajouter(c, texte("3 · Envoyer à Claude", 21, NOIR, true), 22);
+        etape3 = texte("3 · Envoyer à Claude", 21, NOIR, true);
+        ajouter(c, etape3, 22);
         envoyer = bouton("Tout envoyer à Claude", ROUGE, BLANC);
         ajouter(c, envoyer, 12);
         voir = bouton("Regarder la vidéo convertie", BLANC, NOIR);
@@ -975,6 +985,7 @@ public final class MainActivity extends Activity {
     }
 
     private void dessinerPhotos() {
+        etapes();
         grille.removeAllViews();
         int n = photos.size(), parLigne = 4;
         for (int i = 0; i < n; i += parLigne) {
@@ -1130,6 +1141,7 @@ public final class MainActivity extends Activity {
     }
 
     private void dessinerListe() {
+        etapes();
         if (actif >= videos.size()) actif = Math.max(0, videos.size() - 1);
         liste.removeAllViews();
         for (int i = 0; i < videos.size(); i++) {
