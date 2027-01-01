@@ -10,7 +10,7 @@ Prépare les vidéos et les photos d'un film et les envoie à Claude avec toutes
 - `src/`, `res/`, `AndroidManifest.xml` : l'application (Java, sans bibliothèque). `Fiche.java` contient la demande envoyée à Claude, `MiseAJour.java` les mises à jour.
 - `build.sh` : fabrique `DecoupeurVideo.apk` et remplit `taille` et `sha256` dans `version.json`.
 - `decoupeur.keystore` : la clé qui signe l'application (mot de passe dans `build.sh`). Sans elle, une nouvelle version ne s'installerait plus par-dessus l'ancienne : **ne jamais la changer ni la supprimer**.
-- `essais/essai.py` : essai de la mise à jour sur un téléphone simulé.
+- `essais/controle/` : contrôle complet sur un téléphone simulé (ajouts, préparation, envois, voix, nouveau film). `essais/essai.py` : essai de la mise à jour.
 
 ## Pour Claude : publier une version
 1. Modifier le code ; monter `versionCode` et `versionName` dans `AndroidManifest.xml`, et les mêmes `code` et `version` dans `version.json` (date du jour, nouveauté en tête, 4 au plus).
@@ -20,6 +20,7 @@ Prépare les vidéos et les photos d'un film et les envoie à Claude avec toutes
 - Ne jamais mettre de prénom, de photo ni de vidéo personnelle ici : le dépôt est public.
 
 ## Historique
+- V1.31 (02/01/2027) : contrôle complet, puis corrections. Écran en 5 cartes indépendantes (classe `Etape`, chacune avec son contenu et un mot sur où on en est) ; messages et avancement dans un bandeau fixe en bas ; une ligne par vidéo à l'étape 5 (un appui montre ses fichiers). Voix : suivie fichier par fichier, rangée par heure, oubliée avec « Nouveau film », renvoyée si l'envoi est à refaire, annoncée dans le message (Claude n'écrit plus de texte quand elle est prête). Ordre ▲ ▼ gardé et donné à Claude. 1080p à 10 Mb/s au lieu de 16 (environ un tiers d'envois en moins). Retirés : réglage « 25 Mo », essai avec un seul fichier, bouton du texte en double. Essai : `essais/controle/` pilote l'appli de l'intérieur sur le téléphone simulé (une soixantaine de vérifications).
 - V1.30 (02/01/2027) : bouton « Tout est là : créer le film » en haut de la liste des fichiers envoyés, avec confirmation ; il demande d'abord d'envoyer la voix si elle ne l'est pas.
 - V1.29 (02/01/2027) : correction : la voix ajoutée après le dernier envoi ne pouvait pas partir. Bouton « Envoyer la voix à Claude » (puis « Renvoyer ») sous les fichiers audio quand il ne reste aucun .zip à envoyer.
 - V1.28 (01/01/2027) : les fichiers audio s'affichent avec leur vrai nom (et non un identifiant msf:…).

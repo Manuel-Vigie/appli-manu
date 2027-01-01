@@ -129,7 +129,7 @@ public final class Essai extends Instrumentation {
     }
 
     /** Rend ces fichiers comme si la personne les avait cochés dans la fenêtre d'Android. */
-    boolean lecture;
+    volatile boolean lecture;
     boolean choisir(String motif, String type, String... noms) throws Exception {
         IntentFilter f = new IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
         f.addCategory(Intent.CATEGORY_OPENABLE);
@@ -140,9 +140,11 @@ public final class Essai extends Instrumentation {
         else { ClipData c = ClipData.newRawUri("x", u); for (int i = 1; i < noms.length; i++) c.addItem(new ClipData.Item(Uri.parse("content://fr.manu.fichiers/" + noms[i]))); r.setClipData(c); }
         ActivityMonitor m = new ActivityMonitor(f, new ActivityResult(Activity.RESULT_OK, r), true);
         addMonitor(m);
-        boolean t = toucher(motif);
         lecture = false;
-        for (int i = 0; i < 60; i++) { try { if (vu("etat") && texte("etat").startsWith("Lecture")) lecture = true; } catch (Exception e) { } dormir(20); }
+        Thread guet = new Thread() { @Override public void run() { for (int i = 0; i < 200; i++) { try { if (vu("etat") && texte("etat").startsWith("Lecture")) lecture = true; } catch (Exception e) { } dormir(8); } } };
+        guet.start();
+        boolean t = toucher(motif);
+        guet.join();
         int h = m.getHits();
         removeMonitor(m);
         return t && h == 1;
@@ -217,7 +219,7 @@ public final class Essai extends Instrumentation {
         page("depart");
         ecran("depart_ecran");
         repli("au premier démarrage");
-        verifier("au départ, seule l'étape 1 se voit", ((View) pas(1)).isShown() && !((View) pas(2)).isShown() && !((View) pas(5)).isShown(), "");
+        verifier("au départ, seule l'étape 1 se voit", !vu("nouveau") && ((View) pas(1)).isShown() && !((View) pas(2)).isShown() && !((View) pas(5)).isShown(), "");
 
         // ---- vidéos
         etape(1, true);
@@ -396,6 +398,9 @@ public final class Essai extends Instrumentation {
         bouton("Déjà envoyé", 5);
         dormir(500);
         verifier("un fichier coché à la main : 1 sur 2", trouver("^1 sur 2 envoyés") != null, "");
+        verifier("la vidéo à moitié envoyée n'est pas notée « Envoyée »", trouver("^Envoyée$") == null, "");
+        toucher("Vidéos choisies");
+        verifier("…ni dans la liste des vidéos", trouver("^Envoyée$") == null && trouver("^Prête à envoyer$") != null, "");
         page("grosse_video");
         etape(4, true);
         toucher("^1080p$");
@@ -404,7 +409,6 @@ public final class Essai extends Instrumentation {
         shell("settings put system font_scale 1.3");
         dormir(1500);
         relancer();
-        toucher("Vidéos choisies");
         for (int i = 1; i <= 5; i++) etape(i, true);
         toucher("Vidéos choisies");
         page("grands_caracteres");

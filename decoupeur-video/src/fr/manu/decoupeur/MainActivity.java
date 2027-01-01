@@ -156,6 +156,7 @@ public final class MainActivity extends Activity {
         montrer(videosTitre, !videos.isEmpty());
         boolean ok = !videos.isEmpty() || !photos.isEmpty() || !voix.isEmpty() || film.envois() > 0 || !zips().isEmpty();
         for (int i = 1; i < pas.length; i++) montrer(pas[i], ok);
+        montrer(nouveau, ok);
         String s = "";
         if (!videos.isEmpty()) s = combien(videos.size(), "vidéo", "vidéos");
         if (!photos.isEmpty()) s += (s.isEmpty() ? "" : ", ") + combien(photos.size(), "photo", "photos");
@@ -164,14 +165,15 @@ public final class MainActivity extends Activity {
         String m = "";
         for (String[] x : new String[][]{{"lieu", "le lieu"}, {"activite", "l'activité"}, {"date", "la date"}, {"noms", "les prénoms"}}) if (valeur(x[0]).isEmpty()) m += (m.isEmpty() ? "" : ", ") + x[1];
         pas[2].dire(m.isEmpty() ? valeur("lieu") : "À compléter : " + m, GRIS);
-        int n = aPreparer();
-        pas[3].dire(travail ? "En cours…" : n > 0 ? combien(n, "image à préparer", "images à préparer") : videos.isEmpty() && photos.isEmpty() ? "" : "Tout est prêt ✓", n > 0 || travail ? GRIS : VERT);
+        int nv = 0, n = aPreparer();
+        for (Video v : videos) if (statut(v) == A_PREPARER) nv++;
+        pas[3].dire(travail ? "En cours…" : n > 0 ? "À préparer : " + (nv > 0 ? combien(nv, "vidéo", "vidéos") : "") + (nv > 0 && n > nv ? ", " : "") + (n > nv ? combien(n - nv, "photo", "photos") : "") : videos.isEmpty() && photos.isEmpty() ? "" : "Tout est prêt ✓", n > 0 || travail ? GRIS : VERT);
         int reste = 0;
         for (Partie p : zips()) if (!film.partie(p.nom)) reste++;
         int vx = voixAEnvoyer().size();
         if (reste > 0) pas[4].dire("Reste " + combien(reste, "fichier", "fichiers") + " à envoyer, en " + combien(nombreLots(reste), "fois", "fois"), GRIS);
         else if (film.envois() > 0) pas[4].dire(vx > 0 ? "Reste la voix à envoyer" : "Tout est envoyé ✓", vx > 0 ? ROUGE : VERT);
-        else pas[4].dire("", GRIS);
+        else pas[4].dire("Après l'étape 4", GRIS);
     }
 
     /** Les vidéos et les photos qui ne sont pas encore dans des fichiers .zip. */
@@ -2019,7 +2021,7 @@ public final class MainActivity extends Activity {
                 .setMessage(p.nom + "\n\n" + (envoye ? "Si Claude dit qu'il lui manque, il repartira avec le prochain envoi." : "Si ce fichier est déjà chez Claude, son voyant passera au vert et il ne repartira pas."))
                 .setNegativeButton("Ne rien changer", null)
                 .setPositiveButton(envoye ? "À renvoyer" : "Déjà envoyé", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) {
-                    film.marquer(p.nom, !envoye);
+                    film.marquer(p.nom, !envoye, new HashSet<String>(noms(lister())));
                     dessinerListe();
                     dessinerPhotos();
                     montrerParties();

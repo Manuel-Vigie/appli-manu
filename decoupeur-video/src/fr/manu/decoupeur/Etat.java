@@ -89,28 +89,30 @@ final class Etat {
         partis.addAll(a);
         annonces.addAll(tous);
         annonces.addAll(a);
-        noter(partis, annonces, envois() + 1);
+        noter(partis, annonces, annonces, envois() + 1);
         set("attente", new HashSet<String>());
     }
 
-    /** Correction à la main : ce fichier est déjà chez Claude, ou il faut le renvoyer. */
-    synchronized void marquer(String zip, boolean envoye) {
+    /** Correction à la main : ce fichier est déjà chez Claude, ou il faut le renvoyer. « tous » : les .zip présents sur le téléphone. */
+    synchronized void marquer(String zip, boolean envoye, Set<String> tous) {
         Set<String> partis = set("partis"), annonces = set("annonces");
         if (envoye) { partis.add(zip); annonces.add(zip); } else partis.remove(zip);
-        noter(partis, annonces, envoye ? Math.max(1, envois()) : envois());
+        Set<String> connus = new HashSet<String>(annonces);
+        connus.addAll(tous);
+        noter(partis, annonces, connus, envoye ? Math.max(1, envois()) : envois());
     }
 
     /** Enregistre les fichiers partis, et en déduit quelles vidéos et quelles photos sont entièrement envoyées. */
-    private void noter(Set<String> partis, Set<String> annonces, int envois) {
+    private void noter(Set<String> partis, Set<String> annonces, Set<String> connus, int envois) {
         Set<String> envoyees = set("envoyees");
         for (String[] t : table("prets").values()) {
             boolean un = false, reste = false;
-            for (String z : annonces) if (z.startsWith(t[2])) { if (partis.contains(z)) un = true; else reste = true; }
+            for (String z : connus) if (z.startsWith(t[2])) { if (partis.contains(z)) un = true; else reste = true; }
             if (un && !reste) envoyees.add(t[0]); else if (reste) envoyees.remove(t[0]);
         }
         for (String[] t : table("lot").values()) {
             boolean un = false, reste = false;
-            for (String z : annonces) if (Photos.estPhotos(z) && String.valueOf(Photos.lot(z)).equals(t[1])) { if (partis.contains(z)) un = true; else reste = true; }
+            for (String z : connus) if (Photos.estPhotos(z) && String.valueOf(Photos.lot(z)).equals(t[1])) { if (partis.contains(z)) un = true; else reste = true; }
             if (un && !reste) envoyees.add(t[0]); else if (reste) envoyees.remove(t[0]);
         }
         p.edit().putStringSet("film_partis", partis).putStringSet("film_annonces", annonces).putStringSet("film_envoyees", envoyees).putInt("film_envois", envois).apply();
