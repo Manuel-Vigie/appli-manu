@@ -20,6 +20,7 @@ Prépare les vidéos et les photos d'un film et les envoie à Claude avec toutes
 - Ne jamais mettre de prénom, de photo ni de vidéo personnelle ici : le dépôt est public.
 
 ## Historique
+- V1.27 (01/01/2027) : plusieurs fichiers audio possibles pour la voix, rangés avec ▲ ▼ (ordre d'envoi) et Retirer, dans la liste des fichiers envoyés. Ils partent tous ensemble avec le dernier envoi. Message si l'ajout est fait pendant une préparation.
 - V1.26 (01/01/2027) : la demande à Claude l'autorise à ajouter de lui-même les explications, cartes, textes à l'écran ou images utiles, en restant fidèle aux faits, et à dire ce qu'il a ajouté.
 - V1.25 (01/01/2027) : la voix est placée en haut de la liste des fichiers envoyés, en rouge, au lieu du bas.
 - V1.24 (01/01/2027) : l'écran est découpé en 5 étapes plus courtes : 1 vidéos et photos, 2 voix et texte, 3 fiche du film, 4 préparer les fichiers, 5 envoyer. La voix figure dans la liste des fichiers envoyés, en rouge. Couleurs du 1.22 et voix dans la liste du 1.23 gardées.

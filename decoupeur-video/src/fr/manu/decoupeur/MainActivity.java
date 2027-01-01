@@ -90,7 +90,7 @@ public final class MainActivity extends Activity {
     private static final String CLAUDE = "com.anthropic.claude";
 
     /** La voix du film, fichier audio gardé entre deux ouvertures de l'appli. */
-    private Uri voix;
+    private final List<Uri> voix = new ArrayList<Uri>();
     private TextView choisirVoix, envoyerVoix;
     private TextView voixTexte, etape1, etape2, etape3, etape4, etape5;
     private LinearLayout colonne;
@@ -132,19 +132,35 @@ public final class MainActivity extends Activity {
     }
 
     private void montrerVoix() {
-        voixTexte.setText(voix == null ? "Aucune voix ajoutée." : "Voix ajoutée : " + voix.getLastPathSegment());
-        voixTexte.setTextColor(voix == null ? GRIS : ROUGE);
+        voixTexte.setText(voix.isEmpty() ? "Aucune voix ajoutée."
+                : voix.size() == 1 ? "1 fichier audio ajouté."
+                : voix.size() + " fichiers audio ajoutés. Ils partent dans cet ordre, avec le dernier envoi (voir la liste des fichiers envoyés).");
+        voixTexte.setTextColor(voix.isEmpty() ? GRIS : ROUGE);
         voixTexte.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        envoyerVoix.setEnabled(voix != null);
+        envoyerVoix.setEnabled(!voix.isEmpty());
+    }
+
+    private void sauverVoix(boolean envoyee) {
+        StringBuilder b = new StringBuilder();
+        for (Uri x : voix) { if (b.length() > 0) b.append('\n'); b.append(x.toString()); }
+        getSharedPreferences("voix", MODE_PRIVATE).edit().putString("uris", b.toString()).putBoolean("envoyee", envoyee).apply();
+    }
+
+    private static String nomAudio(Uri u) {
+        String n = u.getLastPathSegment();
+        return n == null ? "fichier audio" : n;
     }
 
     private void envoyerLaVoix() {
-        if (enCours || voix == null) return;
-        Intent i = new Intent(Intent.ACTION_SEND);
+        if (enCours || voix.isEmpty()) return;
+        Intent i = new Intent(voix.size() > 1 ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
         i.setType("audio/*");
-        i.putExtra(Intent.EXTRA_STREAM, voix);
+        if (voix.size() > 1) i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, new ArrayList<Uri>(voix));
+        else i.putExtra(Intent.EXTRA_STREAM, voix.get(0));
         i.putExtra(Intent.EXTRA_TEXT, "Voici la voix du film, en fichier audio. Ne commence pas encore le montage : les vidéos et les photos arrivent en plusieurs envois, et je te dirai quand c'est le dernier.");
-        i.setClipData(ClipData.newRawUri("Voix", voix));
+        ClipData cd = ClipData.newRawUri("Voix", voix.get(0));
+        for (int k = 1; k < voix.size(); k++) cd.addItem(new ClipData.Item(voix.get(k)));
+        i.setClipData(cd);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         i.setPackage(CLAUDE);
         try { startActivity(i); } catch (RuntimeException e) { etat.setText("Impossible d'ouvrir Claude pour envoyer la voix."); }
@@ -339,8 +355,10 @@ public final class MainActivity extends Activity {
         envoyerVoix = bouton("Envoyer la voix à Claude", ROUGE, BLANC);
         envoyerVoix.setVisibility(View.GONE);
         ajouter(c, envoyerVoix, 12);
-        String gardee = getSharedPreferences("voix", MODE_PRIVATE).getString("uri", null);
-        if (gardee != null) voix = Uri.parse(gardee);
+        SharedPreferences pv = getSharedPreferences("voix", MODE_PRIVATE);
+        String gardees = pv.getString("uris", null);
+        if (gardees == null) gardees = pv.getString("uri", null);
+        if (gardees != null) for (String u : gardees.split("\n")) if (u.length() > 0) voix.add(Uri.parse(u));
         montrerVoix();
         ajouter(c, texte("Claude regarde tes images, cherche l'histoire du lieu sur Internet et écrit un texte prêt à copier. Tu en fais un audio, tu le lui envoies dans la même conversation, et il le pose sur le film.", 16, GRIS, false), 8);
         filmVoix = choixFilm(c, "Une voix raconte le film", "voix", 0, new String[]{"Oui", "Non"});
@@ -965,10 +983,18 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int req, int res, Intent i) {
         super.onActivityResult(req, res, i);
         if (req == 3) {
-            if (res != RESULT_OK || i == null || i.getData() == null || enCours) return;
-            voix = i.getData();
-            try { getContentResolver().takePersistableUriPermission(voix, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (RuntimeException e) { /* gardé tant que l'appli reste ouverte */ }
-            getSharedPreferences("voix", MODE_PRIVATE).edit().putString("uri", voix.toString()).putBoolean("envoyee", false).apply();
+            if (enCours) { etat.setText("Attends la fin de la préparation en cours, puis ajoute la voix."); return; }
+            if (res != RESULT_OK || i == null) return;
+            List<Uri> nouveaux = new ArrayList<Uri>();
+            if (i.getClipData() != null) for (int k = 0; k < i.getClipData().getItemCount(); k++) nouveaux.add(i.getClipData().getItemAt(k).getUri());
+            else if (i.getData() != null) nouveaux.add(i.getData());
+            for (Uri x : nouveaux) {
+                if (voix.contains(x)) continue;
+                voix.add(x);
+                try { getContentResolver().takePersistableUriPermission(x, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (RuntimeException e) { /* gardé tant que l'appli reste ouverte */ }
+            }
+            if (nouveaux.isEmpty()) return;
+            sauverVoix(false);
             montrerVoix();
             montrerParties();
             return;
@@ -1607,10 +1633,10 @@ public final class MainActivity extends Activity {
         cacherParties();
         if (tous.isEmpty()) return;
         fichiersEnvoi.removeAllViews();
-        if (voix != null) {
+        if (!voix.isEmpty()) {
             boolean envoyee = getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
             ajouter(fichiersEnvoi, texte(envoyee ? "La voix du film · envoyée" : "La voix du film · partira avec le dernier envoi", 17, ROUGE, true), 20);
-            ajouter(fichiersEnvoi, avecVoyant(envoyee, texte(voix.getLastPathSegment() + " · audio", 14, ROUGE, false)), 2);
+            for (int k = 0; k < voix.size(); k++) ligneVoix(k, envoyee);
         }
         montrer(resultat, true);
         montrer(aide, true);
@@ -1645,6 +1671,29 @@ public final class MainActivity extends Activity {
             ajouter(fichiersEnvoi, texte("Déjà envoyés : " + combien(partis.size(), "fichier", "fichiers"), 17, VERT, true), l.isEmpty() ? 0 : 20);
             for (Partie p : partis) ligneFichier(p, true);
         }
+    }
+
+    /** Une voix dans la liste : voyant, nom, et ▲ ▼ Retirer comme pour les vidéos. */
+    private void ligneVoix(final int k, boolean envoyee) {
+        LinearLayout r = avecVoyant(envoyee, texte((k + 1) + ". " + nomAudio(voix.get(k)), 14, ROUGE, false));
+        r.setMinimumHeight(px(48));
+        ajouter(fichiersEnvoi, r, 2);
+        LinearLayout acts = new LinearLayout(this);
+        acts.setOrientation(LinearLayout.HORIZONTAL);
+        TextView haut = texte("▲ Monter", 15, NOIR, true), bas = texte("▼ Descendre", 15, NOIR, true), x = texte("Retirer", 15, ROUGE, true);
+        for (TextView t : new TextView[]{haut, bas, x}) { t.setPadding(px(12), px(8), px(12), px(8)); t.setClickable(true); t.setFocusable(true); acts.addView(t); }
+        haut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            if (enCours || k == 0) return;
+            Uri t = voix.get(k); voix.set(k, voix.get(k - 1)); voix.set(k - 1, t);
+            sauverVoix(false); montrerVoix(); montrerParties(); } });
+        bas.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            if (enCours || k >= voix.size() - 1) return;
+            Uri t = voix.get(k); voix.set(k, voix.get(k + 1)); voix.set(k + 1, t);
+            sauverVoix(false); montrerVoix(); montrerParties(); } });
+        x.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            if (enCours) return;
+            voix.remove(k); sauverVoix(false); montrerVoix(); montrerParties(); } });
+        ajouter(fichiersEnvoi, acts, 0);
     }
 
     private void ligneFichier(final Partie p, final boolean envoye) {
@@ -1692,8 +1741,8 @@ public final class MainActivity extends Activity {
         ArrayList<Uri> u = new ArrayList<Uri>();
         for (Partie p : l) u.add(p.uri);
         // La voix part avec le dernier envoi, une seule fois, sans bouton séparé.
-        final boolean avecVoix = voix != null && fin && !unSeul && !getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
-        if (avecVoix) u.add(voix);
+        final boolean avecVoix = !voix.isEmpty() && fin && !unSeul && !getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
+        if (avecVoix) u.addAll(voix);
         String m;
         if (unSeul) m = "Essai d'envoi depuis l'appli Découpeur vidéo : voici un seul fichier, " + l.get(0).nom + ". Vérifie qu'il est arrivé entier : il doit faire exactement " + l.get(0).taille + " octets.";
         else m = composer(l, k, k - 1 + lots, fin);
