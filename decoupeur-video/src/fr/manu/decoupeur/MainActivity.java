@@ -271,6 +271,7 @@ public final class MainActivity extends Activity {
         blocPause = bs;
         ajouter(c, bs, 14);
         ajouter(c, liste, 12);
+        ajouter(c, texte("1 · Choisir les vidéos et les photos", 21, NOIR, true), 22);
         choisir = bouton("Choisir des vidéos", ROUGE, BLANC);
         ajouter(c, choisir, 12);
         titrePhotos = texte("", 17, NOIR, true);
@@ -280,6 +281,7 @@ public final class MainActivity extends Activity {
         ajouter(c, grille, 8);
         choisirPhotos = bouton("Choisir des photos", BLANC, NOIR);
         ajouter(c, choisirPhotos, 12);
+        ajouter(c, texte("2 · La voix du film (facultatif)", 21, NOIR, true), 22);
         choisirVoix = bouton("Ajouter la voix (fichier audio)", BLANC, NOIR);
         ajouter(c, choisirVoix, 12);
         voixTexte = texte("", 18, GRIS, false);
@@ -391,6 +393,7 @@ public final class MainActivity extends Activity {
         essai = bouton("Essayer avec un seul fichier", BLANC, NOIR);
         essai.setVisibility(View.GONE);
         ajouter(c, essai, 16);
+        ajouter(c, texte("3 · Envoyer à Claude", 21, NOIR, true), 22);
         envoyer = bouton("Tout envoyer à Claude", ROUGE, BLANC);
         ajouter(c, envoyer, 12);
         voir = bouton("Regarder la vidéo convertie", BLANC, NOIR);
