@@ -1,17 +1,17 @@
 {
   "nom": "Découpeur vidéo (Android)",
-  "version": "1.19",
-  "code": 20,
+  "version": "1.20",
+  "code": 21,
   "date": "01/01/2027",
   "nouveautes": [
+    "1.20 : chaque étape se replie et se déplie en touchant son titre (▼ ou ▶).",
     "1.19 : les étapes 2 et 3 n'apparaissent qu'une fois qu'une vidéo ou une photo est choisie.",
     "1.18 : l'écran est découpé en 3 étapes numérotées : choisir, la voix, envoyer.",
-    "1.17 : la voix part toute seule avec le dernier envoi, un seul bouton pour tout envoyer.",
-    "1.16 : l'appli ne propose plus que ce que Claude accepte : morceaux de 25 Mo et envois de 5 ou 10 fichiers."
+    "1.17 : la voix part toute seule avec le dernier envoi, un seul bouton pour tout envoyer."
   ],
   "pastille": false,
   "fichiers": [],
   "apk": "DecoupeurVideo.apk",
-  "taille": 90790,
-  "sha256": "ce68751c522890da05f0ae63cce138bf2854343a17d80f3c8dc9744622201bb4"
+  "taille": 94886,
+  "sha256": "3de7771fdcef7621c51ee1c3e37b8dfd77582a4fe64536bbd0f8c24c03cb2faa"
 }

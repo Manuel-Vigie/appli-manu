@@ -92,14 +92,36 @@ public final class MainActivity extends Activity {
     /** La voix du film, fichier audio gardé entre deux ouvertures de l'appli. */
     private Uri voix;
     private TextView choisirVoix, envoyerVoix;
-    private TextView voixTexte, etape2, etape3;
+    private TextView voixTexte, etape1, etape2, etape3;
+    private LinearLayout colonne;
+    private final boolean[] ouverte = {true, true, true};
+    private final java.util.Set<View> cachees = new java.util.HashSet<View>();
 
-    /** Les étapes 2 et 3 n'apparaissent qu'une fois qu'une vidéo ou une photo est choisie. */
+    /** Chaque étape a un titre cliquable qui la replie ou la déplie. Les étapes 2 et 3 n'apparaissent qu'après un premier choix. */
     private void etapes() {
-        if (etape2 == null || etape3 == null) return;
+        if (etape1 == null || etape2 == null || etape3 == null || colonne == null) return;
+        final TextView[] hs = {etape1, etape2, etape3};
+        final String[] noms = {"1 · Choisir les vidéos et les photos", "2 · La voix du film (facultatif)", "3 · Envoyer à Claude"};
         boolean ok = !videos.isEmpty() || !photos.isEmpty();
-        montrer(etape2, ok); montrer(choisirVoix, ok); montrer(voixTexte, ok);
+        for (int i = 0; i < 3; i++) {
+            final int n = i;
+            hs[i].setText((ouverte[i] ? "▼ " : "▶ ") + noms[i]);
+            hs[i].setClickable(true);
+            hs[i].setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouverte[n] = !ouverte[n]; etapes(); } });
+        }
+        montrer(etape1, true);
+        montrer(etape2, ok);
         montrer(etape3, ok);
+        for (int i = 0; i < 3; i++) {
+            int debut = colonne.indexOfChild(hs[i]) + 1;
+            int fin = i < 2 ? colonne.indexOfChild(hs[i + 1]) : colonne.getChildCount();
+            boolean voir = (i == 0 || ok) && ouverte[i];
+            for (int k = debut; k < fin; k++) {
+                View v = colonne.getChildAt(k);
+                if (!voir) { if (v.getVisibility() == View.VISIBLE) { v.setVisibility(View.GONE); cachees.add(v); } }
+                else if (cachees.remove(v)) v.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     private void montrerVoix() {
@@ -253,6 +275,7 @@ public final class MainActivity extends Activity {
         page.addView(apercu, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout c = new LinearLayout(this);
+        colonne = c;
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(px(20), px(20), px(20), px(40));
         page.addView(c);
@@ -279,7 +302,8 @@ public final class MainActivity extends Activity {
         blocPause = bs;
         ajouter(c, bs, 14);
         ajouter(c, liste, 12);
-        ajouter(c, texte("1 · Choisir les vidéos et les photos", 21, NOIR, true), 22);
+        etape1 = texte("1 · Choisir les vidéos et les photos", 21, NOIR, true);
+        ajouter(c, etape1, 22);
         choisir = bouton("Choisir des vidéos", ROUGE, BLANC);
         ajouter(c, choisir, 12);
         titrePhotos = texte("", 17, NOIR, true);
@@ -428,6 +452,7 @@ public final class MainActivity extends Activity {
 
         choisir.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("video/*", 1); } });
         choisirPhotos.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("image/*", 2); } });
+        etapes();
         choisirVoix.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("audio/*", 3); } });
         envoyerVoix.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { envoyerLaVoix(); } });
         viderPhotos.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (enCours) return; for (Photo p : new ArrayList<Photo>(photos)) retirer(p); } });
