@@ -92,20 +92,20 @@ public final class MainActivity extends Activity {
     /** La voix du film, fichier audio gardé entre deux ouvertures de l'appli. */
     private Uri voix;
     private TextView choisirVoix, envoyerVoix;
-    private TextView voixTexte, etape1, etape2, etape3;
+    private TextView voixTexte, etape1, etape2, etape3, etape4, etape5;
     private LinearLayout colonne;
-    private final boolean[] ouverte = {false, false, false};
+    private final boolean[] ouverte = {false, false, false, false, false};
     private TextView videosTitre;
     private boolean videosOuvert = false;
     private final java.util.Set<View> cachees = new java.util.HashSet<View>();
 
     /** Chaque étape a un titre cliquable qui la replie ou la déplie. Les étapes 2 et 3 n'apparaissent qu'après un premier choix. */
     private void etapes() {
-        if (etape1 == null || etape2 == null || etape3 == null || colonne == null) return;
-        final TextView[] hs = {etape1, etape2, etape3};
-        final String[] noms = {"1 · Choisir les vidéos et les photos", "2 · La voix du film (facultatif)", "3 · Envoyer à Claude"};
+        if (etape1 == null || etape5 == null || colonne == null) return;
+        final TextView[] hs = {etape1, etape2, etape3, etape4, etape5};
+        final String[] noms = {"1 · Choisir les vidéos et les photos", "2 · La voix et le texte (facultatif)", "3 · La fiche du film", "4 · Préparer les fichiers", "5 · Envoyer à Claude"};
         boolean ok = !videos.isEmpty() || !photos.isEmpty();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < hs.length; i++) {
             final int n = i;
             hs[i].setText((ouverte[i] ? "▼ " : "▶ ") + noms[i]);
             hs[i].setClickable(true);
@@ -118,11 +118,10 @@ public final class MainActivity extends Activity {
             montrer(liste, videosOuvert);
         }
         montrer(etape1, true);
-        montrer(etape2, ok);
-        montrer(etape3, ok);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 1; i < hs.length; i++) montrer(hs[i], ok);
+        for (int i = 0; i < hs.length; i++) {
             int debut = colonne.indexOfChild(hs[i]) + 1;
-            int fin = i < 2 ? colonne.indexOfChild(hs[i + 1]) : colonne.getChildCount();
+            int fin = i < hs.length - 1 ? colonne.indexOfChild(hs[i + 1]) : colonne.getChildCount();
             boolean voir = (i == 0 || ok) && ouverte[i];
             for (int k = debut; k < fin; k++) {
                 View v = colonne.getChildAt(k);
@@ -296,7 +295,6 @@ public final class MainActivity extends Activity {
         liste.setOrientation(LinearLayout.VERTICAL);
         final SharedPreferences pr = getPreferences(MODE_PRIVATE);
         film = new Etat(pr);
-        ajouter(c, etape("1. Tes vidéos et tes photos"), 0);
         LinearLayout bs = new LinearLayout(this);
         bs.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable fs = new GradientDrawable();
@@ -327,7 +325,12 @@ public final class MainActivity extends Activity {
         ajouter(c, grille, 8);
         choisirPhotos = bouton("Choisir des photos", BLANC, NOIR);
         ajouter(c, choisirPhotos, 12);
-        etape2 = entete("2 · La voix du film (facultatif)", 20);
+        viderPhotos = bouton("Retirer toutes les photos", BLANC, ROUGE);
+        ajouter(c, viderPhotos, 12);
+        mettrePause = bouton("Mettre en pause", BLANC, NOIR);
+        ajouter(c, mettrePause, 12);
+
+        etape2 = entete("2 · La voix et le texte (facultatif)", 20);
         ajouter(c, etape2, 22);
         choisirVoix = bouton("Ajouter la voix (fichier audio)", BLANC, ROUGE);
         ajouter(c, choisirVoix, 12);
@@ -339,12 +342,23 @@ public final class MainActivity extends Activity {
         String gardee = getSharedPreferences("voix", MODE_PRIVATE).getString("uri", null);
         if (gardee != null) voix = Uri.parse(gardee);
         montrerVoix();
-        viderPhotos = bouton("Retirer toutes les photos", BLANC, ROUGE);
-        ajouter(c, viderPhotos, 12);
-        mettrePause = bouton("Mettre en pause", BLANC, NOIR);
-        ajouter(c, mettrePause, 12);
-
-        ajouter(c, etape("2. La fiche du film"), 36);
+        ajouter(c, texte("Claude regarde tes images, cherche l'histoire du lieu sur Internet et écrit un texte prêt à copier. Tu en fais un audio, tu le lui envoies dans la même conversation, et il le pose sur le film.", 16, GRIS, false), 8);
+        filmVoix = choixFilm(c, "Une voix raconte le film", "voix", 0, new String[]{"Oui", "Non"});
+        LinearLayout bv = new LinearLayout(this);
+        bv.setOrientation(LinearLayout.VERTICAL);
+        ligneFiche(bv, Fiche.VOIX, pr);
+        filmAnimaux = choixFilm(bv, "Montrer les animaux dont parle la voix", "animaux", 0, new String[]{"Oui", "Non"});
+        ajouter(bv, texte("Claude cherche une photo libre de droits de chaque animal, dans la saison du film, et la fond dans le paysage.", 15, GRIS, false), 8);
+        ajouter(bv, texte("La demande de texte part toute seule avec tes vidéos, à l'étape 5. Le bouton ci-dessous sert à demander le texte à part, par exemple pour un film déjà commencé avec Claude.", 15, GRIS, false), 14);
+        TextView creerTexte = bouton("Créer le texte pour l'audio", ROUGE, BLANC);
+        ajouter(bv, creerTexte, 12);
+        blocVoix = bv;
+        ajouter(c, bv, 0);
+        creerTexte.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { demanderTexte(); } });
+        filmVoix.quand = new Runnable() { @Override public void run() { montrer(blocVoix, filmVoix.choisi == 0); } };
+        filmVoix.quand.run();
+        etape3 = entete("3 · La fiche du film", 20);
+        ajouter(c, etape3, 36);
         for (String[] f : Fiche.CHAMPS) ligneFiche(c, f, pr);
         dateAuto = pr.getString("dateAuto", "");
         filmVillage = choixFilm(c, "Présenter un village visité ce jour-là", "village", 1, new String[]{"Oui", "Non"});
@@ -363,24 +377,9 @@ public final class MainActivity extends Activity {
         filmMusique = choixFilm(c, "Musique", "musique", 0, Fiche.MUSIQUES);
         filmSon = choixFilm(c, "Son d'origine des vidéos", "son", 0, Fiche.SONS);
 
-        ajouter(c, etape("3. Le texte et la voix"), 36);
-        ajouter(c, texte("Claude regarde tes images, cherche l'histoire du lieu sur Internet et écrit un texte prêt à copier. Tu en fais un audio, tu le lui envoies dans la même conversation, et il le pose sur le film.", 16, GRIS, false), 8);
-        filmVoix = choixFilm(c, "Une voix raconte le film", "voix", 0, new String[]{"Oui", "Non"});
-        LinearLayout bv = new LinearLayout(this);
-        bv.setOrientation(LinearLayout.VERTICAL);
-        ligneFiche(bv, Fiche.VOIX, pr);
-        filmAnimaux = choixFilm(bv, "Montrer les animaux dont parle la voix", "animaux", 0, new String[]{"Oui", "Non"});
-        ajouter(bv, texte("Claude cherche une photo libre de droits de chaque animal, dans la saison du film, et la fond dans le paysage.", 15, GRIS, false), 8);
-        ajouter(bv, texte("La demande de texte part toute seule avec tes vidéos, à l'étape 5. Le bouton ci-dessous sert à demander le texte à part, par exemple pour un film déjà commencé avec Claude.", 15, GRIS, false), 14);
-        TextView creerTexte = bouton("Créer le texte pour l'audio", ROUGE, BLANC);
-        ajouter(bv, creerTexte, 12);
-        blocVoix = bv;
-        ajouter(c, bv, 0);
-        creerTexte.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { demanderTexte(); } });
-        filmVoix.quand = new Runnable() { @Override public void run() { montrer(blocVoix, filmVoix.choisi == 0); } };
-        filmVoix.quand.run();
 
-        ajouter(c, etape("4. La préparation"), 36);
+        etape4 = entete("4 · Préparer les fichiers", 20);
+        ajouter(c, etape4, 36);
         ajouter(c, texte("Qualité des vidéos", 17, NOIR, true), 14);
         qualite = new Choix(borne(pr.getInt("c_qualite", 1), 3), "D'origine", "1080p", "720p");
         ajouter(c, qualite, 8);
@@ -440,8 +439,8 @@ public final class MainActivity extends Activity {
         essai = bouton("Essayer avec un seul fichier", BLANC, NOIR);
         essai.setVisibility(View.GONE);
         ajouter(c, essai, 16);
-        etape3 = entete("3 · Envoyer à Claude", 20);
-        ajouter(c, etape3, 22);
+        etape5 = entete("5 · Envoyer à Claude", 20);
+        ajouter(c, etape5, 22);
         envoyer = bouton("Tout envoyer à Claude", ROUGE, BLANC);
         ajouter(c, envoyer, 12);
         voir = bouton("Regarder la vidéo convertie", BLANC, NOIR);
@@ -971,7 +970,7 @@ public final class MainActivity extends Activity {
             try { getContentResolver().takePersistableUriPermission(voix, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (RuntimeException e) { /* gardé tant que l'appli reste ouverte */ }
             getSharedPreferences("voix", MODE_PRIVATE).edit().putString("uri", voix.toString()).putBoolean("envoyee", false).apply();
             montrerVoix();
-            dessinerListe();
+            montrerParties();
             return;
         }
         if ((req != 1 && req != 2) || res != RESULT_OK || i == null || enCours) return;
@@ -1262,25 +1261,6 @@ public final class MainActivity extends Activity {
             r.setFocusable(true);
             r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); enHaut(); } });
             ajouter(liste, r, i == 0 ? 0 : 8);
-        }
-        if (voix != null) {
-            // La voix figure dans la liste, en rouge, avec le même voyant que les vidéos une fois envoyée.
-            boolean envoyee = getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
-            LinearLayout r = new LinearLayout(this);
-            r.setGravity(Gravity.CENTER_VERTICAL);
-            GradientDrawable f = new GradientDrawable();
-            f.setColor(BLANC);
-            f.setCornerRadius(px(6));
-            f.setStroke(px(2), ROUGE);
-            r.setBackground(f);
-            r.setPadding(px(14), px(10), px(14), px(10));
-            if (envoyee) { LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(px(26), px(26)); q.rightMargin = px(12); r.addView(voyant(true), q); }
-            LinearLayout t = new LinearLayout(this);
-            t.setOrientation(LinearLayout.VERTICAL);
-            t.addView(texte("Voix : " + voix.getLastPathSegment(), 21, ROUGE, true));
-            t.addView(texte(envoyee ? "Envoyée" : "Partira avec le dernier envoi", 18, envoyee ? VERT : ROUGE, true));
-            r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            ajouter(liste, r, videos.isEmpty() ? 0 : 8);
         }
         Video a = videos.isEmpty() ? null : videos.get(actif);
         apercu.image(a == null ? null : a.img);
@@ -1660,6 +1640,11 @@ public final class MainActivity extends Activity {
             ajouter(fichiersEnvoi, texte("Déjà envoyés : " + combien(partis.size(), "fichier", "fichiers"), 17, VERT, true), l.isEmpty() ? 0 : 20);
             for (Partie p : partis) ligneFichier(p, true);
         }
+        if (voix != null) {
+            boolean envoyee = getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
+            ajouter(fichiersEnvoi, texte(envoyee ? "La voix du film · envoyée" : "La voix du film · partira avec le dernier envoi", 17, ROUGE, true), 20);
+            ajouter(fichiersEnvoi, avecVoyant(envoyee, texte(voix.getLastPathSegment() + " · audio", 14, ROUGE, false)), 2);
+        }
     }
 
     private void ligneFichier(final Partie p, final boolean envoye) {
@@ -1728,7 +1713,7 @@ public final class MainActivity extends Activity {
             try {
                 startActivity(i);
                 if (!unSeul) { film.pause(false); dessinerPause(); film.suitePrevue(!fin); film.partis(noms(l)); }
-                if (avecVoix) { getSharedPreferences("voix", MODE_PRIVATE).edit().putBoolean("envoyee", true).apply(); dessinerListe(); }
+                if (avecVoix) { getSharedPreferences("voix", MODE_PRIVATE).edit().putBoolean("envoyee", true).apply(); montrerParties(); }
                 return;
             }
             catch (ActivityNotFoundException e) { /* on essaie le type suivant */ }
