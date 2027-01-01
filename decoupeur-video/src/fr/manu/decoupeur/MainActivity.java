@@ -157,6 +157,26 @@ public final class MainActivity extends Activity {
         return n == null ? "fichier audio" : n;
     }
 
+    /** Dire à Claude qu'il a tout et qu'il peut faire le film. */
+    private void confirmerFilm() {
+        if (enCours) return;
+        boolean voixAEnvoyer = !voix.isEmpty() && !getSharedPreferences("voix", MODE_PRIVATE).getBoolean("envoyee", false);
+        if (voixAEnvoyer) {
+            new AlertDialog.Builder(this).setMessage("La voix n'est pas encore envoyée. Touche d'abord « Envoyer la voix à Claude ».").setPositiveButton("Compris", null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Créer le film ?")
+                .setMessage("Claude saura qu'il n'y a plus rien à ajouter. Ouvre d'abord la conversation de ce film dans l'appli Claude, puis reviens ici.")
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Créer le film", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_TEXT, "Tout est là : il n'y a plus d'images ni de voix à ajouter. Vérifie que tu as bien tout, puis fais le film complet.");
+                    i.setPackage(CLAUDE);
+                    try { startActivity(i); film.suitePrevue(false); montrerParties(); } catch (RuntimeException e) { etat.setText("Impossible d'ouvrir Claude."); }
+                } }).show();
+    }
+
     private void envoyerLaVoix() {
         if (enCours || voix.isEmpty()) return;
         Intent i = new Intent(voix.size() > 1 ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
@@ -1656,6 +1676,11 @@ public final class MainActivity extends Activity {
         montrer(aide, true);
         montrer(fichiersEnvoi, true);
         montrer(supprimer, true);
+        if (l.isEmpty()) {
+            TextView creer = bouton("Tout est là : créer le film", VERT, BLANC);
+            creer.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { confirmerFilm(); } });
+            ajouter(fichiersEnvoi, creer, 14);
+        }
         int fait = film.envois(), lots = nombreLots(l.size());
         if (l.isEmpty()) {
             resultat.setText("5. Tout est envoyé");

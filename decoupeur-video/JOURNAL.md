@@ -20,6 +20,7 @@ Prépare les vidéos et les photos d'un film et les envoie à Claude avec toutes
 - Ne jamais mettre de prénom, de photo ni de vidéo personnelle ici : le dépôt est public.
 
 ## Historique
+- V1.30 (02/01/2027) : bouton « Tout est là : créer le film » en haut de la liste des fichiers envoyés, avec confirmation ; il demande d'abord d'envoyer la voix si elle ne l'est pas.
 - V1.29 (02/01/2027) : correction : la voix ajoutée après le dernier envoi ne pouvait pas partir. Bouton « Envoyer la voix à Claude » (puis « Renvoyer ») sous les fichiers audio quand il ne reste aucun .zip à envoyer.
 - V1.28 (01/01/2027) : les fichiers audio s'affichent avec leur vrai nom (et non un identifiant msf:…).
 - V1.27 (01/01/2027) : plusieurs fichiers audio possibles pour la voix, rangés avec ▲ ▼ (ordre d'envoi) et Retirer, dans la liste des fichiers envoyés. Ils partent tous ensemble avec le dernier envoi. Message si l'ajout est fait pendant une préparation.
