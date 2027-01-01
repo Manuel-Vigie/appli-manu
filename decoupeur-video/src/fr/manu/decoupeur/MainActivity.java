@@ -388,6 +388,7 @@ public final class MainActivity extends Activity {
         relire = bouton("Relire le message pour Claude", BLANC, NOIR);
         ajouter(c, relire, 16);
         essai = bouton("Essayer avec un seul fichier", BLANC, NOIR);
+        essai.setVisibility(View.GONE);
         ajouter(c, essai, 16);
         envoyer = bouton("Tout envoyer à Claude", ROUGE, BLANC);
         ajouter(c, envoyer, 12);
@@ -1558,7 +1559,7 @@ public final class MainActivity extends Activity {
             montrer(relire, true);
             montrer(envoyer, true);
             montrer(blocParEnvoi, l.size() > 5);
-            montrer(essai, l.size() > 1 && fait == 0);
+            montrer(essai, false);
         }
         List<Partie> reste = l;
         for (int k = 1; !reste.isEmpty(); k++) {

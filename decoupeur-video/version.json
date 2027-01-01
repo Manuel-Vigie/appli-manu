@@ -1,17 +1,17 @@
 {
   "nom": "Découpeur vidéo (Android)",
-  "version": "1.13",
-  "code": 14,
+  "version": "1.14",
+  "code": 15,
   "date": "01/01/2027",
   "nouveautes": [
+    "1.14 : écran plus simple : le bouton d'essai d'envoi à un seul fichier est retiré.",
     "1.13 : on peut ajouter le fichier audio de la voix et l'envoyer à Claude, pour faire un film complet.",
     "1.12 : les boutons ▲ ▼ et Retirer passent sous le nom de la vidéo, pour lire le nom en entier.",
-    "1.11 : les vidéos et les photos se rangent toutes seules selon leur date et leur heure de prise de vue.",
-    "1.10 : ▲ ▼ pour ranger les vidéos, Monter et Descendre pour les photos, et des noms plus gros."
+    "1.11 : les vidéos et les photos se rangent toutes seules selon leur date et leur heure de prise de vue."
   ],
   "pastille": false,
   "fichiers": [],
   "apk": "DecoupeurVideo.apk",
   "taille": 90790,
-  "sha256": "2db008d0720cc447fb1911635eb9e40d964e219c674e379f54530315b409b465"
+  "sha256": "cb1079c475f56a8f01743b2798038501f8b7b51efab2c074560ac5c142f58f94"
 }
