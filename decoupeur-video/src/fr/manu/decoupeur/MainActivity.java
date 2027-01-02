@@ -651,7 +651,7 @@ public final class MainActivity extends Activity {
         LinearLayout c = e[0].corps;
         choisirDossier = bouton("Choisir un dossier complet", BLEU, BLANC);
         ajouter(c, choisirDossier, 4);
-        ajouter(c, texte("Prend d'un coup les vidéos, les photos et la voix qui s'y trouvent, même dans ses sous-dossiers. Ouvre le dossier, puis touche « Utiliser ce dossier ».", 15, GRIS, false), 6);
+        ajouter(c, texte("Prend d'un coup les vidéos, les photos et la voix qui s'y trouvent, même dans ses sous-dossiers. Ouvre le dossier, touche « Utiliser ce dossier », puis « Autoriser ».", 15, GRIS, false), 6);
         videosTitre = bouton("", FOND, NOIR);
         videosTitre.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         videosTitre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { videosOuvert = !videosOuvert; etapes(); } });
@@ -1425,7 +1425,7 @@ public final class MainActivity extends Activity {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(px(22), px(8), px(22), px(4));
         l.addView(texte("J'ai trouvé ceci. Décoche ce que tu ne veux pas.", 16, GRIS, false));
-        final CheckBox cv = coche(l, x.videos, "vidéo", "vidéos"), cp = coche(l, x.photos, "photo", "photos"), ca = coche(l, x.sons, "fichier audio pour la voix", "fichiers audio pour la voix");
+        final CheckBox cv = coche(l, x.videos, "vidéo", "vidéos"), cp = coche(l, x.photos, "photo", "photos"), ca = coche(l, x.sons, "fichier audio (voix)", "fichiers audio (voix)");
         if (deja > 0) ajouter(l, texte(deja > 1 ? deja + " autres sont déjà dans le film." : "Un autre est déjà dans le film.", 15, GRIS, false), 8);
         if (x.converties > 0) ajouter(l, texte(x.converties > 1 ? x.converties + " vidéos converties sont laissées de côté : leurs originaux sont là." : "Une vidéo convertie est laissée de côté : son original est là.", 15, GRIS, false), 8);
         if (x.coupe) ajouter(l, texte("Ce dossier est énorme : je me suis arrêté aux " + Dossier.LIMITE + " premiers fichiers. Choisis plutôt le dossier du film.", 15, ROUGE, true), 8);
@@ -1445,7 +1445,7 @@ public final class MainActivity extends Activity {
     private CheckBox coche(LinearLayout l, List<Dossier.Element> e, String un, String plusieurs) {
         if (e.isEmpty()) return null;
         CheckBox c = new CheckBox(this);
-        c.setText(combien(e.size(), un, plusieurs) + " · " + mo(poids(e)));
+        c.setText(combien(e.size(), un, plusieurs) + " · " + mo(poids(e)).replace(' ', '\u00A0'));
         c.setTextSize(18);
         c.setTextColor(NOIR);
         c.setChecked(true);

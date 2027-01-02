@@ -494,7 +494,7 @@ public final class Essai extends Instrumentation {
         etape(1, true);
         ecran("bouton_dossier");
         verifier("le dossier se choisit dans la fenêtre d'Android", dossier("Rando Ilonse", "fenetre_dossier"), "");
-        verifier("l'appli montre ce qu'elle a trouvé", fenetre("Dossier « Rando Ilonse »", 15) && fenetre("^2 vidéos", 3) && fenetre("^1 photo ", 3) && fenetre("^2 fichiers audio pour la voix", 3) && fenetre("Une vidéo convertie est laissée de côté", 3), "");
+        verifier("l'appli montre ce qu'elle a trouvé", fenetre("Dossier « Rando Ilonse »", 15) && fenetre("^2 vidéos", 3) && fenetre("^1 photo ", 3) && fenetre("^2 fichiers audio .voix.", 3) && fenetre("Une vidéo convertie est laissée de côté", 3), "");
         ecran("dossier_trouve");
         bouton("Annuler", 5);
         verifier("« Annuler » n'ajoute rien", libre(5) && liste("videos").isEmpty() && liste("photos").isEmpty() && liste("voix").isEmpty(), "");
