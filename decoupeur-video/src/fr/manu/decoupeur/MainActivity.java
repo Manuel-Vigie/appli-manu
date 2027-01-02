@@ -36,7 +36,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -74,7 +73,7 @@ public final class MainActivity extends Activity {
     private float d;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Apercu apercu;
-    private TextView choisirDossier, choisir, choisirPhotos, titrePhotos, viderPhotos, resume, lancer, etat, etatBouton, resultat, aide, envoyer, creer, voir, supprimer, detail;
+    private TextView choisir, choisirPhotos, titrePhotos, viderPhotos, resume, lancer, etat, etatBouton, resultat, aide, envoyer, creer, voir, supprimer, detail;
     private LinearLayout liste, grille, listeVoix, blocEtat;
     private final Map<String, EditText> champs = new LinkedHashMap<String, EditText>();
     private Choix filmFormat, filmDuree, filmMusique, filmSon, filmVoix, filmAnimaux, filmVillage, villageQuand, villageDuree, parEnvoi;
@@ -334,8 +333,6 @@ public final class MainActivity extends Activity {
     private void ajouterVoix(Uri n) {
         if (voix.contains(n)) return;
         String nom = nomAudio(n);
-        long poids = poidsAudio(n);
-        for (Uri x : voix) if (nomAudio(x).equals(nom) && poidsAudio(x) == poids) return;
         long h = dateVers(nom, null);
         int i = 0;
         for (; i < voix.size(); i++) {
@@ -382,14 +379,6 @@ public final class MainActivity extends Activity {
         } catch (RuntimeException e) { /* nom inconnu : on garde un nom générique */ }
         if (n == null || n.length() == 0) n = u.getLastPathSegment();
         return n == null ? "fichier audio" : n;
-    }
-
-    private long poidsAudio(Uri u) {
-        try {
-            ParcelFileDescriptor f = getContentResolver().openFileDescriptor(u, "r");
-            if (f != null) try { return f.getStatSize(); } finally { f.close(); }
-        } catch (Exception e) { /* illisible */ }
-        return -1;
     }
 
     /** Donne des fichiers et un message à l'appli Claude. Faux si elle n'a pas pu s'ouvrir. */
@@ -649,20 +638,17 @@ public final class MainActivity extends Activity {
 
         // ---- 1. les images
         LinearLayout c = e[0].corps;
-        choisirDossier = bouton("Choisir un dossier complet", BLEU, BLANC);
-        ajouter(c, choisirDossier, 4);
-        ajouter(c, texte("Prend d'un coup les vidéos, les photos et la voix qui s'y trouvent, même dans ses sous-dossiers. Ouvre le dossier, touche «\u00A0Utiliser ce dossier\u00A0», puis «\u00A0Autoriser\u00A0».", 15, GRIS, false), 6);
         videosTitre = bouton("", FOND, NOIR);
         videosTitre.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         videosTitre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { videosOuvert = !videosOuvert; etapes(); } });
-        ajouter(c, videosTitre, 18);
+        ajouter(c, videosTitre, 4);
         placeImages = new LinearLayout(this);
         ajouter(c, placeImages, 10);
         liste = new LinearLayout(this);
         liste.setOrientation(LinearLayout.VERTICAL);
         ajouter(c, liste, 8);
-        choisir = bouton("Choisir des vidéos", BLANC, BLEU);
-        ajouter(c, choisir, 14);
+        choisir = bouton("Choisir des vidéos", BLEU, BLANC);
+        ajouter(c, choisir, 12);
         titrePhotos = texte("", 17, NOIR, true);
         ajouter(c, titrePhotos, 22);
         grille = new LinearLayout(this);
@@ -841,7 +827,6 @@ public final class MainActivity extends Activity {
         retrouverVoix();
         montrerVoix();
 
-        choisirDossier.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrirDossier(); } });
         choisir.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("video/*", 1); } });
         choisirPhotos.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("image/*", 2); } });
         choisirVoix.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir("audio/*", 3); } });
@@ -1366,97 +1351,8 @@ public final class MainActivity extends Activity {
         try { startActivityForResult(i, code); } catch (RuntimeException e) { etat.setText("Aucune appli de fichiers n'a été trouvée sur ce téléphone."); }
     }
 
-    private void ouvrirDossier() {
-        if (enCours) return;
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        i.putExtra("android.provider.extra.INITIAL_URI", Dossier.depart(getSharedPreferences("dossier", MODE_PRIVATE).getString("dernier", null)));
-        try { startActivityForResult(i, 4); } catch (RuntimeException e) { etat.setText("Ce téléphone ne permet pas de choisir un dossier. Choisis les vidéos et les photos une par une."); }
-    }
-
-    private void lireDossier(final Uri arbre) {
-        try { getContentResolver().takePersistableUriPermission(arbre, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (RuntimeException e) { /* gardé tant que l'appli reste ouverte */ }
-        getSharedPreferences("dossier", MODE_PRIVATE).edit().putString("dernier", arbre.toString()).apply();
-        montrer(detail, false);
-        occuper(true);
-        etat.setText("Je regarde ce qu'il y a dans le dossier…");
-        new Thread(new Runnable() { @Override public void run() {
-            Dossier x;
-            try { x = Dossier.lire(getContentResolver(), arbre); } catch (RuntimeException e) { x = null; }
-            final Dossier d = x;
-            ui.post(new Runnable() { @Override public void run() {
-                occuper(false);
-                etat.setText("");
-                if (isFinishing()) return;
-                if (d == null) etat.setText("Ce dossier n'a pas pu être lu. Essaie avec un dossier gardé sur le téléphone."); else proposer(d);
-            } });
-        } }).start();
-    }
-
-    private static long poids(List<Dossier.Element> l) { long t = 0; for (Dossier.Element e : l) t += Math.max(0, e.taille); return t; }
-
-    private static List<Uri> adresses(List<Dossier.Element> l) { List<Uri> u = new ArrayList<Uri>(); for (Dossier.Element e : l) u.add(e.uri); return u; }
-
-    /** Retire de la liste ce qui est déjà dans le film : même nom et même taille. Renvoie combien il y en avait. */
-    private static int oterDeja(List<Dossier.Element> l, Set<String> deja) {
-        int n = 0;
-        for (java.util.Iterator<Dossier.Element> i = l.iterator(); i.hasNext(); ) {
-            Dossier.Element e = i.next();
-            if (deja.contains(cle(e.nom, e.taille))) { i.remove(); n++; }
-        }
-        return n;
-    }
-
-    /** Montre ce qui a été trouvé dans le dossier, avant d'ajouter quoi que ce soit. */
-    private void proposer(final Dossier x) {
-        // -1 : la taille que donne un dossier qui ne la connaît pas
-        Set<String> v = new HashSet<String>(), p = new HashSet<String>(), a = new HashSet<String>();
-        for (Video y : videos) { v.add(cle(y.nom, y.taille)); v.add(cle(y.nom, -1)); }
-        for (Photo y : photos) { p.add(cle(y.p.nom, y.p.taille)); p.add(cle(y.p.nom, -1)); }
-        for (Uri y : voix) { String n = nomAudio(y); a.add(cle(n, poidsAudio(y))); a.add(cle(n, -1)); }
-        int deja = oterDeja(x.videos, v) + oterDeja(x.photos, p) + oterDeja(x.sons, a);
-        int total = x.videos.size() + x.photos.size() + x.sons.size();
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Dossier « " + x.nom + " »");
-        if (total == 0) {
-            b.setMessage(deja > 0 ? "Rien de nouveau : tout ce qu'il contient est déjà dans le film." : "Je n'ai trouvé ni vidéo, ni photo, ni fichier audio dans ce dossier.\n\nSi les fichiers sont gardés en ligne, télécharge-les d'abord sur le téléphone.").setPositiveButton("Compris", null).show();
-            return;
-        }
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(px(22), px(8), px(22), px(4));
-        l.addView(texte("J'ai trouvé ceci. Décoche ce que tu ne veux pas.", 16, GRIS, false));
-        final CheckBox cv = coche(l, x.videos, "vidéo", "vidéos"), cp = coche(l, x.photos, "photo", "photos"), ca = coche(l, x.sons, "fichier audio (voix)", "fichiers audio (voix)");
-        if (deja > 0) ajouter(l, texte(deja > 1 ? deja + " autres sont déjà dans le film." : "Un autre est déjà dans le film.", 15, GRIS, false), 8);
-        if (x.converties > 0) ajouter(l, texte(x.converties > 1 ? x.converties + " vidéos converties sont laissées de côté : leurs originaux sont là." : "Une vidéo convertie est laissée de côté : son original est là.", 15, GRIS, false), 8);
-        if (x.coupe) ajouter(l, texte("Ce dossier est énorme : je me suis arrêté aux " + Dossier.LIMITE + " premiers fichiers. Choisis plutôt le dossier du film.", 15, ROUGE, true), 8);
-        else if (x.videos.size() + x.photos.size() > 200) ajouter(l, texte("C'est beaucoup pour un seul film. Vérifie que c'est le bon dossier.", 15, ROUGE, true), 8);
-        ScrollView s = new ScrollView(this);
-        s.addView(l);
-        b.setView(s).setNegativeButton("Annuler", null).setPositiveButton("Ajouter", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface q, int w) {
-            List<Uri> rien = new ArrayList<Uri>();
-            List<Uri> sons = ca != null && ca.isChecked() ? adresses(x.sons) : rien;
-            int avant = voix.size();
-            for (Uri y : sons) ajouterVoix(y);
-            if (!sons.isEmpty()) { sauverVoix(); montrerVoix(); montrerParties(); }
-            lireImages(cv != null && cv.isChecked() ? adresses(x.videos) : rien, cp != null && cp.isChecked() ? adresses(x.photos) : rien, voix.size() - avant, x.nom);
-        } }).show();
-    }
-
-    private CheckBox coche(LinearLayout l, List<Dossier.Element> e, String un, String plusieurs) {
-        if (e.isEmpty()) return null;
-        CheckBox c = new CheckBox(this);
-        c.setText(combien(e.size(), un, plusieurs) + " · " + mo(poids(e)).replace(' ', '\u00A0'));
-        c.setTextSize(18);
-        c.setTextColor(NOIR);
-        c.setChecked(true);
-        c.setMinHeight(px(52));
-        ajouter(l, c, 4);
-        return c;
-    }
-
     @Override protected void onActivityResult(int req, int res, Intent i) {
         super.onActivityResult(req, res, i);
-        if (req == 4) { if (!enCours && res == RESULT_OK && i != null && i.getData() != null) lireDossier(i.getData()); return; }
         if (req == 3) {
             if (enCours) { etat.setText("Attends la fin de la préparation en cours, puis ajoute la voix."); return; }
             if (res != RESULT_OK || i == null) return;
@@ -1478,53 +1374,38 @@ public final class MainActivity extends Activity {
         else if (i.getData() != null) u.add(i.getData());
         if (u.isEmpty()) return;
         for (Uri x : u) try { getContentResolver().takePersistableUriPermission(x, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (RuntimeException e) { /* choix gardé seulement tant que l'appli reste ouverte */ }
-        List<Uri> rien = new ArrayList<Uri>();
-        lireImages(req == 1 ? u : rien, req == 2 ? u : rien, 0, null);
-    }
-
-    /** Lit les vidéos et les photos choisies, puis les range dans le film. « dossier » : le nom du dossier d'où elles viennent, ou null. */
-    private void lireImages(final List<Uri> v, final List<Uri> p, final int sons, final String dossier) {
-        if (v.isEmpty() && p.isEmpty()) { if (sons > 0) etat.setText("Ajouté depuis « " + dossier + " » : " + combien(sons, "fichier audio.", "fichiers audio.")); return; }
+        final boolean photo = req == 2;
         montrer(detail, false);
         film.pause(false);
         dessinerPause();
         occuper(true);
         new Thread(new Runnable() { @Override public void run() {
-            int rv = 0, rp = 0;
-            for (int k = 0; k < v.size(); k++) {
-                annoncer("Lecture des vidéos : " + (k + 1) + " sur " + v.size() + "…");
-                final Video x = lire(v.get(k));
-                if (x == null) rv++; else ui.post(new Runnable() { @Override public void run() { ajouterVideo(x); } });
+            int rates = 0;
+            for (int k = 0; k < u.size(); k++) {
+                final String m = (photo ? "Lecture des photos : " : "Lecture des vidéos : ") + (k + 1) + " sur " + u.size() + "…";
+                ui.post(new Runnable() { @Override public void run() { etat.setText(m); } });
+                if (photo) {
+                    final Photo p = lirePhoto(u.get(k));
+                    if (p == null) rates++;
+                    else ui.post(new Runnable() { @Override public void run() { ajouterPhoto(p); } });
+                    continue;
+                }
+                final Video v = lire(u.get(k));
+                if (v == null) { rates++; continue; }
+                ui.post(new Runnable() { @Override public void run() { ajouterVideo(v); } });
             }
-            for (int k = 0; k < p.size(); k++) {
-                annoncer("Lecture des photos : " + (k + 1) + " sur " + p.size() + "…");
-                final Photo x = lirePhoto(p.get(k));
-                if (x == null) rp++; else ui.post(new Runnable() { @Override public void run() { ajouterPhoto(x); } });
-            }
-            final int fv = rv, fp = rp;
+            final int fr = rates;
             ui.post(new Runnable() { @Override public void run() {
                 occuper(false);
                 garderChoix();
-                String s = "";
-                if (dossier != null) {
-                    int nv = v.size() - fv, np = p.size() - fp;
-                    if (nv > 0) s = combien(nv, "vidéo", "vidéos");
-                    if (np > 0) s += (s.isEmpty() ? "" : ", ") + combien(np, "photo", "photos");
-                    if (sons > 0) s += (s.isEmpty() ? "" : ", ") + combien(sons, "fichier audio", "fichiers audio");
-                    if (!s.isEmpty()) s = "Ajouté depuis « " + dossier + " » : " + s + ".";
-                }
-                if (fv + fp > 0) s += (s.isEmpty() ? "" : " ") + combien(fv + fp, fp == 0 ? "vidéo" : fv == 0 ? "photo" : "image", fp == 0 ? "vidéos" : fv == 0 ? "photos" : "images") + (fv + fp > 1 ? " n'ont pas pu être lues. Si elles sont stockées en ligne, télécharge-les d'abord sur le téléphone." : " n'a pas pu être lue. Si elle est stockée en ligne, télécharge-la d'abord sur le téléphone.");
-                etat.setText(s);
-                if (!p.isEmpty()) dessinerPhotos();
-                if (!v.isEmpty()) dessinerListe();
+                etat.setText(fr == 0 ? "" : fr + (photo ? " photo" : " vidéo") + (fr > 1 ? "s n'ont pas pu être lues" : " n'a pas pu être lue") + ". Si elle est stockée en ligne, télécharge-la d'abord sur le téléphone.");
+                if (photo) dessinerPhotos(); else dessinerListe();
             } });
         } }).start();
     }
 
-    private void annoncer(final String m) { ui.post(new Runnable() { @Override public void run() { etat.setText(m); } }); }
-
     private void activerChoix(boolean oui) {
-        for (View v : new View[]{choisirDossier, choisir, choisirPhotos, viderPhotos, choisirVoix, mettrePause, rajouter, nouveau}) { v.setEnabled(oui); v.setAlpha(oui ? 1f : 0.4f); }
+        for (View v : new View[]{choisir, choisirPhotos, viderPhotos, choisirVoix, mettrePause, rajouter, nouveau}) { v.setEnabled(oui); v.setAlpha(oui ? 1f : 0.4f); }
     }
 
     // ---------------------------------------------------------------- photos

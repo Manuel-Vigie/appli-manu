@@ -1,17 +1,17 @@
 {
   "nom": "Découpeur vidéo (Android)",
-  "version": "1.34",
-  "code": 35,
+  "version": "1.33",
+  "code": 34,
   "date": "02/01/2027",
   "nouveautes": [
-    "1.34 : choisis un dossier complet. Ses vidéos, ses photos et sa voix sont ajoutées d'un coup.",
     "1.33 : nouvelle apparence avec des boutons en 3D, le chemin des 5 étapes en haut, et une belle intro créée pour chaque film.",
     "1.32 : les mises à jour s'installent directement depuis l'application, sans passer par Fichiers.",
-    "1.31 : écran rangé en 5 étapes, une ligne par vidéo, messages toujours visibles en bas. L'ordre choisi est gardé et donné à Claude. Envois plus légers."
+    "1.31 : écran rangé en 5 étapes, une ligne par vidéo, messages toujours visibles en bas. L'ordre choisi est gardé et donné à Claude. Envois plus légers.",
+    "1.30 : bouton « Tout est là : créer le film » quand tous les fichiers sont envoyés."
   ],
   "pastille": false,
   "fichiers": [],
   "apk": "DecoupeurVideo.apk",
-  "taille": 115366,
-  "sha256": "742e7d8865ac51936de68808f6b8c85e09b0232e5530735612dedaa059abebbe"
+  "taille": 111270,
+  "sha256": "7952f63fc38d356ca2c21858d28ca7adc9a8e65494c4295c27fc8a8ff8f66a66"
 }
