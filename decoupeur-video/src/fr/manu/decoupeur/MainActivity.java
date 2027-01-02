@@ -100,7 +100,7 @@ public final class MainActivity extends Activity {
     private LinearLayout colonne;
     /** Les cinq étapes, dans l'ordre de l'écran. */
     private Etape[] pas;
-    private LinearLayout chemin;
+    private LinearLayout chemin, placeImages, placeCadre;
     private final View[] suites = new View[3];
     private TextView videosTitre;
     private boolean videosOuvert = false;
@@ -224,6 +224,7 @@ public final class MainActivity extends Activity {
         videosTitre.setText((videosOuvert ? "▼ " : "▶ ") + "Vidéos choisies (" + videos.size() + ")");
         montrer(liste, videosOuvert);
         montrer(videosTitre, !videos.isEmpty());
+        placerApercu();
         boolean ok = !videos.isEmpty() || !photos.isEmpty() || !voix.isEmpty() || film.envois() > 0 || !zips().isEmpty();
         for (int i = 1; i < pas.length; i++) montrer(pas[i], ok);
         montrer(nouveau, ok);
@@ -251,6 +252,17 @@ public final class MainActivity extends Activity {
         pas[4].finie(reste == 0 && vx == 0 && film.envois() > 0);
         for (View x : suites) if (x != null) montrer(x, ok);
         dessinerChemin(ok);
+    }
+
+    /** L'image de la vidéo touchée : au-dessus de la liste à l'étape 1, ou à l'étape 4 quand il faut choisir la zone gardée. */
+    private void placerApercu() {
+        if (pas == null) return;
+        LinearLayout ou = pas[3].ouverte && blocCadrage.getVisibility() == View.VISIBLE ? placeCadre : placeImages;
+        if (apercu.getParent() != ou) {
+            if (apercu.getParent() != null) ((ViewGroup) apercu.getParent()).removeView(apercu);
+            ou.addView(apercu, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        montrer(placeImages, videosOuvert && !videos.isEmpty() && ou == placeImages);
     }
 
     /** Les vidéos et les photos qui ne sont pas encore dans des fichiers .zip. */
@@ -576,7 +588,7 @@ public final class MainActivity extends Activity {
         TextView nom = texte("Découpeur vidéo", 34, BLANC, true);
         nom.setShadowLayer(px(6), 0, px(2), 0x99060C22);
         ajouter(tete, nom, 4);
-        TextView but = texte("Tes vidéos et tes photos, prêtes pour un vrai film.", 17, 0xFFF1EFFA, false);
+        TextView but = texte("Tes images, prêtes pour un vrai film.", 17, 0xFFF1EFFA, false);
         but.setShadowLayer(px(4), 0, px(1), 0x99060C22);
         ajouter(tete, but, 4);
         page.addView(tete);
@@ -587,7 +599,6 @@ public final class MainActivity extends Activity {
         page.addView(chemin, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         apercu = new Apercu(this);
-        page.addView(apercu, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         colonne = new LinearLayout(this);
         colonne.setOrientation(LinearLayout.VERTICAL);
@@ -615,7 +626,7 @@ public final class MainActivity extends Activity {
         ajouter(colonne, bs, 0);
         ajouter(colonne, carteNuit("Une belle intro à chaque film", "Vos prénoms, un effet de lumière tiré de vos images, puis le titre. Claude la crée pour chaque film."), 0);
 
-        Etape[] e = {new Etape(1, "Vidéos et photos"), new Etape(2, "La voix"), new Etape(3, "La fiche du film"), new Etape(4, "Préparer les fichiers"), new Etape(5, "Envoyer à Claude")};
+        Etape[] e = {new Etape(1, "Vidéos et photos"), new Etape(2, "La voix"), new Etape(3, "La fiche du film"), new Etape(4, "La préparation"), new Etape(5, "Envoyer à Claude")};
         for (Etape x : e) ajouter(colonne, x, 14);
         pas = e;
 
@@ -631,6 +642,8 @@ public final class MainActivity extends Activity {
         videosTitre.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         videosTitre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { videosOuvert = !videosOuvert; etapes(); } });
         ajouter(c, videosTitre, 4);
+        placeImages = new LinearLayout(this);
+        ajouter(c, placeImages, 10);
         liste = new LinearLayout(this);
         liste.setOrientation(LinearLayout.VERTICAL);
         ajouter(c, liste, 8);
@@ -693,7 +706,7 @@ public final class MainActivity extends Activity {
         filmSon = choixFilm(c, "Son d'origine des vidéos", "son", 0, Fiche.SONS);
         ajouter(c, carteNuit("Belle intro incluse", "15 à 20 secondes, différente pour chaque film. Une envie ? Écris-la ici. Sinon, Claude la choisit d'après vos images."), 24);
         ligneFiche(c, Fiche.INTRO, pr);
-        continuer(2, "Continuer : préparer les fichiers");
+        continuer(2, "Continuer : la préparation");
 
         // ---- 4. la préparation
         c = e[3].corps;
@@ -711,7 +724,9 @@ public final class MainActivity extends Activity {
         ajouter(c, bf, 20);
         LinearLayout bc = new LinearLayout(this);
         bc.setOrientation(LinearLayout.VERTICAL);
-        ajouter(bc, texte("Zone gardée : glisse le cadre rouge sur l'image, tout en haut, ou utilise ce réglage.", 15, GRIS, false), 0);
+        ajouter(bc, texte("Zone gardée : glisse le cadre rouge sur l'image, ou utilise ce réglage.", 15, GRIS, false), 0);
+        placeCadre = new LinearLayout(this);
+        ajouter(bc, placeCadre, 8);
         cadrage = new SeekBar(this);
         cadrage.setMax(1000);
         cadrage.setProgress(500);
@@ -1637,12 +1652,11 @@ public final class MainActivity extends Activity {
             cote(acts, x);
             r.setClickable(true);
             r.setFocusable(true);
-            r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); defile.post(new Runnable() { @Override public void run() { defile.smoothScrollTo(0, apercu.getTop()); } }); } });
+            r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); defile.post(new Runnable() { @Override public void run() { defile.smoothScrollTo(0, colonne.getTop() + pas[0].getTop() + pas[0].corps.getTop() + videosTitre.getTop() - px(8)); } }); } });
             ajouter(liste, r, i == 0 ? 0 : 8);
         }
         Video a = videos.isEmpty() ? null : videos.get(actif);
         apercu.image(a == null ? null : a.img);
-        montrer(apercu, a != null);
         apercu.position(a == null ? 0.5f : a.pos);
         cadrage.setProgress(Math.round((a == null ? 0.5f : a.pos) * 1000));
         choisir.setText(videos.isEmpty() ? "Choisir des vidéos" : "Ajouter des vidéos");
@@ -1716,6 +1730,7 @@ public final class MainActivity extends Activity {
         boolean cadre = conv && a != null && a.l > 0;
         if (cadre) { Cadre k = Cadre.calculer(a.l, a.h, o[0], o[1], 0); cadre = k.l < 0.995f || k.h < 0.995f; }
         montrer(blocCadrage, cadre);
+        placerApercu();
         montrer(blocFormat, conv);
         boolean pret = (a != null || !photos.isEmpty()) && !enCours;
         lancer.setEnabled(pret);

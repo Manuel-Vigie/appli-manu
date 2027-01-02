@@ -261,7 +261,8 @@ public final class Essai extends Instrumentation {
         verifier("« Continuer » mène à la fiche", (Boolean) de(pas(3), "ouverte") && trouver("^Belle intro incluse$") != null, "");
         ecran("continuer_fiche");
         etape(3, false);
-        toucher("^Aller à l'étape 4");
+        final ViewGroup ch = (ViewGroup) champ("chemin");
+        runOnMainSync(new Runnable() { public void run() { ch.getChildAt(3).performClick(); } });
         dormir(600);
         verifier("le chemin en haut mène à l'étape 4", (Boolean) de(pas(4), "ouverte"), "");
         etape(4, false); etape(1, true);
