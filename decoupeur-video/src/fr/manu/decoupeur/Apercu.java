@@ -35,7 +35,7 @@ final class Apercu extends View {
 
     @Override protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
-        c.drawColor(0xFF171412);
+        c.drawColor(0xFF121A33);
         p.setColor(0xE6FFFFFF);
         for (float x = 6 * d; x < w; x += 24 * d) {
             t.set(x, 6 * d, x + 11 * d, 15 * d); c.drawRoundRect(t, 2 * d, 2 * d, p);
@@ -58,14 +58,14 @@ final class Apercu extends View {
             Cadre q = Cadre.calculer(img.getWidth(), img.getHeight(), dl, dh, pos);
             if (q.l > 0.995f && q.h > 0.995f) return;
             t.set(r.left + q.x * l, r.top + q.y * k, r.left + (q.x + q.l) * l, r.top + (q.y + q.h) * k);
-            p.setColor(0xB3171412);
+            p.setColor(0xB3121A33);
             c.drawRect(r.left, r.top, r.right, t.top, p);
             c.drawRect(r.left, t.bottom, r.right, r.bottom, p);
             c.drawRect(r.left, t.top, t.left, t.bottom, p);
             c.drawRect(t.right, t.top, r.right, t.bottom, p);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(3 * d);
-            p.setColor(0xFFC4122B);
+            p.setColor(0xFFCB1B36);
             c.drawRect(t, p);
             p.setStyle(Paint.Style.FILL);
         }

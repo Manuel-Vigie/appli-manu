@@ -22,6 +22,8 @@ final class Fiche {
             {"titre", "Titre du film (facultatif)", "Si c'est vide, ce sera le lieu", "1"},
             {"fin", "Petit mot de la fin (facultatif)", "Exemple : à l'année prochaine !", "1"},
     };
+    /** Même forme que CHAMPS : une envie pour l'intro. */
+    static final String[] INTRO = {"intro", "Une idée pour l'intro (facultatif)", "Exemple : une étoile qui tombe, le soleil qui se lève", "1"};
     /** Même forme que CHAMPS : ce que la voix doit raconter. */
     static final String[] VOIX = {"voix", "Ce que la voix doit raconter (facultatif)", "Exemple : parler du vieux moulin, de notre premier Noël ici", "2"};
     /** Même forme que CHAMPS : le village visité ce jour-là. */
@@ -165,7 +167,8 @@ final class Fiche {
         b.append("Fais un montage professionnel, comme un vrai film, avec ").append(quoi).append(".\n\n");
         fiche(b, f, format, duree, musique, son);
         b.append("\nLE STYLE\n")
-         .append("- Intro de cinéma : les prénoms suivis de « présentent » sur fond noir, puis le titre, l'activité et la date sur une belle image large.\n")
+         .append("- Une belle intro de cinéma, de 15 à 20 secondes, créée pour ce film et différente des autres. Pars d'une des plus belles images et fais-la vivre avec un effet de lumière lié à l'histoire ou au lieu : une étoile filante, le jour qui se lève, la brume qui s'ouvre, des flocons. D'abord les prénoms suivis de « présentent », puis le titre, l'activité et la date, qui apparaissent en douceur. La musique accompagne l'effet, et la voix commence seulement après.\n")
+         .append(f.get("intro") == null || f.get("intro").trim().isEmpty() ? "" : "- Mon idée pour l'intro : " + f.get("intro").trim() + "\n")
          .append(village(f) && !apres(f) ? "- S'il y a une vidéo de carte ou de parcours, mets-la après le village, au départ de la randonnée.\n" : "- S'il y a une vidéo de carte ou de parcours, mets-la juste après le titre.\n")
          .append("- Un moment qui présente les participants avec leurs prénoms, puis de petits titres pour chaque partie de l'histoire.\n")
          .append("- Des fondus d'environ une seconde, calés sur la musique, et quelques petits zooms doux.\n")

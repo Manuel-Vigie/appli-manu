@@ -114,7 +114,7 @@ public final class Essai extends Instrumentation {
             float e = 480f / p.getWidth();
             Bitmap b = Bitmap.createBitmap(480, Math.min(9000, Math.round(p.getHeight() * e)), Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(b);
-            c.drawColor(0xFFF4F1EE);
+            c.drawColor(0xFFE6ECF6);
             c.scale(e, e);
             p.draw(c);
             sauver(b, nom);
@@ -126,6 +126,29 @@ public final class Essai extends Instrumentation {
         if (b == null) return;
         Bitmap c = b.copy(Bitmap.Config.ARGB_8888, false);
         sauver(Bitmap.createScaledBitmap(c, 480, 480 * c.getHeight() / c.getWidth(), true), nom);
+    }
+
+    /** Aucun texte coupé, aucun élément qui dépasse, et des boutons assez grands pour le doigt. */
+    void lisible(String quand) {
+        final StringBuilder b = new StringBuilder();
+        final float d = a.getResources().getDisplayMetrics().density;
+        final int large = a.getResources().getDisplayMetrics().widthPixels;
+        final List<TextView> l = textes();
+        runOnMainSync(new Runnable() { public void run() {
+            for (TextView t : l) {
+                String n = t.getText().length() > 24 ? t.getText().subSequence(0, 24) + "…" : t.getText().toString();
+                android.text.Layout y = t.getLayout();
+                if (y == null || n.isEmpty()) continue;
+                int place = t.getWidth() - t.getCompoundPaddingLeft() - t.getCompoundPaddingRight();
+                for (int i = 0; i < y.getLineCount(); i++) if (y.getLineWidth(i) > place + 2 || y.getEllipsisCount(i) > 0) { b.append("coupé : ").append(n).append(" ; "); break; }
+                if (!(t instanceof EditText) && y.getHeight() > t.getHeight() - t.getCompoundPaddingTop() - t.getCompoundPaddingBottom() + 2) b.append("trop haut : ").append(n).append(" ; ");
+                int[] o = new int[2];
+                t.getLocationOnScreen(o);
+                if (o[0] < 0 || o[0] + t.getWidth() > large) b.append("dépasse : ").append(n).append(" ; ");
+                if (t.isClickable() && (t.getHeight() < 44 * d || t.getWidth() < 44 * d)) b.append("trop petit : ").append(n).append(" ; ");
+            }
+        } });
+        verifier("textes entiers et boutons assez grands, " + quand, b.length() == 0, l.size() + " textes ; " + b);
     }
 
     /** Rend ces fichiers comme si la personne les avait cochés dans la fenêtre d'Android. */
@@ -229,6 +252,19 @@ public final class Essai extends Instrumentation {
         verifier("rangées par heure de prise", noms("videos").equals("VID_20261230_120646.mp4 DJI_20261230120649_0104_D.mp4 DJI_20261230125402_0111_D.mp4"), noms("videos"));
         repli("après l'ajout de vidéos");
         verifier("les 5 étapes se voient", ((View) pas(5)).isShown(), "");
+        lisible("vidéos choisies");
+        toucher("^Continuer : la voix");
+        dormir(600);
+        verifier("« Continuer » replie l'étape 1 et ouvre l'étape 2", !(Boolean) de(pas(1), "ouverte") && (Boolean) de(pas(2), "ouverte"), "");
+        toucher("^Continuer : la fiche du film");
+        dormir(600);
+        verifier("« Continuer » mène à la fiche", (Boolean) de(pas(3), "ouverte") && trouver("^Belle intro incluse$") != null, "");
+        ecran("continuer_fiche");
+        etape(3, false);
+        toucher("^Aller à l'étape 4");
+        dormir(600);
+        verifier("le chemin en haut mène à l'étape 4", (Boolean) de(pas(4), "ouverte"), "");
+        etape(4, false); etape(1, true);
         toucher("Vidéos choisies");
         page("videos_choisies");
         toucher("^Descendre VID_20261230_120646");
@@ -278,7 +314,10 @@ public final class Essai extends Instrumentation {
         repli("après l'ajout de la voix");
         page("etape2_voix");
         etape(2, false); etape(3, true);
+        final EditText idee = (EditText) ((java.util.Map<?, ?>) champ("champs")).get("intro");
+        runOnMainSync(new Runnable() { public void run() { idee.setText("une étoile qui tombe"); } });
         page("etape3");
+        lisible("fiche");
         etape(3, false); etape(1, false); etape(4, true); etape(5, true);
         page("avant_envoi");
 
@@ -292,6 +331,7 @@ public final class Essai extends Instrumentation {
         verifier("l'envoi 1 arrive, tous les fichiers lisibles", r && recus == 4, recus + " fichiers");
         dire("MESSAGE1 " + message.substring(Math.max(0, message.indexOf("LA VOIX DU FILM"))).replace("\n", " ¶ "));
         verifier("le message 1 tient compte de la voix déjà prête", !message.contains("Écris-moi son texte") && message.contains("LA VOIX DU FILM") && message.contains("1. cartesia_2026-12-31T09_25_42Z.wav ; 2. cartesia_2026-12-31T09_29_20Z.wav") && message.contains("dernier envoi"), "");
+        verifier("le message demande une belle intro, avec mon idée", message.contains("Une belle intro de cinéma") && message.contains("Mon idée pour l'intro : une étoile qui tombe"), "");
         int o = message.indexOf("L'ORDRE DES VIDÉOS");
         verifier("le message donne l'ordre choisi pour les vidéos", o > 0 && message.indexOf("0104", o) < message.indexOf("120646", o) && message.indexOf("0104", o) > 0, "");
         bouton("Oui, c'est parti", 10);
@@ -412,7 +452,20 @@ public final class Essai extends Instrumentation {
         for (int i = 1; i <= 5; i++) etape(i, true);
         toucher("Vidéos choisies");
         page("grands_caracteres");
+        lisible("en grands caractères");
         shell("settings put system font_scale 1.0");
+
+        // ---- un petit écran, large de 360 points comme beaucoup de téléphones
+        shell("wm density 480");
+        dormir(2500);
+        relancer();
+        ecran("petit_ecran");
+        for (int i = 1; i <= 5; i++) etape(i, true);
+        toucher("Vidéos choisies");
+        page("petit_ecran_page");
+        lisible("sur un petit écran");
+        shell("wm density reset");
+        dormir(1500);
     }
 
     /** Recolle une vidéo préparée et vérifie qu'elle se lit. */
