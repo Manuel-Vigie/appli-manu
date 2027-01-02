@@ -60,7 +60,9 @@ import java.util.Map;
 import java.util.Set;
 
 public final class MainActivity extends Activity {
-    private static final int NOIR = 0xFF171412, ROUGE = 0xFFC4122B, GRIS = 0xFF5E5651, BLANC = 0xFFFFFFFF, VERT = 0xFF1B7A3D, FOND = 0xFFF4F1EE;
+    private static final int NOIR = 0xFF17213D, ROUGE = 0xFFCB1B36, GRIS = 0xFF525D75, BLANC = 0xFFFFFFFF, VERT = 0xFF1B7F42, FOND = 0xFFE6ECF6, BLEU = 0xFF2460C4, ORANGE = 0xFFB9540B, VIOLET = 0xFF7036B8, TRAIT = 0xFFCBD5E6;
+    /** Une couleur par étape : la même sur sa bille, son bandeau et son bouton principal. La voix est toujours en rouge. */
+    private static final int[] COULEURS = {BLEU, ROUGE, ORANGE, VIOLET, VERT};
     private static final String DOSSIER = "Decoupeur";
     private static final Uri TELECHARGEMENTS = Uri.parse("content://media/external/downloads");
     private static final Uri VIDEOS = Uri.parse("content://media/external/video/media");
@@ -98,6 +100,8 @@ public final class MainActivity extends Activity {
     private LinearLayout colonne;
     /** Les cinq étapes, dans l'ordre de l'écran. */
     private Etape[] pas;
+    private LinearLayout chemin, placeImages, placeCadre;
+    private final View[] suites = new View[3];
     private TextView videosTitre;
     private boolean videosOuvert = false;
     /** Vrai pendant la préparation des fichiers, que l'on peut annuler. */
@@ -105,47 +109,113 @@ public final class MainActivity extends Activity {
     /** Les lignes dépliées dans la liste des fichiers à envoyer. */
     private final Set<String> deplies = new HashSet<String>();
 
-    /** Une étape : une carte avec son titre, un mot sur où on en est, et un contenu qui se plie et se déplie. */
+    /** Une étape : une carte avec sa bille, son titre, un mot sur où on en est, et un contenu qui se plie et se déplie. */
     private final class Etape extends LinearLayout {
         final LinearLayout corps;
-        private final TextView fleche, titre, sous;
-        boolean ouverte;
+        private final LinearLayout tete;
+        private final TextView fleche, titre, sous, bille;
+        private final int numero, couleur;
+        boolean ouverte, faite;
 
-        Etape(String nom) {
+        Etape(int n, String nom) {
             super(MainActivity.this);
+            numero = n;
+            couleur = COULEURS[n - 1];
             setOrientation(VERTICAL);
             GradientDrawable f = new GradientDrawable();
             f.setColor(BLANC);
-            f.setCornerRadius(px(12));
-            f.setStroke(px(1), 0xFFE2DBD6);
+            f.setCornerRadius(px(18));
+            f.setStroke(px(1), 0xFFD9E1EE);
             setBackground(f);
-            LinearLayout h = new LinearLayout(MainActivity.this);
-            h.setGravity(Gravity.CENTER_VERTICAL);
-            h.setPadding(px(14), px(12), px(14), px(12));
-            h.setMinimumHeight(px(64));
-            h.setClickable(true);
-            h.setFocusable(true);
+            setElevation(px(4));
+            tete = new LinearLayout(MainActivity.this);
+            tete.setGravity(Gravity.CENTER_VERTICAL);
+            tete.setPadding(px(12), px(12), px(14), px(12));
+            tete.setMinimumHeight(px(72));
+            tete.setClickable(true);
+            tete.setFocusable(true);
+            bille = bille(String.valueOf(n), 20, couleur);
+            LayoutParams q = new LayoutParams(px(46), px(46));
+            q.rightMargin = px(12);
+            tete.addView(bille, q);
             LinearLayout t = new LinearLayout(MainActivity.this);
             t.setOrientation(VERTICAL);
             titre = texte(nom, 20, NOIR, true);
+            titre.setContentDescription(n + " · " + nom);
             sous = texte("", 15, GRIS, false);
             t.addView(titre);
             t.addView(sous);
-            h.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            fleche = texte("▼", 18, GRIS, true);
+            tete.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            fleche = texte("▼", 18, couleur, true);
             fleche.setPadding(px(10), 0, 0, 0);
-            h.addView(fleche);
-            addView(h);
+            tete.addView(fleche);
+            addView(tete);
             corps = new LinearLayout(MainActivity.this);
             corps.setOrientation(VERTICAL);
-            corps.setPadding(px(14), px(2), px(14), px(18));
+            corps.setPadding(px(14), px(12), px(14), px(18));
             corps.setVisibility(GONE);
             addView(corps);
-            h.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir(!ouverte); etapes(); } });
+            tete.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ouvrir(!ouverte); etapes(); } });
+            ouvrir(false);
         }
 
-        void ouvrir(boolean oui) { ouverte = oui; fleche.setText(oui ? "▲" : "▼"); montrer(corps, oui); }
+        void ouvrir(boolean oui) {
+            ouverte = oui;
+            fleche.setText(oui ? "▲" : "▼");
+            montrer(corps, oui);
+            // le haut de la carte prend la couleur de l'étape quand elle est ouverte
+            GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Relief.melange(couleur, BLANC, oui ? 0.78f : 0.90f), oui ? Relief.melange(couleur, BLANC, 0.92f) : BLANC});
+            float h = px(17), b = oui ? 0 : h;
+            f.setCornerRadii(new float[]{h, h, h, h, b, b, b, b});
+            tete.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22888888), f, null));
+        }
         void dire(String s, int couleur) { sous.setText(s); sous.setTextColor(couleur); montrer(sous, s.length() > 0); }
+        /** Une étape finie montre un ✓ à la place de son numéro. */
+        void finie(boolean oui) { faite = oui; bille.setText(oui ? "✓" : String.valueOf(numero)); }
+    }
+
+    /** Une bille numérotée, en relief. */
+    private TextView bille(String s, int sp, int couleur) {
+        TextView v = texte(s, sp, BLANC, true);
+        v.setGravity(Gravity.CENTER);
+        v.setIncludeFontPadding(false);
+        v.setPadding(0, 0, 0, px(2));
+        v.setBackground(new Relief.Bille(d, couleur));
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return v;
+    }
+
+    /** Le chemin, en haut de la page : les cinq étapes d'un coup d'œil. Un appui mène à l'étape. */
+    private void dessinerChemin(boolean ok) {
+        chemin.removeAllViews();
+        String[] noms = {"Images", "Voix", "Fiche", "Fichiers", "Envoi"};
+        for (int i = 0; i < noms.length; i++) {
+            final int n = i;
+            boolean la = i == 0 || ok;
+            LinearLayout c = new LinearLayout(this);
+            c.setOrientation(LinearLayout.VERTICAL);
+            c.setGravity(Gravity.CENTER_HORIZONTAL);
+            c.setPadding(0, px(8), 0, px(8));
+            c.addView(bille(pas[i].faite && la ? "✓" : String.valueOf(i + 1), 16, la ? COULEURS[i] : 0xFF98A4BA), new LinearLayout.LayoutParams(px(38), px(38)));
+            TextView t = texte(noms[i], 13, la ? NOIR : 0xFF667188, true);
+            t.setGravity(Gravity.CENTER);
+            t.setMaxLines(1);
+            c.addView(t);
+            c.setClickable(true);
+            c.setFocusable(true);
+            c.setContentDescription("Aller à l'étape " + (i + 1) + ", " + noms[i] + (pas[i].faite && la ? ", faite" : ""));
+            c.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (pas[n].isShown()) allerA(n); else etat.setText("Choisis d'abord tes vidéos ou tes photos, à l'étape 1."); } });
+            chemin.addView(c, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
+    }
+
+    /** Au bas d'une étape : la replier et passer à la suivante. */
+    private void continuer(final int de, String nom) {
+        TextView b = bouton(nom + "  ›", BLANC, COULEURS[de + 1]);
+        b.setContentDescription(nom);
+        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { pas[de].ouvrir(false); allerA(de + 1); } });
+        ajouter(pas[de].corps, b, 24);
+        suites[de] = b;
     }
 
     /** Met à jour les titres des étapes. Les étapes 2 à 5 n'apparaissent qu'après un premier choix. */
@@ -154,6 +224,7 @@ public final class MainActivity extends Activity {
         videosTitre.setText((videosOuvert ? "▼ " : "▶ ") + "Vidéos choisies (" + videos.size() + ")");
         montrer(liste, videosOuvert);
         montrer(videosTitre, !videos.isEmpty());
+        placerApercu();
         boolean ok = !videos.isEmpty() || !photos.isEmpty() || !voix.isEmpty() || film.envois() > 0 || !zips().isEmpty();
         for (int i = 1; i < pas.length; i++) montrer(pas[i], ok);
         montrer(nouveau, ok);
@@ -174,6 +245,24 @@ public final class MainActivity extends Activity {
         if (reste > 0) pas[4].dire("Reste " + combien(reste, "fichier", "fichiers") + " à envoyer, en " + combien(nombreLots(reste), "fois", "fois"), GRIS);
         else if (film.envois() > 0) pas[4].dire(vx > 0 ? "Reste la voix à envoyer" : "Tout est envoyé ✓", vx > 0 ? ROUGE : VERT);
         else pas[4].dire("Après l'étape 4", GRIS);
+        pas[0].finie(!videos.isEmpty() || !photos.isEmpty());
+        pas[1].finie(!voix.isEmpty());
+        pas[2].finie(m.isEmpty());
+        pas[3].finie(!travail && n == 0 && (!videos.isEmpty() || !photos.isEmpty()));
+        pas[4].finie(reste == 0 && vx == 0 && n == 0 && film.envois() > 0);
+        for (View x : suites) if (x != null) montrer(x, ok);
+        dessinerChemin(ok);
+    }
+
+    /** L'image de la vidéo touchée : au-dessus de la liste à l'étape 1, ou à l'étape 4 quand il faut choisir la zone gardée. */
+    private void placerApercu() {
+        if (pas == null) return;
+        LinearLayout ou = pas[3].ouverte && blocCadrage.getVisibility() == View.VISIBLE ? placeCadre : placeImages;
+        if (apercu.getParent() != ou) {
+            if (apercu.getParent() != null) ((ViewGroup) apercu.getParent()).removeView(apercu);
+            ou.addView(apercu, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        montrer(placeImages, videosOuvert && !videos.isEmpty() && ou == placeImages);
     }
 
     /** Les vidéos et les photos qui ne sont pas encore dans des fichiers .zip. */
@@ -387,18 +476,17 @@ public final class MainActivity extends Activity {
             super(MainActivity.this);
             choisi = depart;
             t = new TextView[noms.length];
-            GradientDrawable f = new GradientDrawable();
-            f.setStroke(px(2), NOIR);
-            f.setCornerRadius(px(6));
+            GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFFC9D3E4, 0xFFDDE5F1});
+            f.setStroke(px(1), 0xFFB9C5DA);
+            f.setCornerRadius(px(14));
             setBackground(f);
-            setClipToOutline(true);
-            setPadding(px(2), px(2), px(2), px(2));
+            setPadding(px(4), px(4), px(4), px(3));
             for (int i = 0; i < noms.length; i++) {
                 final int n = i;
                 TextView v = texte(noms[i], 16, NOIR, true);
                 v.setGravity(Gravity.CENTER);
-                v.setMinHeight(px(48));
-                v.setPadding(px(4), px(6), px(4), px(6));
+                v.setMinHeight(px(50));
+                v.setPadding(px(4), px(6), px(4), px(10));
                 v.setClickable(true);
                 v.setFocusable(true);
                 v.setOnClickListener(new View.OnClickListener() {
@@ -413,8 +501,8 @@ public final class MainActivity extends Activity {
         void mettre(int n) {
             choisi = n;
             for (int i = 0; i < t.length; i++) {
-                t[i].setBackgroundColor(i == n ? NOIR : BLANC);
-                t[i].setTextColor(i == n ? BLANC : NOIR);
+                t[i].setBackground(i == n ? new Relief(d, 0xFF2B3A66, 0xFF131B35, 4, 11, true) : null);
+                t[i].setTextColor(i == n ? BLANC : 0xFF3A4660);
                 t[i].setSelected(i == n);
             }
         }
@@ -432,18 +520,39 @@ public final class MainActivity extends Activity {
     }
 
     private TextView bouton(String s, int fond, int couleur) {
-        TextView v = texte(s, 18, couleur, true);
-        v.setGravity(Gravity.CENTER);
-        v.setMinHeight(px(56));
-        v.setPadding(px(16), px(12), px(16), px(12));
-        GradientDrawable f = new GradientDrawable();
-        f.setColor(fond);
-        f.setCornerRadius(px(6));
-        if (fond == BLANC) f.setStroke(px(2), couleur);
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888), f, null));
-        v.setClickable(true);
-        v.setFocusable(true);
+        Relief.Bouton v = new Relief.Bouton(this, fond, couleur, 5, 15);
+        habiller(v, s, 18, couleur);
+        v.setMinHeight(px(64));
+        v.marges(px(16), px(12), px(16), px(11));
         return v;
+    }
+
+    private void habiller(TextView v, String s, int sp, int couleur) {
+        v.setText(s);
+        v.setTextSize(sp);
+        v.setTextColor(couleur);
+        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        v.setGravity(Gravity.CENTER);
+    }
+
+    /** Une petite carte d'information sur fond de nuit, avec une étoile. */
+    private LinearLayout carteNuit(String titre, String sous) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF101C45, 0xFF3A2E6E, 0xFF8A3F74});
+        f.setCornerRadius(px(18));
+        r.setBackground(f);
+        r.setElevation(px(4));
+        r.setPadding(px(12), px(12), px(14), px(12));
+        LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(px(46), px(46));
+        q.rightMargin = px(12);
+        r.addView(bille("★", 22, 0xFFD08A14), q);
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.addView(texte(titre, 18, BLANC, true));
+        t.addView(texte(sous, 15, 0xFFE6E4F4, false));
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        return r;
     }
 
     private void ajouter(LinearLayout l, View v, int haut) {
@@ -463,8 +572,9 @@ public final class MainActivity extends Activity {
         page.setBackgroundColor(FOND);
         LinearLayout tete = new LinearLayout(this);
         tete.setOrientation(LinearLayout.VERTICAL);
-        tete.setBackgroundColor(BLANC);
-        tete.setPadding(px(20), px(12), px(20), px(18));
+        boolean bouge = android.provider.Settings.Global.getFloat(getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0;
+        tete.setBackground(new Ciel(d, bouge && b == null));
+        tete.setPadding(px(20), px(12), px(20), px(98));
         pastille = texte("", 15, GRIS, true);
         pastille.setGravity(Gravity.CENTER);
         pastille.setMinHeight(px(48));
@@ -475,20 +585,25 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         pp.gravity = Gravity.END;
         tete.addView(pastille, pp);
-        ajouter(tete, texte("Découpeur vidéo", 34, NOIR, true), 4);
-        ajouter(tete, texte("Choisis tes vidéos et tes photos, remplis la fiche du film, et envoie le tout à Claude pour le montage.", 16, GRIS, false), 6);
-        TextView texteHaut = bouton("Créer le texte pour l'audio", BLANC, ROUGE);
-        ajouter(tete, texteHaut, 16);
-        ajouter(tete, texte("Claude fait des recherches sur le lieu et la randonnée, puis t'écrit un texte prêt à copier.", 15, GRIS, false), 6);
-        texteHaut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { demanderTexte(); } });
+        TextView nom = texte("Découpeur vidéo", 34, BLANC, true);
+        nom.setShadowLayer(px(6), 0, px(2), 0x99060C22);
+        ajouter(tete, nom, 4);
+        TextView but = texte("Tes images, prêtes pour un vrai film.", 17, 0xFFF1EFFA, false);
+        but.setShadowLayer(px(4), 0, px(1), 0x99060C22);
+        ajouter(tete, but, 4);
         page.addView(tete);
+        chemin = new LinearLayout(this);
+        chemin.setPadding(px(8), 0, px(8), 0);
+        chemin.setBackgroundColor(BLANC);
+        chemin.setElevation(px(3));
+        page.addView(chemin, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         apercu = new Apercu(this);
-        page.addView(apercu, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         colonne = new LinearLayout(this);
         colonne.setOrientation(LinearLayout.VERTICAL);
-        colonne.setPadding(px(12), px(14), px(12), px(32));
+        colonne.setPadding(px(12), px(16), px(12), px(32));
+        colonne.setClipToPadding(false);
         page.addView(colonne);
         final SharedPreferences pr = getPreferences(MODE_PRIVATE);
         film = new Etat(pr);
@@ -498,7 +613,7 @@ public final class MainActivity extends Activity {
         GradientDrawable fs = new GradientDrawable();
         fs.setColor(BLANC);
         fs.setStroke(px(3), ROUGE);
-        fs.setCornerRadius(px(12));
+        fs.setCornerRadius(px(18));
         bs.setBackground(fs);
         bs.setPadding(px(14), px(12), px(14), px(14));
         ajouter(bs, texte("Film en pause", 19, NOIR, true), 0);
@@ -509,9 +624,17 @@ public final class MainActivity extends Activity {
         reprendre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { film.pause(false); dessinerPause(); } });
         blocPause = bs;
         ajouter(colonne, bs, 0);
+        ajouter(colonne, carteNuit("Une belle intro à chaque film", "Vos prénoms, un effet de lumière tiré de vos images, puis le titre. Claude la crée pour chaque film."), 0);
 
-        Etape[] e = {new Etape("1 · Vidéos et photos"), new Etape("2 · La voix"), new Etape("3 · La fiche du film"), new Etape("4 · Préparer les fichiers"), new Etape("5 · Envoyer à Claude")};
-        for (Etape x : e) ajouter(colonne, x, 12);
+        Etape[] e = {new Etape(1, "Vidéos et photos"), new Etape(2, "La voix"), new Etape(3, "La fiche du film"), new Etape(4, "La préparation"), new Etape(5, "Envoyer à Claude")};
+        for (Etape x : e) ajouter(colonne, x, 14);
+        pas = e;
+
+        // le texte de la voix, à demander à tout moment
+        TextView texteHaut = bouton("Créer le texte pour l'audio", BLANC, ROUGE);
+        ajouter(colonne, texteHaut, 20);
+        ajouter(colonne, texte("Claude fait des recherches sur le lieu et la randonnée, puis t'écrit un texte prêt à copier.", 15, GRIS, false), 6);
+        texteHaut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { demanderTexte(); } });
 
         // ---- 1. les images
         LinearLayout c = e[0].corps;
@@ -519,23 +642,26 @@ public final class MainActivity extends Activity {
         videosTitre.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         videosTitre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { videosOuvert = !videosOuvert; etapes(); } });
         ajouter(c, videosTitre, 4);
+        placeImages = new LinearLayout(this);
+        ajouter(c, placeImages, 10);
         liste = new LinearLayout(this);
         liste.setOrientation(LinearLayout.VERTICAL);
         ajouter(c, liste, 8);
-        choisir = bouton("Choisir des vidéos", ROUGE, BLANC);
+        choisir = bouton("Choisir des vidéos", BLEU, BLANC);
         ajouter(c, choisir, 12);
         titrePhotos = texte("", 17, NOIR, true);
         ajouter(c, titrePhotos, 22);
         grille = new LinearLayout(this);
         grille.setOrientation(LinearLayout.VERTICAL);
         ajouter(c, grille, 8);
-        choisirPhotos = bouton("Choisir des photos", BLANC, NOIR);
+        choisirPhotos = bouton("Choisir des photos", BLANC, BLEU);
         ajouter(c, choisirPhotos, 12);
         viderPhotos = bouton("Retirer toutes les photos", BLANC, ROUGE);
         ajouter(c, viderPhotos, 12);
         mettrePause = bouton("Mettre en pause", BLANC, NOIR);
         ajouter(c, mettrePause, 24);
         ajouter(c, texte("Si d'autres images doivent encore arriver, par exemple d'un autre téléphone. Tout est gardé, et tu enverras tout à la fin.", 15, GRIS, false), 6);
+        continuer(0, "Continuer : la voix");
 
         // ---- 2. la voix
         c = e[1].corps;
@@ -544,9 +670,9 @@ public final class MainActivity extends Activity {
         ajouter(c, listeVoix, 0);
         voixTexte = texte("", 15, GRIS, false);
         ajouter(c, voixTexte, 4);
-        choisirVoix = bouton("Ajouter la voix (fichier audio)", BLANC, ROUGE);
+        choisirVoix = bouton("Ajouter la voix (fichier audio)", ROUGE, BLANC);
         ajouter(c, choisirVoix, 10);
-        ajouter(c, texte("Pas encore de voix ? Claude écrit le texte d'après tes images et te le donne à copier. Pour l'avoir tout de suite, touche « Créer le texte pour l'audio », en haut de la page.", 15, GRIS, false), 10);
+        ajouter(c, texte("Pas encore de voix ? Claude écrit le texte d'après tes images et te le donne à copier. Pour l'avoir tout de suite, touche « Créer le texte pour l'audio », en bas de la page.", 15, GRIS, false), 10);
         filmVoix = choixFilm(c, "Une voix raconte le film", "voix", 0, new String[]{"Oui", "Non"});
         LinearLayout bv = new LinearLayout(this);
         bv.setOrientation(LinearLayout.VERTICAL);
@@ -557,6 +683,7 @@ public final class MainActivity extends Activity {
         ajouter(c, bv, 0);
         filmVoix.quand = new Runnable() { @Override public void run() { montrer(blocVoix, filmVoix.choisi == 0); } };
         filmVoix.quand.run();
+        continuer(1, "Continuer : la fiche du film");
 
         // ---- 3. la fiche
         c = e[2].corps;
@@ -577,6 +704,9 @@ public final class MainActivity extends Activity {
         filmDuree = choixFilm(c, "Durée", "duree", 2, Fiche.DUREES);
         filmMusique = choixFilm(c, "Musique", "musique", 0, Fiche.MUSIQUES);
         filmSon = choixFilm(c, "Son d'origine des vidéos", "son", 0, Fiche.SONS);
+        ajouter(c, carteNuit("Belle intro incluse", "15 à 20 secondes, différente pour chaque film. Une envie ? Écris-la ici. Sinon, Claude la choisit d'après vos images."), 24);
+        ligneFiche(c, Fiche.INTRO, pr);
+        continuer(2, "Continuer : la préparation");
 
         // ---- 4. la préparation
         c = e[3].corps;
@@ -594,7 +724,9 @@ public final class MainActivity extends Activity {
         ajouter(c, bf, 20);
         LinearLayout bc = new LinearLayout(this);
         bc.setOrientation(LinearLayout.VERTICAL);
-        ajouter(bc, texte("Zone gardée : glisse le cadre rouge sur l'image, tout en haut, ou utilise ce réglage.", 15, GRIS, false), 0);
+        ajouter(bc, texte("Zone gardée : glisse le cadre rouge sur l'image, ou utilise ce réglage.", 15, GRIS, false), 0);
+        placeCadre = new LinearLayout(this);
+        ajouter(bc, placeCadre, 8);
         cadrage = new SeekBar(this);
         cadrage.setMax(1000);
         cadrage.setProgress(500);
@@ -605,9 +737,9 @@ public final class MainActivity extends Activity {
         ajouter(c, bc, 12);
         resume = texte("", 16, GRIS, false);
         ajouter(c, resume, 18);
-        lancer = bouton("Préparer les fichiers", NOIR, BLANC);
+        lancer = bouton("Préparer les fichiers", VIOLET, BLANC);
         ajouter(c, lancer, 12);
-        voir = bouton("Regarder la vidéo convertie", BLANC, NOIR);
+        voir = bouton("Regarder la vidéo convertie", BLANC, VIOLET);
         ajouter(c, voir, 12);
 
         // ---- 5. l'envoi
@@ -655,25 +787,29 @@ public final class MainActivity extends Activity {
         // ---- le bandeau du bas : messages et avancement, toujours visibles
         blocEtat = new LinearLayout(this);
         blocEtat.setOrientation(LinearLayout.VERTICAL);
-        blocEtat.setBackgroundColor(NOIR);
-        blocEtat.setPadding(px(16), px(8), px(8), px(8));
+        GradientDrawable fe = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF101C45, 0xFF33306E});
+        fe.setCornerRadii(new float[]{px(18), px(18), px(18), px(18), 0, 0, 0, 0});
+        blocEtat.setBackground(fe);
+        blocEtat.setPadding(px(18), px(10), px(12), px(10));
         barre = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         barre.setMax(1000);
-        barre.setProgressTintList(ColorStateList.valueOf(0xFFFF5A6E));
+        barre.setProgressTintList(ColorStateList.valueOf(0xFFFFB347));
+        barre.setProgressBackgroundTintList(ColorStateList.valueOf(0xFFFFFFFF));
         barre.setVisibility(View.GONE);
         LinearLayout le = new LinearLayout(this);
         le.setGravity(Gravity.CENTER_VERTICAL);
         etat = texte("", 16, BLANC, false);
         le.addView(etat, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        etatBouton = texte("OK", 16, BLANC, true);
-        etatBouton.setGravity(Gravity.CENTER);
-        etatBouton.setMinHeight(px(48));
-        etatBouton.setMinWidth(px(64));
-        etatBouton.setPadding(px(12), 0, px(12), 0);
-        etatBouton.setClickable(true);
-        etatBouton.setFocusable(true);
+        Relief.Bouton eb = new Relief.Bouton(this, BLANC, NOIR, 4, 12);
+        habiller(eb, "OK", 16, NOIR);
+        eb.setMinHeight(px(54));
+        eb.setMinWidth(px(72));
+        eb.marges(px(14), px(6), px(14), px(6));
+        etatBouton = eb;
+        LinearLayout.LayoutParams qe = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qe.leftMargin = px(10);
         etatBouton.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (travail) annuler(); else etat.setText(""); } });
-        le.addView(etatBouton);
+        le.addView(etatBouton, qe);
         blocEtat.addView(le, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         blocEtat.addView(barre, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         etat.addTextChangedListener(new TextWatcher() {
@@ -683,11 +819,11 @@ public final class MainActivity extends Activity {
         });
         LinearLayout racine = new LinearLayout(this);
         racine.setOrientation(LinearLayout.VERTICAL);
+        racine.setBackgroundColor(FOND);
         racine.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         racine.addView(blocEtat, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(racine);
         bandeau();
-        pas = e;
         retrouverVoix();
         montrerVoix();
 
@@ -741,11 +877,11 @@ public final class MainActivity extends Activity {
         boolean neuve = MiseAJour.prete(this);
         pastille.setText(neuve ? "Nouvelle version " + MiseAJour.dispo.nom : "\u21BB  Version " + v.nom);
         pastille.setContentDescription(neuve ? "Nouvelle version " + MiseAJour.dispo.nom + " à installer" : "Version " + v.nom + ", chercher une mise à jour");
-        pastille.setTextColor(neuve ? BLANC : NOIR);
+        pastille.setTextColor(BLANC);
         GradientDrawable f = new GradientDrawable();
         f.setCornerRadius(px(24));
-        f.setColor(neuve ? VERT : BLANC);
-        if (!neuve) f.setStroke(px(1), GRIS);
+        f.setColor(neuve ? VERT : 0x55101C45);
+        f.setStroke(px(1), neuve ? 0xFF8FE0AE : 0x88FFFFFF);
         pastille.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888), f, null));
         if (majEtat == null) return;
         int e = MiseAJour.etat;
@@ -810,6 +946,9 @@ public final class MainActivity extends Activity {
         catch (RuntimeException e) { new AlertDialog.Builder(this).setMessage("Android n'a pas ouvert l'installation (" + e.getClass().getSimpleName() + "). Dis-le à Claude.").setPositiveButton("Fermer", null).show(); }
     }
 
+    /** Pendant une préparation, le bouton Retour met l'appli de côté sans l'arrêter. */
+    @Override public void onBackPressed() { if (enCours) moveTaskToBack(true); else super.onBackPressed(); }
+
     @Override protected void onPause() {
         super.onPause();
         if (!enCours) garderChoix();
@@ -825,19 +964,26 @@ public final class MainActivity extends Activity {
         EditText e = new EditText(this);
         e.setTextSize(17);
         e.setTextColor(NOIR);
-        e.setHintTextColor(0xFF857B75);
+        e.setHintTextColor(0xFF6A758C);
         e.setHint(exemple);
         int t = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
         if (lignes > 1) { t |= InputType.TYPE_TEXT_FLAG_MULTI_LINE; e.setMinLines(lignes); e.setGravity(Gravity.TOP | Gravity.START); }
         e.setInputType(t);
-        GradientDrawable f = new GradientDrawable();
-        f.setColor(BLANC);
-        f.setStroke(px(2), NOIR);
-        f.setCornerRadius(px(6));
+        android.graphics.drawable.StateListDrawable f = new android.graphics.drawable.StateListDrawable();
+        f.addState(new int[]{android.R.attr.state_focused}, caseVide(3, BLEU));
+        f.addState(new int[0], caseVide(2, 0xFF8895AE));
         e.setBackground(f);
         e.setMinHeight(px(50));
         e.setPadding(px(14), px(12), px(14), px(12));
         return e;
+    }
+
+    private GradientDrawable caseVide(int trait, int couleur) {
+        GradientDrawable f = new GradientDrawable();
+        f.setColor(0xFFF7F9FD);
+        f.setStroke(px(trait), couleur);
+        f.setCornerRadius(px(12));
+        return f;
     }
 
     private Choix choixFilm(LinearLayout c, String nom, String cle, int defaut, String[] noms) {
@@ -1177,7 +1323,7 @@ public final class MainActivity extends Activity {
         v.setIncludeFontPadding(false);
         GradientDrawable f = new GradientDrawable();
         f.setShape(GradientDrawable.OVAL);
-        if (envoye) f.setColor(VERT); else f.setStroke(px(2), 0xFF857B75);
+        if (envoye) f.setColor(VERT); else f.setStroke(px(2), 0xFF8895AE);
         v.setBackground(f);
         v.setContentDescription(envoye ? "Envoyé" : "Pas encore envoyé");
         return v;
@@ -1299,7 +1445,7 @@ public final class MainActivity extends Activity {
                         @Override protected void onMeasure(int l, int h) { super.onMeasure(l, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(l), MeasureSpec.EXACTLY)); }
                     };
                     im.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    im.setBackgroundColor(0xFFDCD5D0);
+                    im.setBackgroundColor(TRAIT);
                     if (p.img != null) im.setImageBitmap(p.img);
                     im.setContentDescription("Photo " + p.p.nom);
                     im.setClickable(true);
@@ -1467,8 +1613,8 @@ public final class MainActivity extends Activity {
             r.setGravity(Gravity.CENTER_VERTICAL);
             GradientDrawable f = new GradientDrawable();
             f.setColor(BLANC);
-            f.setCornerRadius(px(6));
-            f.setStroke(px(i == actif ? 3 : 1), i == actif ? ROUGE : 0xFFDCD5D0);
+            f.setCornerRadius(px(14));
+            f.setStroke(px(i == actif ? 3 : 1), i == actif ? BLEU : TRAIT);
             r.setBackground(f);
             r.setPadding(px(10), px(8), px(4), px(4));
             LinearLayout t = new LinearLayout(this);
@@ -1486,7 +1632,7 @@ public final class MainActivity extends Activity {
             if (ou == ENVOYEE) { LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(px(26), px(26)); q.rightMargin = px(12); r.addView(voyant(true), q); }
             ImageView mini = new ImageView(this);
             mini.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            mini.setBackgroundColor(0xFFDCD5D0);
+            mini.setBackgroundColor(TRAIT);
             if (v.img != null) mini.setImageBitmap(v.img);
             mini.setContentDescription("Miniature de " + v.nom);
             LinearLayout.LayoutParams lm = new LinearLayout.LayoutParams(px(88), px(50));
@@ -1498,34 +1644,15 @@ public final class MainActivity extends Activity {
             t.addView(acts);
             r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             final int fn = n;
-            TextView haut = texte("▲", 26, NOIR, true);
-            haut.setGravity(Gravity.CENTER);
-            haut.setMinWidth(px(52));
-            haut.setMinHeight(px(52));
-            haut.setContentDescription("Monter " + v.nom);
-            haut.setClickable(true);
+            TextView haut = petit("▲", 20, NOIR, "Monter " + v.nom), bas = petit("▼", 20, NOIR, "Descendre " + v.nom), x = petit("Retirer", 15, ROUGE, "Retirer " + v.nom);
             haut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { deplacerVideo(fn, -1); } });
-            acts.addView(haut);
-            TextView bas = texte("▼", 26, NOIR, true);
-            bas.setGravity(Gravity.CENTER);
-            bas.setMinWidth(px(52));
-            bas.setMinHeight(px(52));
-            bas.setContentDescription("Descendre " + v.nom);
-            bas.setClickable(true);
             bas.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { deplacerVideo(fn, 1); } });
-            acts.addView(bas);
-            TextView x = texte("Retirer", 15, ROUGE, true);
-            x.setGravity(Gravity.CENTER);
-            x.setMinHeight(px(48));
-            x.setPadding(px(12), 0, px(12), 0);
-            x.setClickable(true);
-            x.setFocusable(true);
-            x.setContentDescription("Retirer " + v.nom);
             x.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (!enCours) retirer(videos.get(n)); } });
-            acts.addView(x);
+            if (videos.size() > 1) { cote(acts, haut); cote(acts, bas); }
+            cote(acts, x);
             r.setClickable(true);
             r.setFocusable(true);
-            r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); enHaut(); } });
+            r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View k) { if (enCours) return; actif = n; dessinerListe(); defile.post(new Runnable() { @Override public void run() { defile.smoothScrollTo(0, colonne.getTop() + pas[0].getTop() + pas[0].corps.getTop() + videosTitre.getTop() - px(8)); } }); } });
             ajouter(liste, r, i == 0 ? 0 : 8);
         }
         Video a = videos.isEmpty() ? null : videos.get(actif);
@@ -1603,6 +1730,7 @@ public final class MainActivity extends Activity {
         boolean cadre = conv && a != null && a.l > 0;
         if (cadre) { Cadre k = Cadre.calculer(a.l, a.h, o[0], o[1], 0); cadre = k.l < 0.995f || k.h < 0.995f; }
         montrer(blocCadrage, cadre);
+        placerApercu();
         montrer(blocFormat, conv);
         boolean pret = (a != null || !photos.isEmpty()) && !enCours;
         lancer.setEnabled(pret);
@@ -1963,8 +2091,8 @@ public final class MainActivity extends Activity {
         r.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable f = new GradientDrawable();
         f.setColor(BLANC);
-        f.setCornerRadius(px(6));
-        f.setStroke(px(1), ROUGE);
+        f.setCornerRadius(px(14));
+        f.setStroke(px(2), ROUGE);
         r.setBackground(f);
         r.setPadding(px(12), px(10), px(4), px(2));
         r.addView(texte((k + 1) + ". " + nomAudio(voix.get(k)), 17, ROUGE, true));
@@ -1972,8 +2100,8 @@ public final class MainActivity extends Activity {
         LinearLayout acts = new LinearLayout(this);
         acts.setGravity(Gravity.CENTER_VERTICAL);
         TextView haut = petit("▲", 22, NOIR, "Monter la voix " + (k + 1)), bas = petit("▼", 22, NOIR, "Descendre la voix " + (k + 1)), x = petit("Retirer", 15, ROUGE, "Retirer la voix " + (k + 1));
-        if (voix.size() > 1) { acts.addView(haut); acts.addView(bas); }
-        acts.addView(x);
+        if (voix.size() > 1) { cote(acts, haut); cote(acts, bas); }
+        cote(acts, x);
         r.addView(acts);
         haut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { deplacerVoix(k, -1); } });
         bas.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { deplacerVoix(k, 1); } });
@@ -1986,15 +2114,20 @@ public final class MainActivity extends Activity {
     }
 
     private TextView petit(String s, int sp, int couleur, String dit) {
-        TextView t = texte(s, sp, couleur, true);
-        t.setGravity(Gravity.CENTER);
-        t.setMinWidth(px(52));
-        t.setMinHeight(px(48));
-        t.setPadding(px(10), 0, px(10), 0);
+        Relief.Bouton t = new Relief.Bouton(this, BLANC, couleur, 3, 11);
+        habiller(t, s, sp, couleur);
+        t.setMinWidth(px(48));
+        t.setMinHeight(px(50));
+        t.marges(px(10), px(4), px(10), px(4));
         t.setContentDescription(dit);
-        t.setClickable(true);
-        t.setFocusable(true);
         return t;
+    }
+
+    /** Range un petit bouton à côté des autres. */
+    private void cote(LinearLayout l, View v) {
+        LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        q.setMargins(0, px(6), px(8), px(4));
+        l.addView(v, q);
     }
 
     private void deplacerVoix(int k, int sens) {

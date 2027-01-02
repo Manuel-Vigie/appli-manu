@@ -7,7 +7,7 @@ Prépare les vidéos et les photos d'un film et les envoie à Claude avec toutes
 - Rien n'est envoyé par l'application toute seule : Internet ne sert qu'à lire `version.json` et `DecoupeurVideo.apk` de ce dossier.
 
 ## Fichiers
-- `src/`, `res/`, `AndroidManifest.xml` : l'application (Java, sans bibliothèque). `Fiche.java` contient la demande envoyée à Claude, `MiseAJour.java` les mises à jour.
+- `src/`, `res/`, `AndroidManifest.xml` : l'application (Java, sans bibliothèque). `Fiche.java` contient la demande envoyée à Claude, `MiseAJour.java` les mises à jour, `Relief.java` les boutons en 3D, `Ciel.java` le haut de page.
 - `build.sh` : fabrique `DecoupeurVideo.apk` et remplit `taille` et `sha256` dans `version.json`.
 - `decoupeur.keystore` : la clé qui signe l'application (mot de passe dans `build.sh`). Sans elle, une nouvelle version ne s'installerait plus par-dessus l'ancienne : **ne jamais la changer ni la supprimer**.
 - `essais/controle/` : contrôle complet sur un téléphone simulé (ajouts, préparation, envois, voix, nouveau film). `essais/essai.py` : essai de la mise à jour.
@@ -20,6 +20,7 @@ Prépare les vidéos et les photos d'un film et les envoie à Claude avec toutes
 - Ne jamais mettre de prénom, de photo ni de vidéo personnelle ici : le dépôt est public.
 
 ## Historique
+- V1.33 (02/01/2027) : nouvelle apparence. Boutons en 3D qui s'enfoncent (`Relief.java`), haut de page avec la montagne et une étoile qui tombe à l'ouverture (`Ciel.java`), une couleur par étape, un ✓ quand elle est faite, et le chemin des 5 étapes en haut. Boutons « Continuer » d'une étape à l'autre. L'aperçu est rangé avec la liste des vidéos (ou à l'étape 4 quand il faut cadrer). Belle intro demandée à Claude pour chaque film, signalée dans l'appli, avec une case « Une idée pour l'intro ». Le bouton Retour pendant une préparation ne l'arrête plus. Contrôle complété : textes coupés, boutons trop petits, grands caractères, petit écran.
 - V1.32 (02/01/2027) : la mise à jour est donnée directement à Android par l'application (session `PackageInstaller`, réponse dans `RetourInstallation.java`). Avant, elle était ouverte par l'appli qui gère les .apk, chez Manuel « Fichiers », qui restait bloquée et qu'il fallait arrêter de force. Une demande laissée en plan est abandonnée avant la suivante ; annulation et refus sont expliqués dans le panneau de la pastille.
 - V1.31 (02/01/2027) : contrôle complet, puis corrections. Écran en 5 cartes indépendantes (classe `Etape`, chacune avec son contenu et un mot sur où on en est) ; messages et avancement dans un bandeau fixe en bas ; une ligne par vidéo à l'étape 5 (un appui montre ses fichiers). Voix : suivie fichier par fichier, rangée par heure, oubliée avec « Nouveau film », renvoyée si l'envoi est à refaire, annoncée dans le message (Claude n'écrit plus de texte quand elle est prête). Ordre ▲ ▼ gardé et donné à Claude. 1080p à 10 Mb/s au lieu de 16 (environ un tiers d'envois en moins). Retirés : réglage « 25 Mo », essai avec un seul fichier, bouton du texte en double. Essai : `essais/controle/` pilote l'appli de l'intérieur sur le téléphone simulé (une soixantaine de vérifications).
 - V1.30 (02/01/2027) : bouton « Tout est là : créer le film » en haut de la liste des fichiers envoyés, avec confirmation ; il demande d'abord d'envoyer la voix si elle ne l'est pas.

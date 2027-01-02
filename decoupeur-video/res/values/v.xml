@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app">Découpeur vidéo</string>
-  <color name="red">#C4122B</color>
-  <color name="ink">#171412</color>
+  <color name="red">#CB1B36</color>
+  <color name="ink">#101C45</color>
   <style name="T" parent="@android:style/Theme.Material.Light.NoActionBar">
     <item name="android:colorAccent">@color/red</item>
     <item name="android:colorPrimary">@color/ink</item>
     <item name="android:colorPrimaryDark">@color/ink</item>
     <item name="android:navigationBarColor">@color/ink</item>
+    <item name="android:statusBarColor">#0B1638</item>
     <item name="android:windowBackground">@android:color/white</item>
   </style>
 </resources>
