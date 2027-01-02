@@ -85,5 +85,5 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -feature -HardwareDecoder -camera-back none
           script: python3 decoupeur-video/essais/controle/controle.py && python3 decoupeur-video/essais/essai.py "$VERSION" court

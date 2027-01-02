@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lance le contrôle complet de l'appli sur le téléphone simulé et écrit résultats et captures dans le journal.
-En deux temps : le contrôle général, puis le choix d'un dossier complet avec de vrais fichiers sur le téléphone."""
+En deux temps : le choix d'un dossier complet avec de vrais fichiers sur le téléphone, puis le contrôle général."""
 import base64, glob, os, subprocess, sys, time
 
 
@@ -56,11 +56,11 @@ def dossier():
     time.sleep(15)  # Android range les nouveaux fichiers
 
 
-if "general" in sys.argv or len(sys.argv) < 2:
-    partie("general", 1000)
 if "dossier" in sys.argv or len(sys.argv) < 2:
     dossier()
     partie("dossier", 500)
+if "general" in sys.argv or len(sys.argv) < 2:
+    partie("general", 1000)
 for p in ("fr.manu.essai", "fr.manu.decoupeur"):
     adb("uninstall", p)
 sys.stdout.flush()
