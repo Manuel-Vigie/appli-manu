@@ -651,7 +651,7 @@ public final class MainActivity extends Activity {
         LinearLayout c = e[0].corps;
         choisirDossier = bouton("Choisir un dossier complet", BLEU, BLANC);
         ajouter(c, choisirDossier, 4);
-        ajouter(c, texte("Prend d'un coup les vidéos, les photos et la voix qui s'y trouvent, même dans ses sous-dossiers. Ouvre le dossier, touche « Utiliser ce dossier », puis « Autoriser ».", 15, GRIS, false), 6);
+        ajouter(c, texte("Prend d'un coup les vidéos, les photos et la voix qui s'y trouvent, même dans ses sous-dossiers. Ouvre le dossier, touche «\u00A0Utiliser ce dossier\u00A0», puis «\u00A0Autoriser\u00A0».", 15, GRIS, false), 6);
         videosTitre = bouton("", FOND, NOIR);
         videosTitre.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         videosTitre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { videosOuvert = !videosOuvert; etapes(); } });

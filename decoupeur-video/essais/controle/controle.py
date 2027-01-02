@@ -49,8 +49,17 @@ def dossier():
     for src, dst in (("DJI_20261230120649_0104_D.mp4", "DJI_20261230120649_0104_D.mp4"), ("DJI_20261230120649_0104_D.mp4", "DJI_20261230120649_0104_D_horizontal_1080p.mp4"), ("VID_20261230_120646.mp4", "DJI_20261230120649_0104_D.LRF"),
                      ("VID_20261230_120646.mp4", "telephone/VID_20261230_120646.mp4"), ("IMG_20261230_123000.jpg", "telephone/IMG_20261230_123000.jpg"), ("VID_20261230_121133.mp4", "telephone/.trashed-1-VID_20261230_121133.mp4"),
                      ("cartesia_2026-12-31T09_25_42Z.wav", "voix/cartesia_2026-12-31T09_25_42Z.wav"), ("cartesia_2026-12-31T09_29_20Z.wav", "voix/cartesia_2026-12-31T09_29_20Z.wav")):
-        adb("shell", "mkdir -p '%s/%s'" % (d, os.path.dirname(dst)))
-        adb("push", "/tmp/images/" + src, d + "/" + dst)
+        # juste après le démarrage, la mémoire du téléphone simulé n'est pas toujours prête : on vérifie chaque copie
+        for essai in range(20):
+            adb("shell", "mkdir -p '%s/%s'" % (d, os.path.dirname(dst)))
+            e = subprocess.run(["adb", "push", "/tmp/images/" + src, d + "/" + dst], capture_output=True, timeout=120)
+            if adb("shell", "stat -c %%s '%s/%s'" % (d, dst)).strip() == str(os.path.getsize("/tmp/images/" + src)):
+                break
+            if essai == 0:
+                print("COPIE A REFAIRE", dst, (e.stdout + e.stderr).decode("utf-8", "replace")[-200:])
+            time.sleep(3)
+        else:
+            print("CONTROLE RATE copie impossible :", dst)
     adb("shell", "mkdir -p /sdcard/DCIM/Vide")
     print(adb("shell", "ls -laR '%s'" % d))
     time.sleep(15)  # Android range les nouveaux fichiers
