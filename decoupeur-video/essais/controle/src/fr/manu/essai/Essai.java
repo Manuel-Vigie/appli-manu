@@ -37,7 +37,9 @@ public final class Essai extends Instrumentation {
     private Activity a;
     private int num;
 
-    @Override public void onCreate(Bundle b) { super.onCreate(b); start(); }
+    private String partie;
+
+    @Override public void onCreate(Bundle b) { super.onCreate(b); partie = b.getString("partie", "general"); if (partie.equals("dossier")) num = 50; start(); }
 
     // ------------------------------------------------ outils
     static void dire(String s) { Log.i("ESSAI", s); }
@@ -84,6 +86,24 @@ public final class Essai extends Instrumentation {
         boolean r = attendre(new Test() { public boolean ok() { AccessibilityNodeInfo n = noeud(getUiAutomation().getRootInActiveWindow(), Pattern.compile("^" + motif + "$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)); return n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK); } }, s);
         if (!r) dire("BOUTON INTROUVABLE " + motif);
         dormir(700);
+        return r;
+    }
+    /** Touche l'écran à l'endroit d'un texte, comme un doigt : marche aussi dans la fenêtre de fichiers d'Android. */
+    boolean doigt(final String motif, int s) {
+        final android.graphics.Rect r = new android.graphics.Rect();
+        boolean ok = attendre(new Test() { public boolean ok() { AccessibilityNodeInfo n = noeud(getUiAutomation().getRootInActiveWindow(), Pattern.compile("^" + motif + "$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)); if (n == null) return false; n.getBoundsInScreen(r); return r.width() > 0; } }, s);
+        if (!ok) { dire("PAS A L'ECRAN " + motif); return false; }
+        shell("input tap " + r.centerX() + " " + r.centerY());
+        dormir(1200);
+        return true;
+    }
+    /** Choisit un dossier dans la vraie fenêtre d'Android. */
+    boolean dossier(String nom, String capture) {
+        if (!toucher("^Choisir un dossier complet$")) return false;
+        dormir(2500);
+        if (capture != null) ecran(capture);
+        boolean r = doigt(nom, 15) && doigt("Use this folder", 10) && doigt("Allow", 10);
+        if (!r) { ecran("dossier_bloque"); getUiAutomation().performGlobalAction(1); dormir(800); getUiAutomation().performGlobalAction(1); dormir(800); }
         return r;
     }
     String shell(String c) {
@@ -232,7 +252,7 @@ public final class Essai extends Instrumentation {
 
     // ------------------------------------------------ le contrôle
     @Override public void onStart() {
-        try { controle(); } catch (Throwable e) { dire("ARRET " + Log.getStackTraceString(e)); ecran("arret"); }
+        try { if (partie.equals("dossier")) { lancer(); dossierComplet(); } else controle(); } catch (Throwable e) { dire("ARRET " + Log.getStackTraceString(e)); ecran("arret"); }
         dire("FINI");
         finish(Activity.RESULT_OK, new Bundle());
     }
@@ -467,6 +487,48 @@ public final class Essai extends Instrumentation {
         lisible("sur un petit écran");
         shell("wm density reset");
         dormir(1500);
+    }
+
+    void dossierComplet() throws Exception {
+        // ---- un dossier complet, avec la vraie fenêtre d'Android
+        etape(1, true);
+        ecran("bouton_dossier");
+        verifier("le dossier se choisit dans la fenêtre d'Android", dossier("Rando Ilonse", "fenetre_dossier"), "");
+        verifier("l'appli montre ce qu'elle a trouvé", fenetre("Dossier « Rando Ilonse »", 15) && fenetre("^2 vidéos", 3) && fenetre("^1 photo ", 3) && fenetre("^2 fichiers audio .voix.", 3) && fenetre("Une vidéo convertie est laissée de côté", 3), "");
+        ecran("dossier_trouve");
+        bouton("Annuler", 5);
+        verifier("« Annuler » n'ajoute rien", libre(5) && liste("videos").isEmpty() && liste("photos").isEmpty() && liste("voix").isEmpty(), "");
+        dossier("Rando Ilonse", null);
+        bouton("Ajouter", 15);
+        libre(60); dormir(800);
+        verifier("le dossier donne ses vidéos, rangées par heure", noms("videos").equals("VID_20261230_120646.mp4 DJI_20261230120649_0104_D.mp4"), noms("videos"));
+        verifier("…sa photo et ses deux voix", noms("photos").equals("IMG_20261230_123000.jpg") && liste("voix").size() == 2, noms("photos") + " ; " + voix());
+        verifier("le résumé se voit", vu("etat") && texte("etat").equals("Ajouté depuis « Rando Ilonse » : 2 vidéos, 1 photo, 2 fichiers audio."), texte("etat"));
+        ecran("dossier_ajoute");
+        page("dossier_page");
+        lisible("dossier ajouté");
+        dossier("Rando Ilonse", null);
+        verifier("choisi une seconde fois : rien en double", fenetre("Rien de nouveau", 15) && bouton("Compris", 5) && liste("videos").size() == 2 && liste("voix").size() == 2, "");
+        dossier("Vide", null);
+        verifier("un dossier vide est expliqué", fenetre("Je n'ai trouvé ni vidéo", 15) && bouton("Compris", 5), "");
+        relancer();
+        verifier("rouvert : le contenu du dossier est toujours là", liste("videos").size() == 2 && liste("photos").size() == 1 && liste("voix").size() == 2, noms("videos") + " " + noms("photos") + " " + voix());
+        shell("am force-stop fr.manu.receveur");
+        verifier("préparation du dossier", preparer(240) && appelListe("lister") == 3, texte("resultat"));
+        toucher("^Tout envoyer à Claude$");
+        bouton("Envoyer quand même", 5);
+        bouton("Oui, tout est là", 6);
+        boolean rd = recu();
+        verifier("tout part chez Claude, la voix du dossier aussi", rd && recus == 5, recus + " fichiers");
+        bouton("Oui, c'est parti", 10);
+        dormir(500);
+        etape(1, true);
+        dossier("Rando Ilonse", null);
+        verifier("après l'envoi, le même dossier n'ajoute rien", fenetre("Rien de nouveau", 15) && bouton("Compris", 5), "");
+        toucher("^Commencer un nouveau film$");
+        bouton("Nouveau film", 5);
+        dormir(900);
+        verifier("nouveau film après un dossier : tout est vidé", liste("videos").isEmpty() && liste("voix").isEmpty(), "");
     }
 
     /** Recolle une vidéo préparée et vérifie qu'elle se lit. */

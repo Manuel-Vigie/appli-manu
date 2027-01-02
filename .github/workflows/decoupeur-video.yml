@@ -88,9 +88,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: python3 decoupeur-video/essais/controle/controle.py
 
-      - name: Pourquoi le simulateur s'arrête
-        if: always()
-        run: |
-          lscpu | grep "Model name"; free -m; df -h / | tail -1; nproc
-          sudo dmesg -T | tail -60 | cut -c1-250
-          ls -la /tmp/android-runner/* 2>/dev/null | head; find / -name "core*" -size +1M 2>/dev/null | head -3
+      - name: Mise à jour sur un autre téléphone simulé
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 decoupeur-video/essais/essai.py "$VERSION" court
