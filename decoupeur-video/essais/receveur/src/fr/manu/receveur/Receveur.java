@@ -29,3 +29,4 @@ public final class Receveur extends Activity {
         setContentView(t);
     }
 }
+//
