@@ -140,7 +140,7 @@ public final class Essai extends Instrumentation {
                 android.text.Layout y = t.getLayout();
                 if (y == null || n.isEmpty()) continue;
                 int place = t.getWidth() - t.getCompoundPaddingLeft() - t.getCompoundPaddingRight();
-                for (int i = 0; i < y.getLineCount(); i++) if (y.getLineWidth(i) > place + 2 || y.getEllipsisCount(i) > 0) { b.append("coupé : ").append(n).append(" ; "); break; }
+                for (int i = 0; i < y.getLineCount(); i++) if (y.getLineMax(i) > place + 2 || y.getEllipsisCount(i) > 0) { b.append("coupé : ").append(n).append(" ; "); break; }
                 if (!(t instanceof EditText) && y.getHeight() > t.getHeight() - t.getCompoundPaddingTop() - t.getCompoundPaddingBottom() + 2) b.append("trop haut : ").append(n).append(" ; ");
                 int[] o = new int[2];
                 t.getLocationOnScreen(o);

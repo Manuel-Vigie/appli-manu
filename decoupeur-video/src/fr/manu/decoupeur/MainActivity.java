@@ -249,7 +249,7 @@ public final class MainActivity extends Activity {
         pas[1].finie(!voix.isEmpty());
         pas[2].finie(m.isEmpty());
         pas[3].finie(!travail && n == 0 && (!videos.isEmpty() || !photos.isEmpty()));
-        pas[4].finie(reste == 0 && vx == 0 && film.envois() > 0);
+        pas[4].finie(reste == 0 && vx == 0 && n == 0 && film.envois() > 0);
         for (View x : suites) if (x != null) montrer(x, ok);
         dessinerChemin(ok);
     }
@@ -574,7 +574,7 @@ public final class MainActivity extends Activity {
         tete.setOrientation(LinearLayout.VERTICAL);
         boolean bouge = android.provider.Settings.Global.getFloat(getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0;
         tete.setBackground(new Ciel(d, bouge && b == null));
-        tete.setPadding(px(20), px(12), px(20), px(84));
+        tete.setPadding(px(20), px(12), px(20), px(98));
         pastille = texte("", 15, GRIS, true);
         pastille.setGravity(Gravity.CENTER);
         pastille.setMinHeight(px(48));

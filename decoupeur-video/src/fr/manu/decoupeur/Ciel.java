@@ -48,7 +48,7 @@ final class Ciel extends Drawable {
             p.setColor((int) (70 + 150 * g.nextFloat()) << 24 | 0xFFFFFF);
             k.drawCircle(x, y, t * 0.8f, p);
         }
-        float m = Math.min(h * 0.46f, 120 * d);
+        float m = Math.min(h * 0.40f, 92 * d);
         crete(k, b, sol, m, 0xFF7C4A84, .48f, .62f, .55f, .78f, .66f, .84f, .98f, .80f, .88f, .70f, .76f, .60f);
         // la neige des sommets
         p.setColor(0xE6FFF3EC);
